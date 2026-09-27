@@ -13,6 +13,7 @@ import { HISTORICAL_SUPPLIER_NAMES } from './historicalSuppliers';
 import { IMPORTED_MASTER_PRODUCTS, IMPORTED_SUPPLIERS } from './importedMasterData';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
+const IMPORTED_DATA_VERSION = 'master-catalog-2026-09-27-v1';
 
 export const DEFAULT_CATEGORIES = [
   'Geral',
@@ -139,6 +140,7 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     }))
   );
   return {
+    dataVersion: input.dataVersion || IMPORTED_DATA_VERSION,
     products,
     suppliers: input.suppliers || IMPORTED_SUPPLIERS,
     categories: input.categories || DEFAULT_CATEGORIES,
@@ -156,7 +158,27 @@ export function getDatabase(): AppDatabase {
       saveDatabase(initial);
       return initial;
     }
-    return normalizeDatabase(JSON.parse(raw) as Partial<AppDatabase>);
+    const parsed = JSON.parse(raw) as Partial<AppDatabase>;
+    const legacyProducts = parsed.products || [];
+    const isLegacyStarterCatalog =
+      !parsed.dataVersion &&
+      legacyProducts.length === INITIAL_PRODUCTS.length &&
+      legacyProducts.every((product) => /^prod_\d+$/.test(product.id));
+
+    if (isLegacyStarterCatalog) {
+      const migrated = normalizeDatabase({
+        ...parsed,
+        products: IMPORTED_MASTER_PRODUCTS,
+        suppliers: IMPORTED_SUPPLIERS,
+        categories: DEFAULT_CATEGORIES,
+        supplierProductLinks: undefined,
+        quoteHistory: []
+      });
+      saveDatabase(migrated);
+      return migrated;
+    }
+
+    return normalizeDatabase(parsed);
   } catch (err) {
     console.error('Erro ao ler do localStorage, usando valores padrão', err);
     return normalizeDatabase({});

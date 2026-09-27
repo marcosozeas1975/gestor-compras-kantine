@@ -102,6 +102,8 @@ export interface WeeklyOrderExport {
 }
 
 export interface AppDatabase {
+  /** Identifica a versão dos dados iniciais importados sem invalidar backups antigos. */
+  dataVersion?: string;
   products: Product[];
   suppliers: Supplier[];
   categories: string[];
