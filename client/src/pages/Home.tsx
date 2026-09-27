@@ -1,25 +1,1450 @@
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  AppDatabase,
+  Product,
+  Supplier,
+  WeeklyOrderExport,
+  WeeklyOrderSelectionItem,
+  UnitOfMeasure
+} from '../types';
+import {
+  getDatabase,
+  saveDatabase,
+  getLastPurchase,
+  getPreviousPurchase,
+  calculatePriceChange,
+  generateManagerCatalog,
+  formatSupplierOrderForWhatsApp,
+  DEFAULT_CATEGORIES
+} from '../lib/storage';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { toast } from 'sonner';
+import {
+  ShoppingCart,
+  Send,
+  Upload,
+  Download,
+  Plus,
+  TrendingDown,
+  TrendingUp,
+  Minus,
+  MessageSquare,
+  Copy,
+  ExternalLink,
+  History,
+  Package,
+  Users,
+  Search,
+  CheckCircle,
+  FileText,
+  Smartphone,
+  Trash2,
+  RefreshCw,
+  FolderSync,
+  Edit,
+  ArrowRight
+} from 'lucide-react';
+import { Link } from 'wouter';
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Best Practices, Design Guide and Common Pitfalls
- */
 export default function Home() {
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+  const [db, setDb] = useState<AppDatabase>(() => getDatabase());
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
+
+  // Estado do Pedido da Semana ativo
+  const [currentOrder, setCurrentOrder] = useState<{
+    date: string;
+    items: WeeklyOrderSelectionItem[];
+  }>(() => {
+    // Inicializa a partir do sessionStorage ou produtos cadastrados
+    const savedOrder = sessionStorage.getItem('active_buyer_order');
+    if (savedOrder) {
+      try {
+        return JSON.parse(savedOrder);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    const today = new Date().toISOString().split('T')[0];
+    return {
+      date: today,
+      items: []
+    };
+  });
+
+  // Salva pedido em andamento no sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem('active_buyer_order', JSON.stringify(currentOrder));
+  }, [currentOrder]);
+
+  // Recarrega banco
+  const refreshDb = () => {
+    const updated = getDatabase();
+    setDb(updated);
+  };
+
+  // Modais de Cadastro
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [newProductName, setNewProductName] = useState('');
+  const [newProductCategory, setNewProductCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [newProductUnit, setNewProductUnit] = useState<UnitOfMeasure>('UN');
+  const [newProductSupplierId, setNewProductSupplierId] = useState('');
+
+  const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
+  const [newSupplierName, setNewSupplierName] = useState('');
+  const [newSupplierContact, setNewSupplierContact] = useState('');
+  const [newSupplierPhone, setNewSupplierPhone] = useState('');
+
+  // Busca e filtros na aba de produtos
+  const [productSearch, setProductSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('TODAS');
+
+  // Mapa de fornecedores para acesso rápido
+  const supplierMap = useMemo(() => {
+    const map = new Map<string, Supplier>();
+    db.suppliers.forEach((s) => map.set(s.id, s));
+    return map;
+  }, [db.suppliers]);
+
+  // Mapa de produtos para acesso rápido
+  const productMap = useMemo(() => {
+    const map = new Map<string, Product>();
+    db.products.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [db.products]);
+
+  // Gerar e baixar catálogo base para enviar à gerente
+  const handleExportCatalogForManager = () => {
+    const catalog = generateManagerCatalog(db.products);
+    const jsonStr = JSON.stringify(catalog, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `formulario_compras_${catalog.orderDate}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Arquivo do formulário da semana baixado com sucesso! Envie para a gerente.');
+  };
+
+  // Carregar Pedido da Semana (arquivo .JSON preenchido pela gerente)
+  const handleImportManagerOrderFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed: WeeklyOrderExport = JSON.parse(event.target?.result as string);
+        if (!parsed || !Array.isArray(parsed.items)) {
+          toast.error('Arquivo com formato inválido.');
+          return;
+        }
+
+        // Filtra apenas itens que a gerente marcou ou que possuem quantidade/observação
+        const relevantItems = parsed.items.filter(
+          (it) => (it.desiredQuantity !== undefined && it.desiredQuantity > 0) || (it.notes && it.notes.trim().length > 0)
+        );
+
+        if (relevantItems.length === 0) {
+          toast.warning('Nenhum produto marcado com quantidade neste arquivo.');
+        }
+
+        // Conecta cada item com o produto cadastrado para puxar histórico de preços e fornecedor padrão
+        const loadedOrderItems: WeeklyOrderSelectionItem[] = relevantItems.map((item) => {
+          const product = productMap.get(item.productId);
+          const lastPurchase = product ? getLastPurchase(product) : null;
+
+          return {
+            productId: item.productId,
+            productName: item.productName || product?.name || 'Item desconhecido',
+            category: item.category || product?.category || 'Geral',
+            unit: item.unit || product?.unit || 'UN',
+            selected: true,
+            desiredQuantity: item.desiredQuantity,
+            lastPurchasedQuantity: item.lastPurchasedQuantity ?? lastPurchase?.quantityBought,
+            currentPrice: lastPurchase?.pricePaid, // Preenche com o último preço como sugestão inicial
+            supplierId: product?.defaultSupplierId || db.suppliers[0]?.id || '',
+            notes: item.notes
+          };
+        });
+
+        setCurrentOrder({
+          date: parsed.orderDate || new Date().toISOString().split('T')[0],
+          items: loadedOrderItems
+        });
+
+        toast.success(`Pedido da semana carregado com ${loadedOrderItems.length} item(s)!`);
+      } catch (err) {
+        console.error(err);
+        toast.error('Erro ao interpretar o arquivo JSON.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // Atualizar campo de preço cotado/pago de um item do pedido
+  const handleUpdateOrderItemPrice = (productId: string, val: string) => {
+    const num = val === '' ? undefined : parseFloat(val);
+    setCurrentOrder((prev) => ({
+      ...prev,
+      items: prev.items.map((it) =>
+        it.productId === productId ? { ...it, currentPrice: isNaN(num as number) ? undefined : num } : it
+      )
+    }));
+  };
+
+  // Atualizar quantidade a comprar
+  const handleUpdateOrderItemQuantity = (productId: string, val: string) => {
+    const num = val === '' ? undefined : parseFloat(val);
+    setCurrentOrder((prev) => ({
+      ...prev,
+      items: prev.items.map((it) =>
+        it.productId === productId ? { ...it, desiredQuantity: isNaN(num as number) ? undefined : num } : it
+      )
+    }));
+  };
+
+  // Atualizar fornecedor do item
+  const handleUpdateOrderItemSupplier = (productId: string, supplierId: string) => {
+    setCurrentOrder((prev) => ({
+      ...prev,
+      items: prev.items.map((it) =>
+        it.productId === productId ? { ...it, supplierId } : it
+      )
+    }));
+  };
+
+  // Remover item do pedido atual
+  const handleRemoveOrderItem = (productId: string) => {
+    setCurrentOrder((prev) => ({
+      ...prev,
+      items: prev.items.filter((it) => it.productId !== productId)
+    }));
+    toast.info('Item removido do pedido da semana.');
+  };
+
+  // Adicionar produto manual ao pedido da semana
+  const handleAddManualProductToOrder = (product: Product) => {
+    if (currentOrder.items.some((it) => it.productId === product.id)) {
+      toast.warning('Este produto já está na lista do pedido.');
+      return;
+    }
+    const last = getLastPurchase(product);
+    const newItem: WeeklyOrderSelectionItem = {
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+      unit: product.unit,
+      selected: true,
+      desiredQuantity: last?.quantityBought || 1,
+      lastPurchasedQuantity: last?.quantityBought,
+      currentPrice: last?.pricePaid,
+      supplierId: product.defaultSupplierId || db.suppliers[0]?.id || '',
+      notes: ''
+    };
+    setCurrentOrder((prev) => ({
+      ...prev,
+      items: [...prev.items, newItem]
+    }));
+    toast.success(`${product.name} adicionado ao pedido!`);
+  };
+
+  // Gravar a compra da semana no histórico permanente do app local
+  const handleCommitWeeklyPurchase = () => {
+    if (currentOrder.items.length === 0) {
+      toast.warning('O pedido está vazio.');
+      return;
+    }
+
+    const orderDate = currentOrder.date || new Date().toISOString().split('T')[0];
+    const weekLabel = `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
+
+    let updatedProducts = [...db.products];
+
+    currentOrder.items.forEach((item) => {
+      const pIdx = updatedProducts.findIndex((p) => p.id === item.productId);
+      if (pIdx >= 0) {
+        const prod = updatedProducts[pIdx];
+        const newHistoryEntry = {
+          id: `h_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+          date: orderDate,
+          weekLabel,
+          quantityBought: item.desiredQuantity,
+          pricePaid: item.currentPrice
+        };
+
+        const updatedHistory = [...(prod.history || []), newHistoryEntry];
+        updatedProducts[pIdx] = {
+          ...prod,
+          defaultSupplierId: item.supplierId || prod.defaultSupplierId,
+          history: updatedHistory
+        };
+      }
+    });
+
+    const newDb: AppDatabase = {
+      ...db,
+      products: updatedProducts
+    };
+
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.success('Compra semanal registrada com sucesso no histórico de preços!');
+  };
+
+  // Agrupamento do pedido atual por fornecedor para disparo de WhatsApp
+  const ordersBySupplier = useMemo(() => {
+    const grouped: Record<string, WeeklyOrderSelectionItem[]> = {};
+
+    currentOrder.items.forEach((item) => {
+      const supId = item.supplierId || 'sem_fornecedor';
+      if (!grouped[supId]) grouped[supId] = [];
+      grouped[supId].push(item);
+    });
+
+    return Object.entries(grouped).map(([supId, items]) => {
+      const supplier = supplierMap.get(supId) || {
+        id: 'sem_fornecedor',
+        name: 'Fornecedor Não Definido',
+        phone: ''
+      };
+      return {
+        supplier,
+        items
+      };
+    });
+  }, [currentOrder.items, supplierMap]);
+
+  // Copiar mensagem para fornecedor
+  const handleCopySupplierMessage = (supplier: Supplier, items: WeeklyOrderSelectionItem[]) => {
+    const message = formatSupplierOrderForWhatsApp(
+      supplier,
+      items.map((it) => ({
+        productName: it.productName,
+        unit: it.unit,
+        quantity: it.desiredQuantity || 1,
+        price: it.currentPrice,
+        notes: it.notes
+      })),
+      currentOrder.date
+    );
+
+    navigator.clipboard.writeText(message).then(() => {
+      toast.success(`Mensagem para ${supplier.name} copiada!`);
+    });
+  };
+
+  // Abrir WhatsApp do fornecedor
+  const handleOpenWhatsAppForSupplier = (supplier: Supplier, items: WeeklyOrderSelectionItem[]) => {
+    const message = formatSupplierOrderForWhatsApp(
+      supplier,
+      items.map((it) => ({
+        productName: it.productName,
+        unit: it.unit,
+        quantity: it.desiredQuantity || 1,
+        price: it.currentPrice,
+        notes: it.notes
+      })),
+      currentOrder.date
+    );
+
+    const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
+    const phoneParam = cleanPhone ? `phone=${cleanPhone}&` : '';
+    const url = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank');
+  };
+
+  // Cadastrar novo produto
+  const handleCreateProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProductName.trim()) {
+      toast.error('Informe o nome do produto.');
+      return;
+    }
+
+    const newProduct: Product = {
+      id: `prod_${Date.now()}`,
+      name: newProductName.trim(),
+      category: newProductCategory,
+      unit: newProductUnit,
+      defaultSupplierId: newProductSupplierId || undefined,
+      history: []
+    };
+
+    const newDb: AppDatabase = {
+      ...db,
+      products: [newProduct, ...db.products]
+    };
+
+    saveDatabase(newDb);
+    setDb(newDb);
+    setNewProductName('');
+    setIsProductModalOpen(false);
+    toast.success(`Produto "${newProduct.name}" cadastrado com sucesso!`);
+  };
+
+  // Excluir produto
+  const handleDeleteProduct = (productId: string) => {
+    if (!confirm('Deseja realmente remover este produto e seu histórico?')) return;
+    const newDb: AppDatabase = {
+      ...db,
+      products: db.products.filter((p) => p.id !== productId)
+    };
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.info('Produto removido.');
+  };
+
+  // Cadastrar fornecedor
+  const handleCreateSupplier = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSupplierName.trim()) {
+      toast.error('Informe o nome do fornecedor.');
+      return;
+    }
+
+    const newSupplier: Supplier = {
+      id: `sup_${Date.now()}`,
+      name: newSupplierName.trim(),
+      contactName: newSupplierContact.trim() || undefined,
+      phone: newSupplierPhone.trim() || undefined
+    };
+
+    const newDb: AppDatabase = {
+      ...db,
+      suppliers: [...db.suppliers, newSupplier]
+    };
+
+    saveDatabase(newDb);
+    setDb(newDb);
+    setNewSupplierName('');
+    setNewSupplierContact('');
+    setNewSupplierPhone('');
+    setIsSupplierModalOpen(false);
+    toast.success(`Fornecedor "${newSupplier.name}" cadastrado!`);
+  };
+
+  // Excluir fornecedor
+  const handleDeleteSupplier = (supplierId: string) => {
+    if (!confirm('Deseja remover este fornecedor?')) return;
+    const newDb: AppDatabase = {
+      ...db,
+      suppliers: db.suppliers.filter((s) => s.id !== supplierId)
+    };
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.info('Fornecedor removido.');
+  };
+
+  // Backup geral do banco local
+  const handleExportFullBackup = () => {
+    const jsonStr = JSON.stringify(db, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `backup_lista_compras_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Backup completo baixado com sucesso!');
+  };
+
+  // Restaurar backup
+  const handleImportFullBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target?.result as string);
+        if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.suppliers)) {
+          saveDatabase(parsed);
+          setDb(parsed);
+          toast.success('Backup restaurado com sucesso!');
+        } else {
+          toast.error('Arquivo de backup inválido.');
+        }
+      } catch (err) {
+        toast.error('Erro ao ler arquivo de backup.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // Filtragem de produtos para tabela
+  const filteredProducts = useMemo(() => {
+    return db.products.filter((p) => {
+      const matchesSearch =
+        p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
+        p.category.toLowerCase().includes(productSearch.toLowerCase());
+      const matchesCat = categoryFilter === 'TODAS' || p.category === categoryFilter;
+      return matchesSearch && matchesCat;
+    });
+  }, [db.products, productSearch, categoryFilter]);
+
+  // Total estimado do pedido atual
+  const totalOrderEstimated = useMemo(() => {
+    return currentOrder.items.reduce((acc, it) => {
+      if (it.currentPrice && it.desiredQuantity) {
+        return acc + it.currentPrice * it.desiredQuantity;
+      }
+      return acc;
+    }, 0);
+  }, [currentOrder.items]);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* Topo / Header da Aplicação */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-blue-600 text-white p-2 rounded-xl shadow-xs">
+              <ShoppingCart className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">Lista de Compras Local</h1>
+                <Badge variant="outline" className="text-[11px] font-medium bg-emerald-50 text-emerald-700 border-emerald-200">
+                  Custo R$ 0,00 • Offline
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-500">Gestão semanal de reposição, fornecedores e histórico de preços</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Atalho para o Modo Gerente */}
+            <Link href="/gerente">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-medium text-xs"
+              >
+                <Smartphone className="w-4 h-4" />
+                <span>Abrir Visão Gerente</span>
+              </Button>
+            </Link>
+
+            {/* Menu de Backup */}
+            <Button
+              onClick={handleExportFullBackup}
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 text-xs border-slate-300"
+              title="Baixar cópia de segurança de todos os produtos e preços"
+            >
+              <Download className="w-4 h-4 text-slate-600" />
+              <span className="hidden md:inline">Backup</span>
+            </Button>
+
+            <label className="cursor-pointer" title="Restaurar backup">
+              <input
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={handleImportFullBackup}
+              />
+              <Button variant="ghost" size="sm" className="h-9 px-2 text-xs text-slate-600">
+                <FolderSync className="w-4 h-4 mr-1" />
+                <span className="hidden md:inline">Restaurar</span>
+              </Button>
+            </label>
+          </div>
+        </div>
+
+        {/* Barra de Navegação por Abas */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 border-t border-slate-100 overflow-x-auto no-scrollbar">
+          <button
+            onClick={() => setActiveTab('order')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'order'
+                ? 'border-blue-600 text-blue-700 bg-blue-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Pedido da Semana</span>
+            {currentOrder.items.length > 0 && (
+              <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0 h-4">
+                {currentOrder.items.length}
+              </Badge>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('products')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'products'
+                ? 'border-blue-600 text-blue-700 bg-blue-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Package className="w-4 h-4" />
+            <span>Produtos & Fornecedores ({db.products.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('history')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'history'
+                ? 'border-blue-600 text-blue-700 bg-blue-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            <span>Histórico de Preços Pagos</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Área Central */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+        {/* ======================================================== */}
+        {/* ABA 1: PEDIDO DA SEMANA (FLUXO PRINCIPAL VOCÊ ⇄ GERENTE) */}
+        {/* ======================================================== */}
+        {activeTab === 'order' && (
+          <div className="space-y-6">
+            {/* Bloco de Ações do Fluxo Semanal (Abordagem A) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Passo 1: Enviar para a Gerente */}
+              <Card className="border-blue-200 bg-gradient-to-br from-blue-50/70 to-indigo-50/30 shadow-xs">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
+                      Passo 1 • Iniciar Semana
+                    </span>
+                    <Smartphone className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <CardTitle className="text-base text-slate-900">Gerar Formulário da Semana</CardTitle>
+                  <CardDescription className="text-xs text-slate-600">
+                    Exporta a lista atualizada de produtos para a gerente marcar o que precisa no celular ou computador.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 flex flex-wrap items-center gap-2">
+                  <Button
+                    onClick={handleExportCatalogForManager}
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs gap-1.5 h-9"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Baixar Formulário (.JSON)</span>
+                  </Button>
+
+                  <Link href="/gerente">
+                    <Button variant="outline" size="sm" className="border-blue-300 text-blue-700 bg-white hover:bg-blue-50 text-xs gap-1.5 h-9">
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Abrir na Tela da Gerente</span>
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+
+              {/* Passo 2: Receber da Gerente */}
+              <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-teal-50/30 shadow-xs">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
+                      Passo 2 • Carregar Resposta
+                    </span>
+                    <Upload className="w-4 h-4 text-emerald-700" />
+                  </div>
+                  <CardTitle className="text-base text-slate-900">Carregar Pedido Preenchido</CardTitle>
+                  <CardDescription className="text-xs text-slate-600">
+                    Carregue o arquivo que a gerente enviou de volta por WhatsApp/e-mail para cruzar com seu histórico de preços.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 flex items-center gap-2">
+                  <label className="cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".json"
+                      className="hidden"
+                      onChange={handleImportManagerOrderFile}
+                    />
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 h-9"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Carregar Arquivo .JSON da Gerente</span>
+                    </Button>
+                  </label>
+
+                  {currentOrder.items.length > 0 && (
+                    <Button
+                      onClick={() => {
+                        if (confirm('Deseja limpar a lista atual do pedido?')) {
+                          setCurrentOrder({
+                            date: new Date().toISOString().split('T')[0],
+                            items: []
+                          });
+                        }
+                      }}
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs text-slate-500 hover:text-rose-600 h-9"
+                    >
+                      Limpar Pedido
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Tabela do Pedido da Semana */}
+            <Card className="border-slate-200 shadow-xs bg-white">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-base text-slate-900">
+                      Itens para Compra desta Semana
+                    </CardTitle>
+                    <Badge variant="secondary" className="text-xs font-medium bg-slate-100 text-slate-800">
+                      {currentOrder.items.length} produto(s)
+                    </Badge>
+                  </div>
+                  <CardDescription className="text-xs text-slate-500 mt-0.5">
+                    Data de referência: <strong>{currentOrder.date}</strong> • Verifique as variações de preço antes de confirmar.
+                  </CardDescription>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="text-right mr-2">
+                    <span className="text-[11px] text-slate-500 block">Total Estimado</span>
+                    <span className="text-base font-bold text-slate-900">
+                      R$ {totalOrderEstimated.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <Button
+                    onClick={handleCommitWeeklyPurchase}
+                    disabled={currentOrder.items.length === 0}
+                    size="sm"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 h-9 shadow-xs"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Gravar no Histórico Local</span>
+                  </Button>
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-0">
+                {currentOrder.items.length === 0 ? (
+                  <div className="p-10 text-center space-y-3">
+                    <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+                      <ShoppingCart className="w-6 h-6" />
+                    </div>
+                    <p className="text-sm font-medium text-slate-700">Nenhum pedido carregado no momento.</p>
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                      Clique em "Carregar Arquivo .JSON da Gerente" acima, ou clique abaixo para adicionar produtos manualmente se preferir preencher por aqui.
+                    </p>
+                    <div className="pt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          // Adiciona todos os produtos cadastrados com quantidade 1 como rascunho
+                          const items: WeeklyOrderSelectionItem[] = db.products.slice(0, 5).map((p) => {
+                            const last = getLastPurchase(p);
+                            return {
+                              productId: p.id,
+                              productName: p.name,
+                              category: p.category,
+                              unit: p.unit,
+                              selected: true,
+                              desiredQuantity: last?.quantityBought || 1,
+                              lastPurchasedQuantity: last?.quantityBought,
+                              currentPrice: last?.pricePaid,
+                              supplierId: p.defaultSupplierId || db.suppliers[0]?.id || '',
+                              notes: ''
+                            };
+                          });
+                          setCurrentOrder((prev) => ({ ...prev, items }));
+                          toast.info('Adicionados 5 produtos de exemplo ao pedido!');
+                        }}
+                        className="text-xs"
+                      >
+                        Carregar 5 Itens de Teste
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-3">Produto / Categoria</th>
+                          <th className="px-3 py-3 text-center">Unidade</th>
+                          <th className="px-3 py-3 text-center">Última Qtd</th>
+                          <th className="px-3 py-3 text-center">Qtd Pedida</th>
+                          <th className="px-3 py-3 text-center">Último Preço</th>
+                          <th className="px-3 py-3 text-center">Preço Desta Semana</th>
+                          <th className="px-3 py-3 text-center">Variação</th>
+                          <th className="px-3 py-3">Fornecedor</th>
+                          <th className="px-3 py-3 text-right">Subtotal</th>
+                          <th className="px-3 py-3 text-center">Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {currentOrder.items.map((item) => {
+                          const product = productMap.get(item.productId);
+                          const lastPurchase = product ? getLastPurchase(product) : null;
+                          const priceChange = calculatePriceChange(item.currentPrice, lastPurchase?.pricePaid);
+                          const subtotal = (item.desiredQuantity || 0) * (item.currentPrice || 0);
+
+                          return (
+                            <tr key={item.productId} className="hover:bg-slate-50/80 transition-colors">
+                              <td className="px-4 py-3">
+                                <div className="font-semibold text-slate-900 text-sm">
+                                  {item.productName}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal text-slate-600 bg-slate-50">
+                                    {item.category}
+                                  </Badge>
+                                  {item.notes && (
+                                    <span className="text-[11px] text-amber-800 bg-amber-50 px-1.5 rounded italic">
+                                      Obs: {item.notes}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="px-3 py-3 text-center">
+                                <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-1 rounded text-xs">
+                                  {item.unit}
+                                </span>
+                              </td>
+
+                              <td className="px-3 py-3 text-center text-slate-500 font-medium">
+                                {item.lastPurchasedQuantity !== undefined ? (
+                                  <span>{item.lastPurchasedQuantity} {item.unit}</span>
+                                ) : (
+                                  <span className="text-slate-300">-</span>
+                                )}
+                              </td>
+
+                              <td className="px-3 py-3 text-center">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={item.desiredQuantity ?? ''}
+                                  onChange={(e) => handleUpdateOrderItemQuantity(item.productId, e.target.value)}
+                                  className="w-20 text-center font-bold text-sm h-8 mx-auto bg-white border-slate-300"
+                                />
+                              </td>
+
+                              <td className="px-3 py-3 text-center text-slate-600 font-medium">
+                                {lastPurchase?.pricePaid !== undefined ? (
+                                  <span>R$ {lastPurchase.pricePaid.toFixed(2)}</span>
+                                ) : (
+                                  <span className="text-slate-300">-</span>
+                                )}
+                              </td>
+
+                              <td className="px-3 py-3 text-center">
+                                <div className="flex items-center justify-center gap-1">
+                                  <span className="text-slate-400 text-xs">R$</span>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={item.currentPrice ?? ''}
+                                    onChange={(e) => handleUpdateOrderItemPrice(item.productId, e.target.value)}
+                                    className="w-24 text-right font-bold text-sm h-8 bg-white border-slate-300"
+                                    placeholder="0,00"
+                                  />
+                                </div>
+                              </td>
+
+                              {/* Variação de Preço (Alerta Visual) */}
+                              <td className="px-3 py-3 text-center">
+                                {priceChange.trend === 'up' && (
+                                  <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100 border-none text-[11px] font-semibold gap-1">
+                                    <TrendingUp className="w-3 h-3 text-rose-600" />
+                                    +{priceChange.percentage.toFixed(1)}%
+                                  </Badge>
+                                )}
+                                {priceChange.trend === 'down' && (
+                                  <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none text-[11px] font-semibold gap-1">
+                                    <TrendingDown className="w-3 h-3 text-emerald-600" />
+                                    {priceChange.percentage.toFixed(1)}%
+                                  </Badge>
+                                )}
+                                {priceChange.trend === 'equal' && (
+                                  <span className="text-slate-400 text-xs flex items-center justify-center gap-0.5">
+                                    <Minus className="w-3 h-3" /> 0%
+                                  </span>
+                                )}
+                                {priceChange.trend === 'none' && (
+                                  <span className="text-slate-300 text-xs">-</span>
+                                )}
+                              </td>
+
+                              <td className="px-3 py-3">
+                                <select
+                                  value={item.supplierId || ''}
+                                  onChange={(e) => handleUpdateOrderItemSupplier(item.productId, e.target.value)}
+                                  className="w-full text-xs bg-white border border-slate-200 rounded-md py-1.5 px-2 text-slate-700 focus:outline-blue-500"
+                                >
+                                  {db.suppliers.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                      {s.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+
+                              <td className="px-3 py-3 text-right font-bold text-slate-800">
+                                R$ {subtotal.toFixed(2)}
+                              </td>
+
+                              <td className="px-3 py-3 text-center">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemoveOrderItem(item.productId)}
+                                  className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Bloco 3: Disparo de Pedidos por Fornecedor (WhatsApp) */}
+            {currentOrder.items.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                      <MessageSquare className="w-5 h-5 text-emerald-600" />
+                      Disparo de Pedidos por Fornecedor (WhatsApp)
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Os itens do pedido foram divididos automaticamente por fornecedor com mensagem limpa pronta para envio.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {ordersBySupplier.map(({ supplier, items }) => {
+                    const estimatedTotal = items.reduce(
+                      (acc, it) => acc + (it.desiredQuantity || 0) * (it.currentPrice || 0),
+                      0
+                    );
+
+                    return (
+                      <Card key={supplier.id} className="border-slate-200 bg-white shadow-xs">
+                        <CardHeader className="pb-3 border-b border-slate-100">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <CardTitle className="text-sm font-bold text-slate-900">
+                                {supplier.name}
+                              </CardTitle>
+                              <CardDescription className="text-xs text-slate-500">
+                                Contato: {supplier.contactName || 'Vendas'} • Tel: {supplier.phone || 'Não cadastrado'}
+                              </CardDescription>
+                            </div>
+                            <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 text-xs">
+                              {items.length} item(s)
+                            </Badge>
+                          </div>
+                        </CardHeader>
+
+                        <CardContent className="pt-3 space-y-3">
+                          {/* Prévia da lista de itens */}
+                          <div className="bg-slate-50 rounded-lg p-3 text-xs space-y-1.5 border border-slate-100 max-h-48 overflow-y-auto">
+                            {items.map((it) => (
+                              <div key={it.productId} className="flex items-center justify-between text-slate-700">
+                                <div>
+                                  <span className="font-semibold text-slate-900">• {it.productName}</span>
+                                  {it.notes && <span className="text-slate-400 italic ml-1">({it.notes})</span>}
+                                </div>
+                                <div className="text-right whitespace-nowrap ml-2">
+                                  <strong>{it.desiredQuantity} {it.unit}</strong>
+                                  {it.currentPrice ? (
+                                    <span className="text-slate-500 ml-1.5">
+                                      (R$ {(it.desiredQuantity! * it.currentPrice).toFixed(2)})
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex items-center justify-between text-xs pt-1">
+                            <span className="text-slate-500">Total previsto para este fornecedor:</span>
+                            <span className="font-bold text-slate-900 text-sm">
+                              R$ {estimatedTotal.toFixed(2)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                            <Button
+                              onClick={() => handleCopySupplierMessage(supplier, items)}
+                              variant="outline"
+                              size="sm"
+                              className="flex-1 text-xs gap-1.5 h-9 border-slate-300"
+                            >
+                              <Copy className="w-3.5 h-3.5 text-slate-600" />
+                              <span>Copiar Mensagem</span>
+                            </Button>
+
+                            <Button
+                              onClick={() => handleOpenWhatsAppForSupplier(supplier, items)}
+                              size="sm"
+                              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-9"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Abrir WhatsApp</span>
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* ABA 2: CADASTRO DE PRODUTOS & FORNECEDORES              */}
+        {/* ======================================================== */}
+        {activeTab === 'products' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Catálogo de Produtos & Vínculo com Fornecedores</h2>
+                <p className="text-xs text-slate-500">
+                  Cadastre seus produtos, defina a unidade de medida (UN, CX, KG, etc.) e o fornecedor habitual.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={() => setIsSupplierModalOpen(true)}
+                  variant="outline"
+                  size="sm"
+                  className="text-xs gap-1.5 h-9 border-slate-300"
+                >
+                  <Users className="w-4 h-4 text-slate-600" />
+                  <span>Novo Fornecedor</span>
+                </Button>
+
+                <Button
+                  onClick={() => setIsProductModalOpen(true)}
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs gap-1.5 h-9 shadow-xs"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Novo Produto</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Filtros e Busca */}
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[240px]">
+                <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                <Input
+                  type="text"
+                  placeholder="Buscar produto por nome..."
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  className="pl-9 h-9 text-xs bg-slate-50 border-slate-200"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-slate-500">Filtrar Setor:</span>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-md py-1.5 px-2 text-slate-700 text-xs"
+                >
+                  <option value="TODAS">Todos os Setores</option>
+                  {DEFAULT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Tabela de Produtos */}
+            <Card className="border-slate-200 bg-white shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3">Produto</th>
+                      <th className="px-3 py-3">Setor / Categoria</th>
+                      <th className="px-3 py-3 text-center">Unidade</th>
+                      <th className="px-3 py-3">Fornecedor Padrão</th>
+                      <th className="px-3 py-3 text-center">Última Compra</th>
+                      <th className="px-3 py-3 text-center">Último Preço</th>
+                      <th className="px-3 py-3 text-center">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredProducts.map((p) => {
+                      const last = getLastPurchase(p);
+                      const supplier = p.defaultSupplierId ? supplierMap.get(p.defaultSupplierId) : null;
+
+                      return (
+                        <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-4 py-3 font-semibold text-slate-900 text-sm">
+                            {p.name}
+                          </td>
+
+                          <td className="px-3 py-3">
+                            <Badge variant="outline" className="text-[11px] font-normal text-slate-700 bg-slate-50">
+                              {p.category}
+                            </Badge>
+                          </td>
+
+                          <td className="px-3 py-3 text-center">
+                            <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-xs">
+                              {p.unit}
+                            </span>
+                          </td>
+
+                          <td className="px-3 py-3 text-slate-700 font-medium">
+                            {supplier ? (
+                              <span>{supplier.name}</span>
+                            ) : (
+                              <span className="text-slate-400 italic">Não vinculado</span>
+                            )}
+                          </td>
+
+                          <td className="px-3 py-3 text-center text-slate-600">
+                            {last ? (
+                              <span>{last.quantityBought ?? '-'} {p.unit}</span>
+                            ) : (
+                              <span className="text-slate-300">-</span>
+                            )}
+                          </td>
+
+                          <td className="px-3 py-3 text-center font-bold text-slate-800">
+                            {last?.pricePaid ? (
+                              <span>R$ {last.pricePaid.toFixed(2)}</span>
+                            ) : (
+                              <span className="text-slate-300">-</span>
+                            )}
+                          </td>
+
+                          <td className="px-3 py-3 text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleAddManualProductToOrder(p)}
+                                className="h-7 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
+                                title="Incluir no pedido da semana"
+                              >
+                                + Pedido
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDeleteProduct(p.id)}
+                                className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+
+            {/* Tabela de Fornecedores Cadastrados */}
+            <div className="space-y-3 pt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-slate-700" />
+                  Fornecedores Cadastrados ({db.suppliers.length})
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {db.suppliers.map((sup) => (
+                  <Card key={sup.id} className="p-3.5 bg-white border-slate-200 shadow-xs flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="font-semibold text-slate-900 text-sm">{sup.name}</h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Contato: {sup.contactName || 'Não informado'}
+                      </p>
+                      <p className="text-xs text-slate-600 font-mono mt-1">
+                        WhatsApp: {sup.phone || 'Sem telefone'}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeleteSupplier(sup.id)}
+                      className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* ABA 3: HISTÓRICO DE PREÇOS PAGOS                         */}
+        {/* ======================================================== */}
+        {activeTab === 'history' && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Histórico de Preços e Quantidades Pagas por Semana</h2>
+              <p className="text-xs text-slate-500">
+                Acompanhe o registro permanente de cada compra semanal para comparar tendências de custo sem custos recorrentes.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {db.products.map((prod) => {
+                if (!prod.history || prod.history.length === 0) return null;
+                const last = getLastPurchase(prod);
+                const prev = getPreviousPurchase(prod);
+                const change = calculatePriceChange(last?.pricePaid, prev?.pricePaid);
+
+                return (
+                  <Card key={prod.id} className="border-slate-200 bg-white shadow-xs">
+                    <CardHeader className="py-3 px-4 bg-slate-50/70 border-b border-slate-100 flex flex-row items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900 text-sm">{prod.name}</span>
+                        <Badge variant="outline" className="text-[10px] bg-white text-slate-600">
+                          {prod.category}
+                        </Badge>
+                        <span className="text-xs text-slate-500 font-medium">({prod.unit})</span>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        {change.trend === 'up' && (
+                          <Badge className="bg-rose-100 text-rose-700 border-none text-xs font-semibold gap-1">
+                            <TrendingUp className="w-3.5 h-3.5" /> Última variação: +{change.percentage.toFixed(1)}%
+                          </Badge>
+                        )}
+                        {change.trend === 'down' && (
+                          <Badge className="bg-emerald-100 text-emerald-700 border-none text-xs font-semibold gap-1">
+                            <TrendingDown className="w-3.5 h-3.5" /> Última variação: {change.percentage.toFixed(1)}%
+                          </Badge>
+                        )}
+                        <span className="text-xs text-slate-500">
+                          Último preço: <strong>R$ {last?.pricePaid?.toFixed(2) || '0.00'}</strong>
+                        </span>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="p-0">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-white text-slate-500 border-b border-slate-100 text-[10px] uppercase">
+                          <tr>
+                            <th className="px-4 py-2">Semana / Data</th>
+                            <th className="px-4 py-2 text-center">Quantidade Comprada</th>
+                            <th className="px-4 py-2 text-center">Preço Unitário Pago</th>
+                            <th className="px-4 py-2 text-right">Total da Linha</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {prod.history.map((h) => {
+                            const lineTotal = (h.quantityBought || 0) * (h.pricePaid || 0);
+                            return (
+                              <tr key={h.id} className="hover:bg-slate-50">
+                                <td className="px-4 py-2 font-medium text-slate-800">
+                                  {h.weekLabel} <span className="text-slate-400 text-[11px]">({h.date})</span>
+                                </td>
+                                <td className="px-4 py-2 text-center text-slate-700">
+                                  {h.quantityBought !== undefined ? `${h.quantityBought} ${prod.unit}` : '-'}
+                                </td>
+                                <td className="px-4 py-2 text-center font-bold text-slate-900">
+                                  {h.pricePaid !== undefined ? `R$ ${h.pricePaid.toFixed(2)}` : '-'}
+                                </td>
+                                <td className="px-4 py-2 text-right text-slate-700 font-semibold">
+                                  {lineTotal > 0 ? `R$ ${lineTotal.toFixed(2)}` : '-'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </main>
+
+      {/* MODAL: NOVO PRODUTO */}
+      <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Cadastrar Novo Produto</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateProduct} className="space-y-3.5 pt-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Nome do Produto</label>
+              <Input
+                type="text"
+                required
+                placeholder="Ex: Arroz 5kg, Alface Crespa, Detergente 5L"
+                value={newProductName}
+                onChange={(e) => setNewProductName(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Setor / Categoria</label>
+                <select
+                  value={newProductCategory}
+                  onChange={(e) => setNewProductCategory(e.target.value)}
+                  className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2 text-slate-800"
+                >
+                  {DEFAULT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Unidade de Medida</label>
+                <select
+                  value={newProductUnit}
+                  onChange={(e) => setNewProductUnit(e.target.value as UnitOfMeasure)}
+                  className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2 text-slate-800"
+                >
+                  <option value="UN">UN (Unidade)</option>
+                  <option value="CX">CX (Caixa)</option>
+                  <option value="KG">KG (Quilo)</option>
+                  <option value="PCT">PCT (Pacote)</option>
+                  <option value="FD">FD (Fardo)</option>
+                  <option value="LT">LT (Litro)</option>
+                  <option value="LATA">LATA</option>
+                  <option value="MÇ">MÇ (Maço)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedor Padrão (Opcional)</label>
+              <select
+                value={newProductSupplierId}
+                onChange={(e) => setNewProductSupplierId(e.target.value)}
+                className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2 text-slate-800"
+              >
+                <option value="">Nenhum fornecedor inicial</option>
+                {db.suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsProductModalOpen(false)}
+                className="text-xs h-9"
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" size="sm" className="bg-blue-600 text-white text-xs h-9">
+                Salvar Produto
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: NOVO FORNECEDOR */}
+      <Dialog open={isSupplierModalOpen} onOpenChange={setIsSupplierModalOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Cadastrar Fornecedor</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateSupplier} className="space-y-3 pt-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Nome da Empresa / Fornecedor</label>
+              <Input
+                type="text"
+                required
+                placeholder="Ex: Distribuidora Sol Nascente"
+                value={newSupplierName}
+                onChange={(e) => setNewSupplierName(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Nome do Vendedor / Contato</label>
+              <Input
+                type="text"
+                placeholder="Ex: Roberto Vendas"
+                value={newSupplierContact}
+                onChange={(e) => setNewSupplierContact(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">WhatsApp / Telefone</label>
+              <Input
+                type="text"
+                placeholder="Ex: 11999998888"
+                value={newSupplierPhone}
+                onChange={(e) => setNewSupplierPhone(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsSupplierModalOpen(false)}
+                className="text-xs h-9"
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" size="sm" className="bg-blue-600 text-white text-xs h-9">
+                Salvar Fornecedor
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,0 +1,508 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { WeeklyOrderExport } from '../types';
+import { getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp } from '../lib/storage';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { toast } from 'sonner';
+import {
+  Search,
+  CheckCircle2,
+  Circle,
+  Download,
+  Share2,
+  Copy,
+  Layers,
+  Upload,
+  ArrowLeft,
+  Smartphone,
+  ClipboardList,
+  Sparkles,
+  HelpCircle,
+  FileSpreadsheet
+} from 'lucide-react';
+import { Link } from 'wouter';
+
+export default function ManagerChecklist() {
+  const [catalog, setCatalog] = useState<WeeklyOrderExport | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedOnly, setSelectedOnly] = useState<boolean>(false);
+
+  // Inicializa o catálogo do localStorage local ou permite carregar um arquivo JSON enviado pelo comprador
+  useEffect(() => {
+    // Tenta carregar do sessionStorage se houver sessão ativa
+    const saved = sessionStorage.getItem('active_manager_catalog');
+    if (saved) {
+      try {
+        setCatalog(JSON.parse(saved));
+        return;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Se não houver sessão ativa, inicializa com a base de produtos atual
+    const db = getDatabase();
+    const newCatalog = generateManagerCatalog(db.products);
+    setCatalog(newCatalog);
+  }, []);
+
+  // Salva no sessionStorage para a gerente não perder caso recarregue no celular
+  useEffect(() => {
+    if (catalog) {
+      sessionStorage.setItem('active_manager_catalog', JSON.stringify(catalog));
+    }
+  }, [catalog]);
+
+  const categories = useMemo(() => {
+    if (!catalog) return [];
+    const set = new Set<string>();
+    catalog.items.forEach((it) => set.add(it.category));
+    return Array.from(set).sort();
+  }, [catalog]);
+
+  const filteredItems = useMemo(() => {
+    if (!catalog) return [];
+    return catalog.items.filter((item) => {
+      const matchesSearch =
+        item.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory =
+        selectedCategory === 'TODAS' || item.category === selectedCategory;
+      const isMarked = (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || (item.notes && item.notes.trim().length > 0);
+      const matchesSelected = !selectedOnly || isMarked;
+      return matchesSearch && matchesCategory && matchesSelected;
+    });
+  }, [catalog, searchQuery, selectedCategory, selectedOnly]);
+
+  const selectedCount = useMemo(() => {
+    if (!catalog) return 0;
+    return catalog.items.filter(
+      (it) => (it.desiredQuantity !== undefined && it.desiredQuantity > 0) || (it.notes && it.notes.trim().length > 0)
+    ).length;
+  }, [catalog]);
+
+  const handleToggleItem = (productId: string) => {
+    if (!catalog) return;
+    setCatalog((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((it) => {
+          if (it.productId === productId) {
+            const isCurrentlySelected =
+              it.desiredQuantity !== undefined && it.desiredQuantity > 0;
+            return {
+              ...it,
+              // Se estava desmarcado, sugere a quantidade da última compra ou 1
+              desiredQuantity: isCurrentlySelected
+                ? undefined
+                : it.lastPurchasedQuantity || 1
+            };
+          }
+          return it;
+        })
+      };
+    });
+  };
+
+  const handleQuantityChange = (productId: string, val: string) => {
+    const num = val === '' ? undefined : parseFloat(val);
+    setCatalog((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((it) => {
+          if (it.productId === productId) {
+            return { ...it, desiredQuantity: isNaN(num as number) ? undefined : num };
+          }
+          return it;
+        })
+      };
+    });
+  };
+
+  const handleNotesChange = (productId: string, val: string) => {
+    setCatalog((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((it) => {
+          if (it.productId === productId) {
+            return { ...it, notes: val };
+          }
+          return it;
+        })
+      };
+    });
+  };
+
+  // Carrega catálogo personalizado via arquivo JSON (quando o comprador envia o arquivo)
+  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target?.result as string);
+        if (parsed && Array.isArray(parsed.items)) {
+          setCatalog(parsed);
+          toast.success(`Catálogo carregado com sucesso (${parsed.items.length} itens)!`);
+        } else {
+          toast.error('Formato do arquivo inválido.');
+        }
+      } catch (err) {
+        toast.error('Erro ao ler arquivo JSON.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // Exportar arquivo JSON preenchido para mandar de volta ao comprador
+  const handleDownloadCompletedJson = () => {
+    if (!catalog) return;
+    const exportData: WeeklyOrderExport = {
+      ...catalog,
+      exportedAt: new Date().toISOString(),
+      generatedBy: 'manager'
+    };
+    const jsonStr = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pedido_semana_${catalog.orderDate || 'compras'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Arquivo do pedido gerado e baixado!');
+  };
+
+  // Copiar texto pronto para o WhatsApp
+  const handleCopyWhatsApp = () => {
+    if (!catalog) return;
+    const msg = formatManagerOrderForWhatsApp(catalog);
+    navigator.clipboard.writeText(msg).then(() => {
+      toast.success('Texto copiado! Só colar no WhatsApp do comprador.');
+    }).catch(() => {
+      toast.error('Não foi possível copiar automaticamente.');
+    });
+  };
+
+  // Abrir direto o WhatsApp com a mensagem
+  const handleShareWhatsApp = () => {
+    if (!catalog) return;
+    const msg = formatManagerOrderForWhatsApp(catalog);
+    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
+  };
+
+  // Resetar checklist
+  const handleResetChecklist = () => {
+    if (!confirm('Deseja limpar as quantidades marcadas neste formulário?')) return;
+    if (!catalog) return;
+    setCatalog((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((it) => ({
+          ...it,
+          desiredQuantity: undefined,
+          notes: ''
+        }))
+      };
+    });
+    toast.info('Checklist reiniciado.');
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
+      {/* Barra superior fixa de navegação */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-xs">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <Link href="/">
+              <Button variant="ghost" size="sm" className="h-9 w-9 p-0 rounded-full">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-900 text-base">Modo Gerente</span>
+                <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-800 font-medium">
+                  {selectedCount} selecionado(s)
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-500">Checklist semanal de reposição</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <label className="cursor-pointer">
+              <input
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={handleImportJsonFile}
+              />
+              <Button variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1.5 border-slate-300">
+                <Upload className="w-4 h-4 text-slate-600" />
+                <span className="hidden sm:inline">Carregar Lista</span>
+              </Button>
+            </label>
+
+            <Button
+              onClick={handleResetChecklist}
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2 text-xs text-slate-500 hover:text-rose-600"
+            >
+              Limpar
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Conteúdo Principal */}
+      <main className="max-w-4xl mx-auto px-4 py-4 space-y-4">
+        {/* Banner de orientações rápidas para a gerente */}
+        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 rounded-xl shadow-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <ClipboardList className="w-5 h-5 text-emerald-200" />
+                Andando pelo estoque ou loja?
+              </h2>
+              <p className="text-xs text-emerald-100 mt-1 leading-relaxed">
+                Marque com um toque o que precisa comprar. Preencha a quantidade desejada se quiser especificar, ou deixe que o sistema usa a última compra como referência.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Barra de Busca e Filtros */}
+        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs space-y-3">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+            <Input
+              type="text"
+              placeholder="Buscar produto por nome ou categoria..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 bg-slate-50 border-slate-200 text-sm h-10 rounded-lg"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
+
+          {/* Filtros em carrossel horizontal de categorias */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
+            <button
+              onClick={() => setSelectedCategory('TODAS')}
+              className={`px-3 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors ${
+                selectedCategory === 'TODAS'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Todas as Categorias
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors ${
+                  selectedCategory === cat
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
+            <span>
+              Exibindo <strong>{filteredItems.length}</strong> produtos
+            </span>
+            <button
+              onClick={() => setSelectedOnly(!selectedOnly)}
+              className={`flex items-center gap-1.5 font-medium px-2 py-1 rounded-md transition-colors ${
+                selectedOnly ? 'bg-emerald-100 text-emerald-800' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Ver apenas marcados ({selectedCount})
+            </button>
+          </div>
+        </div>
+
+        {/* Lista de Itens por Categoria */}
+        {filteredItems.length === 0 ? (
+          <Card className="p-8 text-center bg-white border-dashed border-slate-300">
+            <p className="text-slate-500 text-sm">Nenhum produto encontrado com os filtros atuais.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('TODAS');
+                setSelectedOnly(false);
+              }}
+              className="mt-3 text-xs"
+            >
+              Resetar Filtros
+            </Button>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {filteredItems.map((item) => {
+              const isSelected =
+                (item.desiredQuantity !== undefined && item.desiredQuantity > 0) ||
+                (item.notes && item.notes.trim().length > 0);
+
+              return (
+                <div
+                  key={item.productId}
+                  className={`bg-white rounded-xl border p-3.5 transition-all shadow-xs ${
+                    isSelected
+                      ? 'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/20'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    {/* Botão de Check / Nome do Produto */}
+                    <div
+                      className="flex items-start gap-3 flex-1 cursor-pointer select-none"
+                      onClick={() => handleToggleItem(item.productId)}
+                    >
+                      <button
+                        type="button"
+                        aria-label="Selecionar item"
+                        className="mt-0.5 text-slate-400 hover:text-emerald-600 transition-colors"
+                      >
+                        {isSelected ? (
+                          <CheckCircle2 className="w-6 h-6 text-emerald-600 fill-emerald-50" />
+                        ) : (
+                          <Circle className="w-6 h-6 text-slate-300" />
+                        )}
+                      </button>
+
+                      <div>
+                        <h3 className={`font-semibold text-sm ${isSelected ? 'text-slate-900' : 'text-slate-800'}`}>
+                          {item.productName}
+                        </h3>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-[11px] font-normal py-0 px-2 bg-slate-50 text-slate-600">
+                            {item.category}
+                          </Badge>
+                          <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                            Unidade: {item.unit}
+                          </span>
+                          {item.lastPurchasedQuantity !== undefined && (
+                            <span className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 px-1.5 py-0.5 rounded">
+                              Última compra: <strong>{item.lastPurchasedQuantity} {item.unit}</strong>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Inputs de Quantidade Desejada */}
+                    <div className="w-32 flex flex-col items-end">
+                      <div className="flex items-center gap-1.5 w-full">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder={item.lastPurchasedQuantity ? `${item.lastPurchasedQuantity}` : '0'}
+                          value={item.desiredQuantity ?? ''}
+                          onChange={(e) => handleQuantityChange(item.productId, e.target.value)}
+                          className={`text-right h-9 font-semibold text-sm ${
+                            isSelected
+                              ? 'border-emerald-500 bg-white ring-1 ring-emerald-400'
+                              : 'border-slate-200 bg-slate-50'
+                          }`}
+                        />
+                        <span className="text-xs font-medium text-slate-500 w-7">{item.unit}</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 mt-1 text-right">Qtd desejada</span>
+                    </div>
+                  </div>
+
+                  {/* Campo opcional de observação quando o item estiver marcado */}
+                  {isSelected && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-2">
+                      <Input
+                        type="text"
+                        placeholder="Observação rápida (ex: marca de preferência, urgência)..."
+                        value={item.notes || ''}
+                        onChange={(e) => handleNotesChange(item.productId, e.target.value)}
+                        className="h-8 text-xs bg-white border-slate-200"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* Barra Inferior Fixa com Botões de Ação (Exportar para o Comprador) */}
+      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 shadow-lg">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs text-slate-500">Itens marcados no pedido:</div>
+            <div className="text-base font-bold text-slate-900">
+              {selectedCount} item(s) selecionados
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={handleCopyWhatsApp}
+              variant="outline"
+              size="sm"
+              disabled={selectedCount === 0}
+              className="h-10 border-slate-300 text-xs gap-1.5"
+            >
+              <Copy className="w-4 h-4 text-slate-600" />
+              <span className="hidden sm:inline">Copiar</span> Texto
+            </Button>
+
+            <Button
+              onClick={handleShareWhatsApp}
+              variant="outline"
+              size="sm"
+              disabled={selectedCount === 0}
+              className="h-10 border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs gap-1.5"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </Button>
+
+            <Button
+              onClick={handleDownloadCompletedJson}
+              size="sm"
+              disabled={selectedCount === 0}
+              className="h-10 bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 shadow-xs"
+            >
+              <Download className="w-4 h-4" />
+              <span>Baixar Arquivo .JSON</span>
+            </Button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
