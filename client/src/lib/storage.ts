@@ -9,6 +9,7 @@ import {
   WeeklyOrderExport,
   WeeklyOrderSelectionItem
 } from '../types';
+import { HISTORICAL_SUPPLIER_NAMES } from './historicalSuppliers';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
 
@@ -22,10 +23,11 @@ export const DEFAULT_CATEGORIES = [
 ];
 
 export const INITIAL_SUPPLIERS: Supplier[] = [
-  { id: 'sup_1', name: 'Distribuidora Ceasa Sul', contactName: 'Marcos', phone: '11987654321', email: 'vendas@ceasasul.example' },
-  { id: 'sup_2', name: 'Atacadão da Limpeza', contactName: 'Silvia', phone: '11976543210', email: 'comercial@atacadaolimpeza.example' },
-  { id: 'sup_3', name: 'PackMaster Embalagens', contactName: 'Rogério', phone: '11965432109', email: 'vendas@packmaster.example' },
-  { id: 'sup_4', name: 'Laticínios & Bebidas Real', contactName: 'Carla', phone: '11954321098', email: 'pedidos@laticiniosreal.example' }
+  { id: 'sup_1', name: 'Distribuidora Ceasa Sul' },
+  { id: 'sup_2', name: 'Atacadão da Limpeza' },
+  { id: 'sup_3', name: 'PackMaster Embalagens' },
+  { id: 'sup_4', name: 'Laticínios & Bebidas Real' },
+  ...HISTORICAL_SUPPLIER_NAMES.map((name, index) => ({ id: `sup_import_${index}`, name }))
 ];
 
 export const INITIAL_PRODUCTS: Product[] = [
