@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { WeeklyOrderExport } from '../types';
-import { getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp } from '../lib/storage';
+import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
+import { createSuggestionExport, getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp, saveDatabase } from '../lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import {
   Search,
@@ -17,17 +18,25 @@ import {
   ArrowLeft,
   ClipboardList,
   MessageCircle,
-  Sparkles
+  Sparkles,
+  Plus,
+  Users
 } from 'lucide-react';
 import { Link } from 'wouter';
 
 export default function ManagerChecklist() {
+  const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [catalog, setCatalog] = useState<WeeklyOrderExport | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedOnly, setSelectedOnly] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isSuggestionModalOpen, setIsSuggestionModalOpen] = useState(false);
+  const [suggestionName, setSuggestionName] = useState('');
+  const [suggestionCategory, setSuggestionCategory] = useState(db.categories[0] || 'Geral');
+  const [suggestionUnit, setSuggestionUnit] = useState<UnitOfMeasure>('UN');
+  const [suggestionSupplierIds, setSuggestionSupplierIds] = useState<string[]>([]);
 
   // Inicializa o catálogo do localStorage local ou do sessionStorage
   useEffect(() => {
@@ -139,6 +148,53 @@ export default function ManagerChecklist() {
     });
   };
 
+  const handleCreateSuggestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!suggestionName.trim()) {
+      toast.error('Informe o nome do produto.');
+      return;
+    }
+    if (suggestionSupplierIds.length === 0) {
+      toast.error('Escolha ao menos um fornecedor para cotar este produto.');
+      return;
+    }
+    const suggestion: PendingProductSuggestion = {
+      id: `suggestion_${Date.now()}`,
+      name: suggestionName.trim(),
+      category: suggestionCategory,
+      unit: suggestionUnit,
+      supplierIds: suggestionSupplierIds,
+      createdAt: new Date().toISOString(),
+      submittedBy: 'manager'
+    };
+    const newDb: AppDatabase = {
+      ...db,
+      pendingProductSuggestions: [suggestion, ...db.pendingProductSuggestions]
+    };
+    saveDatabase(newDb);
+    setDb(newDb);
+    setSuggestionName('');
+    setSuggestionSupplierIds([]);
+    setIsSuggestionModalOpen(false);
+    toast.success('Sugestão salva neste aparelho. Exporte-a para o gerente de compras aprovar.');
+  };
+
+  const handleExportSuggestions = () => {
+    if (db.pendingProductSuggestions.length === 0) {
+      toast.info('Não há sugestões pendentes para exportar.');
+      return;
+    }
+    const exportData = createSuggestionExport(db.pendingProductSuggestions, db.suppliers);
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `sugestoes_produtos_${new Date().toISOString().split('T')[0]}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast.success('Arquivo de sugestões baixado para enviar ao gerente de compras.');
+  };
+
   // Carrega catálogo personalizado via arquivo JSON com ref direto
   const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -245,6 +301,28 @@ export default function ManagerChecklist() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsSuggestionModalOpen(true)}
+              className="h-9 px-2.5 text-xs gap-1.5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Sugerir Produto</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={db.pendingProductSuggestions.length === 0}
+              onClick={handleExportSuggestions}
+              className="h-9 px-2 text-xs text-amber-800 hover:bg-amber-50"
+              title="Exportar sugestões para o gerente de compras"
+            >
+              <Download className="w-4 h-4" />
+              <span className="hidden md:inline">Pendentes ({db.pendingProductSuggestions.length})</span>
+            </Button>
             <div className="relative inline-flex">
               <Button
                 type="button"
@@ -298,6 +376,21 @@ export default function ManagerChecklist() {
             </div>
           </div>
         </div>
+
+        <Card className="border-amber-200 bg-amber-50/70 p-3.5 shadow-xs">
+          <div className="flex items-start gap-3">
+            <Sparkles className="w-5 h-5 text-amber-700 mt-0.5" />
+            <div>
+              <div className="text-sm font-semibold text-amber-950">Produto novo ou diferente?</div>
+              <p className="text-xs text-amber-900/75 mt-0.5">
+                Use <strong>Sugerir Produto</strong> no topo. O item ficará pendente e só entrará no catálogo depois que o gerente de compras revisar, ajustar e aprovar.
+              </p>
+              {db.pendingProductSuggestions.length > 0 && (
+                <p className="text-xs font-semibold text-amber-900 mt-1.5">{db.pendingProductSuggestions.length} sugestão(ões) aguardando exportação.</p>
+              )}
+            </div>
+          </div>
+        </Card>
 
         {/* Barra de Busca e Filtros */}
         <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs space-y-3">
@@ -474,6 +567,55 @@ export default function ManagerChecklist() {
           </div>
         )}
       </main>
+
+      <Dialog open={isSuggestionModalOpen} onOpenChange={setIsSuggestionModalOpen}>
+        <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Sugerir novo produto</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateSuggestion} className="space-y-3 pt-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Nome do produto *</label>
+              <Input required value={suggestionName} onChange={(e) => setSuggestionName(e.target.value)} placeholder="Ex.: Queijo mussarela fatiado" className="h-9 text-xs" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Categoria</label>
+                <select value={suggestionCategory} onChange={(e) => setSuggestionCategory(e.target.value)} className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2">
+                  {db.categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Unidade</label>
+                <select value={suggestionUnit} onChange={(e) => setSuggestionUnit(e.target.value as UnitOfMeasure)} className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2">
+                  {(['UN', 'CX', 'KG', 'PCT', 'LT', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedores que poderão cotar *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2">
+                {db.suppliers.map((supplier) => (
+                  <label key={supplier.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={suggestionSupplierIds.includes(supplier.id)}
+                      onChange={(e) => setSuggestionSupplierIds((current) => e.target.checked ? [...current, supplier.id] : current.filter((id) => id !== supplier.id))}
+                      className="h-4 w-4 accent-amber-700"
+                    />
+                    <span>{supplier.name}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">O produto só poderá compor uma lista depois da aprovação.</p>
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsSuggestionModalOpen(false)} className="text-xs h-9">Cancelar</Button>
+              <Button type="submit" size="sm" className="bg-amber-700 hover:bg-amber-800 text-white text-xs h-9">Salvar Sugestão</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Barra Inferior Fixa com Envio Direto ao WhatsApp */}
       <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 shadow-lg">

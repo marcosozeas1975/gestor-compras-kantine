@@ -3,26 +3,72 @@ export type UnitOfMeasure = 'UN' | 'CX' | 'KG' | 'PCT' | 'LT' | 'FD' | 'LATA' | 
 export interface Supplier {
   id: string;
   name: string;
-  phone?: string;
   contactName?: string;
+  email?: string;
+  /** Telefone/WhatsApp sem exigir código do país. */
+  phone?: string;
 }
 
 export interface PurchaseHistoryEntry {
   id: string;
-  date: string; // ISO string or YYYY-MM-DD
-  weekLabel: string; // Ex: "Semana 38 / 2026"
+  date: string;
+  weekLabel: string;
   quantityBought?: number;
-  pricePaid?: number; // Preço unitário pago
+  pricePaid?: number;
+  supplierId?: string;
 }
 
+/** Produto aprovado e disponível no catálogo semanal. */
 export interface Product {
   id: string;
   name: string;
-  category: string; // Ex: Hortifrúti, Limpeza, Embalagens, etc.
+  category: string;
   unit: UnitOfMeasure;
+  /** Mantido apenas para compatibilidade com backups antigos. Novos produtos usam supplierIds. */
   defaultSupplierId?: string;
-  notes?: string;
+  /** Fornecedores que já foram vinculados/cotados para este produto. */
+  supplierIds: string[];
   history: PurchaseHistoryEntry[];
+}
+
+/** Sugestão ainda não aprovada pelo gerente de compras. */
+export interface PendingProductSuggestion {
+  id: string;
+  name: string;
+  category: string;
+  unit: UnitOfMeasure;
+  supplierIds: string[];
+  createdAt: string;
+  submittedBy: 'manager' | 'buyer';
+}
+
+/** Relação explícita entre um produto aprovado e um fornecedor. */
+export interface SupplierProductLink {
+  id: string;
+  productId: string;
+  supplierId: string;
+  linkedAt: string;
+  source: 'manual' | 'imported' | 'purchase';
+}
+
+/** Registro de cotação, inclusive quando o fornecedor não foi escolhido. */
+export interface QuoteHistoryEntry {
+  id: string;
+  productId: string;
+  supplierId: string;
+  date: string;
+  unit: UnitOfMeasure;
+  quantity?: number;
+  price?: number;
+  notes?: string;
+  source: 'manual' | 'imported';
+}
+
+export interface ProductSuggestionExport {
+  version: '1.0';
+  type: 'product-suggestions';
+  exportedAt: string;
+  items: Array<PendingProductSuggestion & { supplierNames?: string[] }>;
 }
 
 export interface WeeklyOrderSelectionItem {
@@ -33,7 +79,6 @@ export interface WeeklyOrderSelectionItem {
   selected: boolean;
   desiredQuantity?: number;
   lastPurchasedQuantity?: number;
-  // Campos preenchidos pelo comprador após importação / cotação
   currentPrice?: number;
   supplierId?: string;
   notes?: string;
@@ -60,4 +105,7 @@ export interface AppDatabase {
   products: Product[];
   suppliers: Supplier[];
   categories: string[];
+  pendingProductSuggestions: PendingProductSuggestion[];
+  supplierProductLinks: SupplierProductLink[];
+  quoteHistory: QuoteHistoryEntry[];
 }

@@ -3,6 +3,9 @@ import {
   AppDatabase,
   Product,
   Supplier,
+  PendingProductSuggestion,
+  ProductSuggestionExport,
+  SupplierProductLink,
   WeeklyOrderExport,
   WeeklyOrderSelectionItem,
   UnitOfMeasure
@@ -16,7 +19,10 @@ import {
   generateManagerCatalog,
   formatSupplierOrderForWhatsApp,
   parsePastedOrderText,
-  DEFAULT_CATEGORIES
+  DEFAULT_CATEGORIES,
+  getSupplierIdsForProduct,
+  normalizeDatabase,
+  createSuggestionExport
 } from '../lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,7 +59,7 @@ import { Link } from 'wouter';
 
 export default function Home() {
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
-  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'quotes'>('order');
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
   const managerFileInputRef = useRef<HTMLInputElement>(null);
@@ -93,12 +99,20 @@ export default function Home() {
   const [newProductName, setNewProductName] = useState('');
   const [newProductCategory, setNewProductCategory] = useState(DEFAULT_CATEGORIES[0]);
   const [newProductUnit, setNewProductUnit] = useState<UnitOfMeasure>('UN');
-  const [newProductSupplierId, setNewProductSupplierId] = useState('');
+  const [newProductSupplierIds, setNewProductSupplierIds] = useState<string[]>([]);
 
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState('');
   const [newSupplierContact, setNewSupplierContact] = useState('');
+  const [newSupplierEmail, setNewSupplierEmail] = useState('');
   const [newSupplierPhone, setNewSupplierPhone] = useState('');
+
+  const pendingImportInputRef = useRef<HTMLInputElement>(null);
+  const [reviewSuggestion, setReviewSuggestion] = useState<PendingProductSuggestion | null>(null);
+  const [reviewName, setReviewName] = useState('');
+  const [reviewCategory, setReviewCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [reviewUnit, setReviewUnit] = useState<UnitOfMeasure>('UN');
+  const [reviewSupplierIds, setReviewSupplierIds] = useState<string[]>([]);
 
   // Busca e filtros na aba de produtos
   const [productSearch, setProductSearch] = useState('');
@@ -172,6 +186,7 @@ export default function Home() {
       }
 
       const lastPurchase = product ? getLastPurchase(product) : null;
+      const linkedSupplierIds = product ? getSupplierIdsForProduct(db, product.id) : [];
 
       return {
         productId: product ? product.id : item.productId,
@@ -182,7 +197,7 @@ export default function Home() {
         desiredQuantity: item.desiredQuantity,
         lastPurchasedQuantity: item.lastPurchasedQuantity ?? lastPurchase?.quantityBought,
         currentPrice: lastPurchase?.pricePaid, // Preenche com o último preço como sugestão inicial
-        supplierId: product?.defaultSupplierId || db.suppliers[0]?.id || '',
+        supplierId: linkedSupplierIds[0] || '',
         notes: item.notes
       };
     });
@@ -312,7 +327,7 @@ export default function Home() {
       desiredQuantity: last?.quantityBought || 1,
       lastPurchasedQuantity: last?.quantityBought,
       currentPrice: last?.pricePaid,
-      supplierId: product.defaultSupplierId || db.suppliers[0]?.id || '',
+      supplierId: getSupplierIdsForProduct(db, product.id)[0] || '',
       notes: ''
     };
     setCurrentOrder((prev) => ({
@@ -328,11 +343,16 @@ export default function Home() {
       toast.warning('O pedido está vazio.');
       return;
     }
+    if (currentOrder.items.some((item) => !item.supplierId)) {
+      toast.error('Todo item do pedido precisa ter um fornecedor vinculado antes de gravar ou cotar.');
+      return;
+    }
 
     const orderDate = currentOrder.date || new Date().toISOString().split('T')[0];
     const weekLabel = `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
 
     let updatedProducts = [...db.products];
+    const updatedLinks = [...db.supplierProductLinks];
 
     currentOrder.items.forEach((item) => {
       const pIdx = updatedProducts.findIndex((p) => p.id === item.productId);
@@ -343,21 +363,35 @@ export default function Home() {
           date: orderDate,
           weekLabel,
           quantityBought: item.desiredQuantity,
-          pricePaid: item.currentPrice
+          pricePaid: item.currentPrice,
+          supplierId: item.supplierId
         };
 
         const updatedHistory = [...(prod.history || []), newHistoryEntry];
+        const supplierIds = item.supplierId
+          ? Array.from(new Set([...(prod.supplierIds || []), item.supplierId]))
+          : (prod.supplierIds || []);
         updatedProducts[pIdx] = {
           ...prod,
-          defaultSupplierId: item.supplierId || prod.defaultSupplierId,
+          supplierIds,
           history: updatedHistory
         };
+        if (item.supplierId && !updatedLinks.some((link) => link.productId === prod.id && link.supplierId === item.supplierId)) {
+          updatedLinks.push({
+            id: `link_${prod.id}_${item.supplierId}`,
+            productId: prod.id,
+            supplierId: item.supplierId,
+            linkedAt: new Date().toISOString(),
+            source: 'purchase'
+          });
+        }
       }
     });
 
     const newDb: AppDatabase = {
       ...db,
-      products: updatedProducts
+      products: updatedProducts,
+      supplierProductLinks: updatedLinks
     };
 
     saveDatabase(newDb);
@@ -370,9 +404,12 @@ export default function Home() {
     const grouped: Record<string, WeeklyOrderSelectionItem[]> = {};
 
     currentOrder.items.forEach((item) => {
-      const supId = item.supplierId || 'sem_fornecedor';
-      if (!grouped[supId]) grouped[supId] = [];
-      grouped[supId].push(item);
+      const supplierIds = getSupplierIdsForProduct(db, item.productId);
+      const destinations = supplierIds.length > 0 ? supplierIds : (item.supplierId ? [item.supplierId] : ['sem_fornecedor']);
+      destinations.forEach((supId) => {
+        if (!grouped[supId]) grouped[supId] = [];
+        grouped[supId].push(item);
+      });
     });
 
     return Object.entries(grouped).map(([supId, items]) => {
@@ -386,7 +423,7 @@ export default function Home() {
         items
       };
     });
-  }, [currentOrder.items, supplierMap]);
+  }, [currentOrder.items, db, supplierMap]);
 
   // Copiar mensagem para fornecedor
   const handleCopySupplierMessage = (supplier: Supplier, items: WeeklyOrderSelectionItem[]) => {
@@ -422,12 +459,13 @@ export default function Home() {
     );
 
     const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
-    const phoneParam = cleanPhone ? `phone=${cleanPhone}&` : '';
+    const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
+    const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
     const url = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
   };
 
-  // Cadastrar novo produto
+  // Registrar sugestão de produto; a aprovação definitiva ocorre no computador de compras.
   const handleCreateProduct = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProductName.trim()) {
@@ -435,25 +473,32 @@ export default function Home() {
       return;
     }
 
-    const newProduct: Product = {
-      id: `prod_${Date.now()}`,
+    if (newProductSupplierIds.length === 0) {
+      toast.error('Escolha ao menos um fornecedor que possa cotar este produto.');
+      return;
+    }
+
+    const suggestion: PendingProductSuggestion = {
+      id: `suggestion_${Date.now()}`,
       name: newProductName.trim(),
       category: newProductCategory,
       unit: newProductUnit,
-      defaultSupplierId: newProductSupplierId || undefined,
-      history: []
+      supplierIds: newProductSupplierIds,
+      createdAt: new Date().toISOString(),
+      submittedBy: 'buyer'
     };
 
     const newDb: AppDatabase = {
       ...db,
-      products: [newProduct, ...db.products]
+      pendingProductSuggestions: [suggestion, ...db.pendingProductSuggestions]
     };
 
     saveDatabase(newDb);
     setDb(newDb);
     setNewProductName('');
+    setNewProductSupplierIds([]);
     setIsProductModalOpen(false);
-    toast.success(`Produto "${newProduct.name}" cadastrado com sucesso!`);
+    toast.success(`Sugestão de "${suggestion.name}" enviada para aprovação!`);
   };
 
   // Excluir produto
@@ -461,7 +506,9 @@ export default function Home() {
     if (!confirm('Deseja realmente remover este produto e seu histórico?')) return;
     const newDb: AppDatabase = {
       ...db,
-      products: db.products.filter((p) => p.id !== productId)
+      products: db.products.filter((p) => p.id !== productId),
+      supplierProductLinks: db.supplierProductLinks.filter((link) => link.productId !== productId),
+      quoteHistory: db.quoteHistory.filter((quote) => quote.productId !== productId)
     };
     saveDatabase(newDb);
     setDb(newDb);
@@ -480,6 +527,7 @@ export default function Home() {
       id: `sup_${Date.now()}`,
       name: newSupplierName.trim(),
       contactName: newSupplierContact.trim() || undefined,
+      email: newSupplierEmail.trim() || undefined,
       phone: newSupplierPhone.trim() || undefined
     };
 
@@ -492,6 +540,7 @@ export default function Home() {
     setDb(newDb);
     setNewSupplierName('');
     setNewSupplierContact('');
+    setNewSupplierEmail('');
     setNewSupplierPhone('');
     setIsSupplierModalOpen(false);
     toast.success(`Fornecedor "${newSupplier.name}" cadastrado!`);
@@ -502,11 +551,130 @@ export default function Home() {
     if (!confirm('Deseja remover este fornecedor?')) return;
     const newDb: AppDatabase = {
       ...db,
-      suppliers: db.suppliers.filter((s) => s.id !== supplierId)
+      suppliers: db.suppliers.filter((s) => s.id !== supplierId),
+      products: db.products.map((product) => ({
+        ...product,
+        supplierIds: product.supplierIds.filter((id) => id !== supplierId),
+        defaultSupplierId: product.defaultSupplierId === supplierId ? undefined : product.defaultSupplierId
+      })),
+      pendingProductSuggestions: db.pendingProductSuggestions.map((suggestion) => ({
+        ...suggestion,
+        supplierIds: suggestion.supplierIds.filter((id) => id !== supplierId)
+      })).filter((suggestion) => suggestion.supplierIds.length > 0),
+      supplierProductLinks: db.supplierProductLinks.filter((link) => link.supplierId !== supplierId),
+      quoteHistory: db.quoteHistory.filter((quote) => quote.supplierId !== supplierId)
     };
     saveDatabase(newDb);
     setDb(newDb);
     toast.info('Fornecedor removido.');
+  };
+
+  const handleExportPendingSuggestions = () => {
+    if (db.pendingProductSuggestions.length === 0) {
+      toast.info('Não há sugestões pendentes para exportar.');
+      return;
+    }
+    const exportData = createSuggestionExport(db.pendingProductSuggestions, db.suppliers);
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `sugestoes_produtos_${new Date().toISOString().split('T')[0]}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast.success('Sugestões exportadas. Importe este arquivo no computador de compras.');
+  };
+
+  const handleImportPendingSuggestions = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    try {
+      const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, '').trim()) as ProductSuggestionExport;
+      if (parsed?.type !== 'product-suggestions' || !Array.isArray(parsed.items)) {
+        toast.error('Este arquivo não contém sugestões de produtos.');
+        return;
+      }
+      const byName = new Map(db.suppliers.map((supplier) => [supplier.name.trim().toLowerCase(), supplier.id]));
+      const incoming = parsed.items.map((item) => ({
+        id: item.id || `suggestion_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        name: item.name,
+        category: item.category,
+        unit: item.unit,
+        supplierIds: item.supplierIds?.length
+          ? item.supplierIds.filter((supplierId) => db.suppliers.some((supplier) => supplier.id === supplierId))
+          : (item.supplierNames || []).map((name) => byName.get(name.trim().toLowerCase())).filter(Boolean) as string[],
+        createdAt: item.createdAt || new Date().toISOString(),
+        submittedBy: item.submittedBy || 'manager'
+      } satisfies PendingProductSuggestion));
+      const existingKeys = new Set(db.pendingProductSuggestions.map((item) => `${item.name.trim().toLowerCase()}|${item.category}|${item.unit}`));
+      const fresh = incoming.filter((item) => !existingKeys.has(`${item.name.trim().toLowerCase()}|${item.category}|${item.unit}`));
+      if (fresh.length === 0) {
+        toast.info('Nenhuma sugestão nova encontrada neste arquivo.');
+        return;
+      }
+      const newDb = { ...db, pendingProductSuggestions: [...fresh, ...db.pendingProductSuggestions] };
+      saveDatabase(newDb);
+      setDb(newDb);
+      toast.success(`${fresh.length} sugestão(ões) importada(s) para revisão.`);
+    } catch (error) {
+      console.error(error);
+      toast.error('Não foi possível ler o arquivo de sugestões.');
+    }
+  };
+
+  const openSuggestionReview = (suggestion: PendingProductSuggestion) => {
+    setReviewSuggestion(suggestion);
+    setReviewName(suggestion.name);
+    setReviewCategory(suggestion.category);
+    setReviewUnit(suggestion.unit);
+    setReviewSupplierIds(suggestion.supplierIds);
+  };
+
+  const handleApproveSuggestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewSuggestion || !reviewName.trim()) return;
+    if (reviewSupplierIds.length === 0) {
+      toast.error('Atribua ao menos um fornecedor antes de aprovar.');
+      return;
+    }
+    const productId = `prod_${Date.now()}`;
+    const product: Product = {
+      id: productId,
+      name: reviewName.trim(),
+      category: reviewCategory,
+      unit: reviewUnit,
+      supplierIds: reviewSupplierIds,
+      history: []
+    };
+    const links: SupplierProductLink[] = reviewSupplierIds.map((supplierId) => ({
+      id: `link_${productId}_${supplierId}`,
+      productId,
+      supplierId,
+      linkedAt: new Date().toISOString(),
+      source: 'manual'
+    }));
+    const newDb: AppDatabase = {
+      ...db,
+      products: [product, ...db.products],
+      pendingProductSuggestions: db.pendingProductSuggestions.filter((item) => item.id !== reviewSuggestion.id),
+      supplierProductLinks: [...db.supplierProductLinks, ...links]
+    };
+    saveDatabase(newDb);
+    setDb(newDb);
+    setReviewSuggestion(null);
+    toast.success(`Produto "${product.name}" aprovado e incluído no catálogo.`);
+  };
+
+  const handleRejectSuggestion = (suggestionId: string) => {
+    if (!confirm('Deseja rejeitar esta sugestão de produto?')) return;
+    const newDb = {
+      ...db,
+      pendingProductSuggestions: db.pendingProductSuggestions.filter((item) => item.id !== suggestionId)
+    };
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.info('Sugestão rejeitada.');
   };
 
   // Backup geral do banco local
@@ -638,10 +806,10 @@ export default function Home() {
         </div>
 
         {/* Barra de Navegação por Abas */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 border-t border-slate-100 overflow-x-auto no-scrollbar">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-2 border-t border-slate-100 overflow-x-auto whitespace-nowrap py-1">
           <button
             onClick={() => setActiveTab('order')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
               activeTab === 'order'
                 ? 'border-blue-600 text-blue-700 bg-blue-50/50'
                 : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -658,7 +826,7 @@ export default function Home() {
 
           <button
             onClick={() => setActiveTab('products')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
               activeTab === 'products'
                 ? 'border-blue-600 text-blue-700 bg-blue-50/50'
                 : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -670,7 +838,7 @@ export default function Home() {
 
           <button
             onClick={() => setActiveTab('history')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
               activeTab === 'history'
                 ? 'border-blue-600 text-blue-700 bg-blue-50/50'
                 : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -678,6 +846,18 @@ export default function Home() {
           >
             <History className="w-4 h-4" />
             <span>Histórico de Preços Pagos</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('quotes')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
+              activeTab === 'quotes'
+                ? 'border-amber-600 text-amber-700 bg-amber-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>Histórico de Cotações ({db.quoteHistory.length})</span>
           </button>
         </div>
       </header>
@@ -898,6 +1078,10 @@ export default function Home() {
                         {currentOrder.items.map((item) => {
                           const product = productMap.get(item.productId);
                           const lastPurchase = product ? getLastPurchase(product) : null;
+                          const linkedSupplierIds = product ? getSupplierIdsForProduct(db, product.id) : [];
+                          const availableSuppliers = linkedSupplierIds.length > 0
+                            ? linkedSupplierIds.map((supplierId) => supplierMap.get(supplierId)).filter(Boolean) as Supplier[]
+                            : db.suppliers;
                           const priceChange = calculatePriceChange(item.currentPrice, lastPurchase?.pricePaid);
                           const subtotal = (item.desiredQuantity || 0) * (item.currentPrice || 0);
 
@@ -997,7 +1181,8 @@ export default function Home() {
                                   onChange={(e) => handleUpdateOrderItemSupplier(item.productId, e.target.value)}
                                   className="w-full text-xs bg-white border border-slate-200 rounded-md py-1.5 px-2 text-slate-700 focus:outline-blue-500"
                                 >
-                                  {db.suppliers.map((s) => (
+                                  <option value="">Selecione o fornecedor</option>
+                                  {availableSuppliers.map((s) => (
                                     <option key={s.id} value={s.id}>
                                       {s.name}
                                     </option>
@@ -1136,11 +1321,37 @@ export default function Home() {
               <div>
                 <h2 className="text-base font-bold text-slate-900">Catálogo de Produtos & Vínculo com Fornecedores</h2>
                 <p className="text-xs text-slate-500">
-                  Cadastre seus produtos, defina a unidade de medida (UN, CX, KG, etc.) e o fornecedor habitual.
+                  Produtos aprovados entram no catálogo; novos cadastros ficam pendentes até sua revisão.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
+                <input
+                  ref={pendingImportInputRef}
+                  type="file"
+                  accept=".json,application/json,text/plain,application/octet-stream,*/*"
+                  className="hidden"
+                  onChange={handleImportPendingSuggestions}
+                />
+                <Button
+                  onClick={() => pendingImportInputRef.current?.click()}
+                  variant="outline"
+                  size="sm"
+                  className="text-xs gap-1.5 h-9 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>Importar Sugestões</span>
+                </Button>
+                <Button
+                  onClick={handleExportPendingSuggestions}
+                  variant="outline"
+                  size="sm"
+                  disabled={db.pendingProductSuggestions.length === 0}
+                  className="text-xs gap-1.5 h-9 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Exportar Pendentes ({db.pendingProductSuggestions.length})</span>
+                </Button>
                 <Button
                   onClick={() => setIsSupplierModalOpen(true)}
                   variant="outline"
@@ -1161,6 +1372,40 @@ export default function Home() {
                 </Button>
               </div>
             </div>
+
+            {db.pendingProductSuggestions.length > 0 && (
+              <Card className="border-amber-200 bg-amber-50/60 shadow-xs">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-amber-950 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-700" />
+                    Produtos aguardando sua aprovação ({db.pendingProductSuggestions.length})
+                  </CardTitle>
+                  <CardDescription className="text-xs text-amber-900/70">
+                    Revise nome, unidade e fornecedores antes de incluir cada item no catálogo definitivo.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-2">
+                  {db.pendingProductSuggestions.map((suggestion) => (
+                    <div key={suggestion.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white/80 px-3 py-2">
+                      <div>
+                        <div className="text-sm font-semibold text-slate-900">{suggestion.name}</div>
+                        <div className="text-xs text-slate-600">
+                          {suggestion.category} • {suggestion.unit} • {suggestion.supplierIds.length} fornecedor(es) indicado(s)
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button size="sm" onClick={() => openSuggestionReview(suggestion)} className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white">
+                          Revisar e Aprovar
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => handleRejectSuggestion(suggestion.id)} className="h-8 text-xs text-rose-700 hover:bg-rose-50">
+                          Rejeitar
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Filtros e Busca */}
             <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
@@ -1199,7 +1444,7 @@ export default function Home() {
                       <th className="px-4 py-3">Produto</th>
                       <th className="px-3 py-3">Setor / Categoria</th>
                       <th className="px-3 py-3 text-center">Unidade</th>
-                      <th className="px-3 py-3">Fornecedor Padrão</th>
+                      <th className="px-3 py-3">Fornecedores de Cotação</th>
                       <th className="px-3 py-3 text-center">Última Compra</th>
                       <th className="px-3 py-3 text-center">Último Preço</th>
                       <th className="px-3 py-3 text-center">Ações</th>
@@ -1208,7 +1453,9 @@ export default function Home() {
                   <tbody className="divide-y divide-slate-100">
                     {filteredProducts.map((p) => {
                       const last = getLastPurchase(p);
-                      const supplier = p.defaultSupplierId ? supplierMap.get(p.defaultSupplierId) : null;
+                      const linkedSuppliers = getSupplierIdsForProduct(db, p.id)
+                        .map((supplierId) => supplierMap.get(supplierId))
+                        .filter(Boolean) as Supplier[];
 
                       return (
                         <tr key={p.id} className="hover:bg-slate-50 transition-colors">
@@ -1229,8 +1476,14 @@ export default function Home() {
                           </td>
 
                           <td className="px-3 py-3 text-slate-700 font-medium">
-                            {supplier ? (
-                              <span>{supplier.name}</span>
+                            {linkedSuppliers.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {linkedSuppliers.map((supplier) => (
+                                  <Badge key={supplier.id} variant="outline" className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-200">
+                                    {supplier.name}
+                                  </Badge>
+                                ))}
+                              </div>
                             ) : (
                               <span className="text-slate-400 italic">Não vinculado</span>
                             )}
@@ -1300,6 +1553,9 @@ export default function Home() {
                       </p>
                       <p className="text-xs text-slate-600 font-mono mt-1">
                         WhatsApp: {sup.phone || 'Sem telefone'}
+                      </p>
+                      <p className="text-xs text-slate-600 mt-1">
+                        E-mail: {sup.email || 'Não informado'}
                       </p>
                     </div>
                     <Button
@@ -1403,6 +1659,55 @@ export default function Home() {
             </div>
           </div>
         )}
+
+        {activeTab === 'quotes' && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Histórico de Cotações por Produto e Fornecedor</h2>
+              <p className="text-xs text-slate-500">
+                Cada registro mantém o fornecedor que cotou, mesmo quando a compra foi feita com outro. Essa base definirá os destinatários das próximas cotações.
+              </p>
+            </div>
+            {db.quoteHistory.length === 0 ? (
+              <Card className="p-10 text-center border-dashed border-amber-300 bg-amber-50/40">
+                <MessageSquare className="w-8 h-8 mx-auto text-amber-600 mb-3" />
+                <p className="text-sm font-semibold text-slate-800">Nenhuma cotação importada ainda.</p>
+                <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">
+                  Quando você entregar o relatório histórico em Excel, os registros serão conferidos e abastecerão esta aba junto com os vínculos produto–fornecedor.
+                </p>
+              </Card>
+            ) : (
+              <Card className="border-slate-200 bg-white shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3">Produto</th>
+                        <th className="px-3 py-3">Fornecedor</th>
+                        <th className="px-3 py-3">Data</th>
+                        <th className="px-3 py-3 text-center">Qtd.</th>
+                        <th className="px-3 py-3 text-right">Preço cotado</th>
+                        <th className="px-3 py-3">Observação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {db.quoteHistory.map((quote) => (
+                        <tr key={quote.id} className="hover:bg-slate-50">
+                          <td className="px-4 py-2 font-semibold text-slate-900">{productMap.get(quote.productId)?.name || quote.productId}</td>
+                          <td className="px-3 py-2 text-slate-700">{supplierMap.get(quote.supplierId)?.name || quote.supplierId}</td>
+                          <td className="px-3 py-2 text-slate-600">{quote.date}</td>
+                          <td className="px-3 py-2 text-center">{quote.quantity ? `${quote.quantity} ${quote.unit}` : '-'}</td>
+                          <td className="px-3 py-2 text-right font-bold">{quote.price !== undefined ? `R$ ${quote.price.toFixed(2)}` : '-'}</td>
+                          <td className="px-3 py-2 text-slate-600">{quote.notes || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+          </div>
+        )}
       </main>
 
       {/* MODAL: COLAR DO WHATSAPP / TEXTO (CTRL+C & CTRL+V) */}
@@ -1484,11 +1789,61 @@ Ou simplesmente cole tudo o que ela enviou!"
         </DialogContent>
       </Dialog>
 
+      {/* MODAL: REVISÃO E APROVAÇÃO DE SUGESTÃO */}
+      <Dialog open={Boolean(reviewSuggestion)} onOpenChange={(open) => !open && setReviewSuggestion(null)}>
+        <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Revisar produto antes de aprovar</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleApproveSuggestion} className="space-y-3 pt-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Nome confirmado</label>
+              <Input value={reviewName} onChange={(e) => setReviewName(e.target.value)} required className="h-9 text-xs" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Categoria</label>
+                <select value={reviewCategory} onChange={(e) => setReviewCategory(e.target.value)} className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2">
+                  {DEFAULT_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Unidade</label>
+                <select value={reviewUnit} onChange={(e) => setReviewUnit(e.target.value as UnitOfMeasure)} className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2">
+                  {(['UN', 'CX', 'KG', 'PCT', 'LT', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedores que poderão cotar *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2">
+                {db.suppliers.map((supplier) => (
+                  <label key={supplier.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={reviewSupplierIds.includes(supplier.id)}
+                      onChange={(e) => setReviewSupplierIds((current) => e.target.checked ? [...current, supplier.id] : current.filter((id) => id !== supplier.id))}
+                      className="h-4 w-4 accent-emerald-700"
+                    />
+                    <span>{supplier.name}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">O produto só ficará disponível depois que houver fornecedor vinculado.</p>
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setReviewSuggestion(null)} className="text-xs h-9">Cancelar</Button>
+              <Button type="submit" size="sm" className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9">Aprovar no Catálogo</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* MODAL: NOVO PRODUTO */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Cadastrar Novo Produto</DialogTitle>
+            <DialogTitle>Sugerir Novo Produto</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateProduct} className="space-y-3.5 pt-2">
             <div>
@@ -1537,17 +1892,21 @@ Ou simplesmente cole tudo o que ela enviou!"
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedor Padrão (Opcional)</label>
-              <select
-                value={newProductSupplierId}
-                onChange={(e) => setNewProductSupplierId(e.target.value)}
-                className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2 text-slate-800"
-              >
-                <option value="">Nenhum fornecedor inicial</option>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedores para cotação *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2">
                 {db.suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
+                  <label key={s.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newProductSupplierIds.includes(s.id)}
+                      onChange={(e) => setNewProductSupplierIds((current) => e.target.checked ? [...current, s.id] : current.filter((id) => id !== s.id))}
+                      className="h-4 w-4 accent-emerald-700"
+                    />
+                    <span>{s.name}</span>
+                  </label>
                 ))}
-              </select>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">Selecione um ou mais fornecedores.</p>
             </div>
 
             <DialogFooter className="pt-2">
@@ -1561,7 +1920,7 @@ Ou simplesmente cole tudo o que ela enviou!"
                 Cancelar
               </Button>
               <Button type="submit" size="sm" className="bg-blue-600 text-white text-xs h-9">
-                Salvar Produto
+                Enviar para Aprovação
               </Button>
             </DialogFooter>
           </form>
@@ -1605,6 +1964,17 @@ Ou simplesmente cole tudo o que ela enviou!"
                 placeholder="Ex: 11999998888"
                 value={newSupplierPhone}
                 onChange={(e) => setNewSupplierPhone(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">E-mail</label>
+              <Input
+                type="email"
+                placeholder="Ex: vendas@fornecedor.com.br"
+                value={newSupplierEmail}
+                onChange={(e) => setNewSupplierEmail(e.target.value)}
                 className="h-9 text-xs"
               />
             </div>

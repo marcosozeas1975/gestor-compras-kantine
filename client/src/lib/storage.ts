@@ -1,4 +1,14 @@
-import { AppDatabase, Product, Supplier, WeeklyOrderExport, WeeklyOrderSelectionItem } from '../types';
+import {
+  AppDatabase,
+  PendingProductSuggestion,
+  Product,
+  ProductSuggestionExport,
+  QuoteHistoryEntry,
+  Supplier,
+  SupplierProductLink,
+  WeeklyOrderExport,
+  WeeklyOrderSelectionItem
+} from '../types';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
 
@@ -12,10 +22,10 @@ export const DEFAULT_CATEGORIES = [
 ];
 
 export const INITIAL_SUPPLIERS: Supplier[] = [
-  { id: 'sup_1', name: 'Distribuidora Ceasa Sul', contactName: 'Marcos', phone: '11987654321' },
-  { id: 'sup_2', name: 'Atacadão da Limpeza', contactName: 'Silvia', phone: '11976543210' },
-  { id: 'sup_3', name: 'PackMaster Embalagens', contactName: 'Rogério', phone: '11965432109' },
-  { id: 'sup_4', name: 'Laticínios & Bebidas Real', contactName: 'Carla', phone: '11954321098' }
+  { id: 'sup_1', name: 'Distribuidora Ceasa Sul', contactName: 'Marcos', phone: '11987654321', email: 'vendas@ceasasul.example' },
+  { id: 'sup_2', name: 'Atacadão da Limpeza', contactName: 'Silvia', phone: '11976543210', email: 'comercial@atacadaolimpeza.example' },
+  { id: 'sup_3', name: 'PackMaster Embalagens', contactName: 'Rogério', phone: '11965432109', email: 'vendas@packmaster.example' },
+  { id: 'sup_4', name: 'Laticínios & Bebidas Real', contactName: 'Carla', phone: '11954321098', email: 'pedidos@laticiniosreal.example' }
 ];
 
 export const INITIAL_PRODUCTS: Product[] = [
@@ -25,6 +35,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Hortifrúti',
     unit: 'KG',
     defaultSupplierId: 'sup_1',
+    supplierIds: ['sup_1'],
     history: [
       { id: 'h1', date: '2026-09-06', weekLabel: 'Semana 36', quantityBought: 30, pricePaid: 6.50 },
       { id: 'h2', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 35, pricePaid: 7.20 },
@@ -37,6 +48,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Hortifrúti',
     unit: 'KG',
     defaultSupplierId: 'sup_1',
+    supplierIds: ['sup_1'],
     history: [
       { id: 'h4', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 20, pricePaid: 5.40 },
       { id: 'h5', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 20, pricePaid: 5.80 }
@@ -48,6 +60,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Hortifrúti',
     unit: 'KG',
     defaultSupplierId: 'sup_1',
+    supplierIds: ['sup_1'],
     history: [
       { id: 'h6', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 50, pricePaid: 4.20 }
     ]
@@ -58,6 +71,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Limpeza & Higiene',
     unit: 'FD',
     defaultSupplierId: 'sup_2',
+    supplierIds: ['sup_2'],
     history: [
       { id: 'h7', date: '2026-09-06', weekLabel: 'Semana 36', quantityBought: 4, pricePaid: 28.00 },
       { id: 'h8', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 4, pricePaid: 29.50 }
@@ -69,6 +83,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Limpeza & Higiene',
     unit: 'FD',
     defaultSupplierId: 'sup_2',
+    supplierIds: ['sup_2'],
     history: [
       { id: 'h9', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 3, pricePaid: 21.00 }
     ]
@@ -79,6 +94,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Limpeza & Higiene',
     unit: 'CX',
     defaultSupplierId: 'sup_2',
+    supplierIds: ['sup_2'],
     history: [
       { id: 'h10', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 6, pricePaid: 44.00 }
     ]
@@ -89,6 +105,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Embalagens & Descartáveis',
     unit: 'FD',
     defaultSupplierId: 'sup_3',
+    supplierIds: ['sup_3'],
     history: [
       { id: 'h11', date: '2026-09-06', weekLabel: 'Semana 36', quantityBought: 5, pricePaid: 85.00 },
       { id: 'h12', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 5, pricePaid: 85.00 }
@@ -100,6 +117,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Embalagens & Descartáveis',
     unit: 'CX',
     defaultSupplierId: 'sup_3',
+    supplierIds: ['sup_3'],
     history: [
       { id: 'h13', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 2, pricePaid: 110.00 }
     ]
@@ -110,6 +128,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Mercearia & Secos',
     unit: 'CX',
     defaultSupplierId: 'sup_1',
+    supplierIds: ['sup_1'],
     history: [
       { id: 'h14', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 10, pricePaid: 78.00 },
       { id: 'h15', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 10, pricePaid: 81.50 }
@@ -121,6 +140,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Mercearia & Secos',
     unit: 'FD',
     defaultSupplierId: 'sup_1',
+    supplierIds: ['sup_1'],
     history: [
       { id: 'h16', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 8, pricePaid: 145.00 }
     ]
@@ -131,6 +151,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Bebidas & Laticínios',
     unit: 'CX',
     defaultSupplierId: 'sup_4',
+    supplierIds: ['sup_4'],
     history: [
       { id: 'h17', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 12, pricePaid: 58.00 },
       { id: 'h18', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 15, pricePaid: 56.50 }
@@ -138,26 +159,43 @@ export const INITIAL_PRODUCTS: Product[] = [
   }
 ];
 
+export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
+  const products = (input.products || INITIAL_PRODUCTS).map((product) => ({
+    ...product,
+    supplierIds: product.supplierIds || (product.defaultSupplierId ? [product.defaultSupplierId] : []),
+    history: (product.history || []).map((entry) => ({ ...entry }))
+  }));
+  const supplierProductLinks = input.supplierProductLinks || products.flatMap((product) =>
+    product.supplierIds.map((supplierId) => ({
+      id: `link_${product.id}_${supplierId}`,
+      productId: product.id,
+      supplierId,
+      linkedAt: new Date().toISOString(),
+      source: 'manual' as const
+    }))
+  );
+  return {
+    products,
+    suppliers: input.suppliers || INITIAL_SUPPLIERS,
+    categories: input.categories || DEFAULT_CATEGORIES,
+    pendingProductSuggestions: input.pendingProductSuggestions || [],
+    supplierProductLinks,
+    quoteHistory: input.quoteHistory || []
+  };
+}
+
 export function getDatabase(): AppDatabase {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const initial: AppDatabase = {
-        products: INITIAL_PRODUCTS,
-        suppliers: INITIAL_SUPPLIERS,
-        categories: DEFAULT_CATEGORIES
-      };
+      const initial = normalizeDatabase({});
       saveDatabase(initial);
       return initial;
     }
-    return JSON.parse(raw);
+    return normalizeDatabase(JSON.parse(raw) as Partial<AppDatabase>);
   } catch (err) {
     console.error('Erro ao ler do localStorage, usando valores padrão', err);
-    return {
-      products: INITIAL_PRODUCTS,
-      suppliers: INITIAL_SUPPLIERS,
-      categories: DEFAULT_CATEGORIES
-    };
+    return normalizeDatabase({});
   }
 }
 
@@ -466,4 +504,32 @@ export function formatSupplierOrderForWhatsApp(
 
   msg += `\nFavor confirmar recebimento e prazo de entrega. Obrigado!`;
   return msg;
+}
+
+export function getSupplierIdsForProduct(db: AppDatabase, productId: string): string[] {
+  const product = db.products.find((item) => item.id === productId);
+  const linked = db.supplierProductLinks
+    .filter((link) => link.productId === productId)
+    .map((link) => link.supplierId);
+  return Array.from(new Set([
+    ...linked,
+    ...(product?.supplierIds || []),
+    ...(product?.defaultSupplierId ? [product.defaultSupplierId] : [])
+  ]));
+}
+
+export function createSuggestionExport(
+  suggestions: PendingProductSuggestion[],
+  suppliers: Supplier[]
+): ProductSuggestionExport {
+  const supplierMap = new Map(suppliers.map((supplier) => [supplier.id, supplier.name]));
+  return {
+    version: '1.0',
+    type: 'product-suggestions',
+    exportedAt: new Date().toISOString(),
+    items: suggestions.map((suggestion) => ({
+      ...suggestion,
+      supplierNames: suggestion.supplierIds.map((id) => supplierMap.get(id)).filter(Boolean) as string[]
+    }))
+  };
 }
