@@ -34,128 +34,88 @@ export const INITIAL_PRODUCTS: Product[] = [
     name: 'Tomate Italiano',
     category: 'Hortifrúti',
     unit: 'KG',
-    defaultSupplierId: 'sup_1',
     supplierIds: ['sup_1'],
-    history: [
-      { id: 'h1', date: '2026-09-06', weekLabel: 'Semana 36', quantityBought: 30, pricePaid: 6.50 },
-      { id: 'h2', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 35, pricePaid: 7.20 },
-      { id: 'h3', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 28, pricePaid: 6.90 }
-    ]
+    history: []
   },
   {
     id: 'prod_2',
     name: 'Cebola Roxa Especial',
     category: 'Hortifrúti',
     unit: 'KG',
-    defaultSupplierId: 'sup_1',
     supplierIds: ['sup_1'],
-    history: [
-      { id: 'h4', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 20, pricePaid: 5.40 },
-      { id: 'h5', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 20, pricePaid: 5.80 }
-    ]
+    history: []
   },
   {
     id: 'prod_3',
     name: 'Batata Inglesa Lavada',
     category: 'Hortifrúti',
     unit: 'KG',
-    defaultSupplierId: 'sup_1',
     supplierIds: ['sup_1'],
-    history: [
-      { id: 'h6', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 50, pricePaid: 4.20 }
-    ]
+    history: []
   },
   {
     id: 'prod_4',
     name: 'Detergente Neutro 5L',
     category: 'Limpeza & Higiene',
     unit: 'FD',
-    defaultSupplierId: 'sup_2',
     supplierIds: ['sup_2'],
-    history: [
-      { id: 'h7', date: '2026-09-06', weekLabel: 'Semana 36', quantityBought: 4, pricePaid: 28.00 },
-      { id: 'h8', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 4, pricePaid: 29.50 }
-    ]
+    history: []
   },
   {
     id: 'prod_5',
     name: 'Água Sanitária 5L',
     category: 'Limpeza & Higiene',
     unit: 'FD',
-    defaultSupplierId: 'sup_2',
     supplierIds: ['sup_2'],
-    history: [
-      { id: 'h9', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 3, pricePaid: 21.00 }
-    ]
+    history: []
   },
   {
     id: 'prod_6',
     name: 'Papel Toalha Interfolhado 1000 fls',
     category: 'Limpeza & Higiene',
     unit: 'CX',
-    defaultSupplierId: 'sup_2',
     supplierIds: ['sup_2'],
-    history: [
-      { id: 'h10', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 6, pricePaid: 44.00 }
-    ]
+    history: []
   },
   {
     id: 'prod_7',
     name: 'Sacola Plástica Reforçada 40x50',
     category: 'Embalagens & Descartáveis',
     unit: 'FD',
-    defaultSupplierId: 'sup_3',
     supplierIds: ['sup_3'],
-    history: [
-      { id: 'h11', date: '2026-09-06', weekLabel: 'Semana 36', quantityBought: 5, pricePaid: 85.00 },
-      { id: 'h12', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 5, pricePaid: 85.00 }
-    ]
+    history: []
   },
   {
     id: 'prod_8',
     name: 'Bobina Plástica Picotada 2kg',
     category: 'Embalagens & Descartáveis',
     unit: 'CX',
-    defaultSupplierId: 'sup_3',
     supplierIds: ['sup_3'],
-    history: [
-      { id: 'h13', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 2, pricePaid: 110.00 }
-    ]
+    history: []
   },
   {
     id: 'prod_9',
     name: 'Óleo de Soja 900ml',
     category: 'Mercearia & Secos',
     unit: 'CX',
-    defaultSupplierId: 'sup_1',
     supplierIds: ['sup_1'],
-    history: [
-      { id: 'h14', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 10, pricePaid: 78.00 },
-      { id: 'h15', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 10, pricePaid: 81.50 }
-    ]
+    history: []
   },
   {
     id: 'prod_10',
     name: 'Arroz Tipo 1 - Fardo 6x5kg',
     category: 'Mercearia & Secos',
     unit: 'FD',
-    defaultSupplierId: 'sup_1',
     supplierIds: ['sup_1'],
-    history: [
-      { id: 'h16', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 8, pricePaid: 145.00 }
-    ]
+    history: []
   },
   {
     id: 'prod_11',
     name: 'Leite Integral UHT 1L',
     category: 'Bebidas & Laticínios',
     unit: 'CX',
-    defaultSupplierId: 'sup_4',
     supplierIds: ['sup_4'],
-    history: [
-      { id: 'h17', date: '2026-09-13', weekLabel: 'Semana 37', quantityBought: 12, pricePaid: 58.00 },
-      { id: 'h18', date: '2026-09-20', weekLabel: 'Semana 38', quantityBought: 15, pricePaid: 56.50 }
-    ]
+    history: []
   }
 ];
 

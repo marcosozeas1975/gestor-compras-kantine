@@ -1019,7 +1019,7 @@ export default function Home() {
                     <p className="text-xs text-slate-500 max-w-md mx-auto">
                       Clique em <strong>"Colar do WhatsApp (Ctrl+V)"</strong> para colar o pedido recebido, ou clique em <strong>"Carregar Arquivo .JSON"</strong>.
                     </p>
-                    <div className="pt-2 flex items-center justify-center gap-2">
+                    <div className="pt-2 flex items-center justify-center">
                       <Button
                         variant="default"
                         size="sm"
@@ -1028,32 +1028,6 @@ export default function Home() {
                       >
                         <ClipboardPaste className="w-4 h-4" />
                         <span>Colar Texto do WhatsApp</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const items: WeeklyOrderSelectionItem[] = db.products.slice(0, 5).map((p) => {
-                            const last = getLastPurchase(p);
-                            return {
-                              productId: p.id,
-                              productName: p.name,
-                              category: p.category,
-                              unit: p.unit,
-                              selected: true,
-                              desiredQuantity: last?.quantityBought || 1,
-                              lastPurchasedQuantity: last?.quantityBought,
-                              currentPrice: last?.pricePaid,
-                              supplierId: p.defaultSupplierId || db.suppliers[0]?.id || '',
-                              notes: ''
-                            };
-                          });
-                          setCurrentOrder((prev) => ({ ...prev, items }));
-                          toast.info('Adicionados 5 produtos de exemplo ao pedido!');
-                        }}
-                        className="text-xs"
-                      >
-                        Carregar 5 Itens de Teste
                       </Button>
                     </div>
                   </div>
