@@ -117,6 +117,7 @@ export default function Home() {
   // Busca e filtros na aba de produtos
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('TODAS');
+  const [supplierSearch, setSupplierSearch] = useState('');
 
   // Mapa de fornecedores para acesso rápido
   const supplierMap = useMemo(() => {
@@ -131,6 +132,12 @@ export default function Home() {
     db.products.forEach((p) => map.set(p.id, p));
     return map;
   }, [db.products]);
+
+  const filteredSuppliers = useMemo(() => {
+    const query = supplierSearch.trim().toLowerCase();
+    if (!query) return db.suppliers;
+    return db.suppliers.filter((supplier) => supplier.name.toLowerCase().includes(query));
+  }, [db.suppliers, supplierSearch]);
 
   // Gerar e baixar catálogo base para enviar à gerente
   const handleExportCatalogForManager = () => {
@@ -1517,8 +1524,18 @@ export default function Home() {
                 </h3>
               </div>
 
+              <div className="relative max-w-xl">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  value={supplierSearch}
+                  onChange={(e) => setSupplierSearch(e.target.value)}
+                  placeholder="Buscar fornecedor por nome..."
+                  className="pl-9 h-9 text-xs bg-white"
+                />
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {db.suppliers.map((sup) => (
+                {filteredSuppliers.map((sup) => (
                   <Card key={sup.id} className="p-3.5 bg-white border-slate-200 shadow-xs flex items-start justify-between gap-2">
                     <div>
                       <h4 className="font-semibold text-slate-900 text-sm">{sup.name}</h4>
@@ -1543,6 +1560,9 @@ export default function Home() {
                   </Card>
                 ))}
               </div>
+              {filteredSuppliers.length === 0 && (
+                <p className="text-sm text-slate-500 py-8 text-center">Nenhum fornecedor encontrado.</p>
+              )}
             </div>
           </div>
         )}
@@ -1784,7 +1804,7 @@ Ou simplesmente cole tudo o que ela enviou!"
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Unidade</label>
                 <select value={reviewUnit} onChange={(e) => setReviewUnit(e.target.value as UnitOfMeasure)} className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2">
-                  {(['UN', 'CX', 'KG', 'PCT', 'LT', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                  {(['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                 </select>
               </div>
             </div>

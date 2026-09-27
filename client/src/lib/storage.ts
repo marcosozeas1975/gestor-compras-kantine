@@ -10,10 +10,12 @@ import {
   WeeklyOrderSelectionItem
 } from '../types';
 import { HISTORICAL_SUPPLIER_NAMES } from './historicalSuppliers';
+import { IMPORTED_MASTER_PRODUCTS, IMPORTED_SUPPLIERS } from './importedMasterData';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
 
 export const DEFAULT_CATEGORIES = [
+  'Geral',
   'Hortifrúti',
   'Mercearia & Secos',
   'Limpeza & Higiene',
@@ -122,7 +124,7 @@ export const INITIAL_PRODUCTS: Product[] = [
 ];
 
 export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
-  const products = (input.products || INITIAL_PRODUCTS).map((product) => ({
+  const products = (input.products || IMPORTED_MASTER_PRODUCTS).map((product) => ({
     ...product,
     supplierIds: product.supplierIds || (product.defaultSupplierId ? [product.defaultSupplierId] : []),
     history: (product.history || []).map((entry) => ({ ...entry }))
@@ -133,12 +135,12 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
       productId: product.id,
       supplierId,
       linkedAt: new Date().toISOString(),
-      source: 'manual' as const
+      source: 'purchase' as const
     }))
   );
   return {
     products,
-    suppliers: input.suppliers || INITIAL_SUPPLIERS,
+    suppliers: input.suppliers || IMPORTED_SUPPLIERS,
     categories: input.categories || DEFAULT_CATEGORIES,
     pendingProductSuggestions: input.pendingProductSuggestions || [],
     supplierProductLinks,
@@ -171,12 +173,20 @@ export function saveDatabase(db: AppDatabase): void {
 
 export function getLastPurchase(product: Product) {
   if (!product.history || product.history.length === 0) return null;
-  return product.history[product.history.length - 1];
+  const validHistory = product.history.filter((entry) =>
+    (entry.quantityBought === undefined || entry.quantityBought > 0) &&
+    (entry.pricePaid === undefined || entry.pricePaid >= 0)
+  );
+  return validHistory[validHistory.length - 1] || product.history[product.history.length - 1];
 }
 
 export function getPreviousPurchase(product: Product) {
   if (!product.history || product.history.length < 2) return null;
-  return product.history[product.history.length - 2];
+  const validHistory = product.history.filter((entry) =>
+    (entry.quantityBought === undefined || entry.quantityBought > 0) &&
+    (entry.pricePaid === undefined || entry.pricePaid >= 0)
+  );
+  return validHistory.length > 1 ? validHistory[validHistory.length - 2] : null;
 }
 
 export function calculatePriceChange(currentPrice?: number, lastPrice?: number): {

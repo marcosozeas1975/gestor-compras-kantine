@@ -588,7 +588,7 @@ export default function ManagerChecklist() {
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Unidade</label>
                 <select value={suggestionUnit} onChange={(e) => setSuggestionUnit(e.target.value as UnitOfMeasure)} className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2">
-                  {(['UN', 'CX', 'KG', 'PCT', 'LT', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                  {(['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                 </select>
               </div>
             </div>

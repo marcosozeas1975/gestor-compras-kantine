@@ -1,4 +1,4 @@
-export type UnitOfMeasure = 'UN' | 'CX' | 'KG' | 'PCT' | 'LT' | 'FD' | 'LATA' | 'MÇ';
+export type UnitOfMeasure = 'UN' | 'CX' | 'KG' | 'PCT' | 'LT' | 'L' | 'ML' | 'FD' | 'LATA' | 'MÇ';
 
 export interface Supplier {
   id: string;
