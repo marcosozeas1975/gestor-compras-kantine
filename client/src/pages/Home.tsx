@@ -1407,7 +1407,7 @@ export default function Home() {
 
       {/* MODAL: COLAR DO WHATSAPP / TEXTO (CTRL+C & CTRL+V) */}
       <Dialog open={isPasteModalOpen} onOpenChange={setIsPasteModalOpen}>
-        <DialogContent className="sm:max-w-[550px]">
+        <DialogContent className="sm:max-w-[550px] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
               <ClipboardPaste className="w-5 h-5 text-emerald-600" />
@@ -1421,7 +1421,7 @@ export default function Home() {
 
             <div className="relative">
               <Textarea
-                rows={8}
+                rows={6}
                 placeholder="Exemplo de texto enviado pela gerente:
 🛒 PEDIDO DA SEMANA - 2026-09-27
 • Tomate Italiano: 25 KG [Última: 20 KG] - Obs: bem maduro
@@ -1430,7 +1430,7 @@ export default function Home() {
 Ou simplesmente cole tudo o que ela enviou!"
                 value={pastedContent}
                 onChange={(e) => setPastedContent(e.target.value)}
-                className="text-xs font-mono bg-slate-50 border-slate-300 resize-none"
+                className="text-xs font-mono bg-slate-50 border-slate-300 resize-y min-h-28 max-h-[38vh] overflow-y-auto"
               />
             </div>
 
@@ -1458,7 +1458,7 @@ Ou simplesmente cole tudo o que ela enviou!"
             </div>
           </div>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-3 sticky bottom-0 bg-background">
             <Button
               type="button"
               variant="outline"

@@ -256,28 +256,9 @@ export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): st
     message += '\n';
   }
 
-  // Gera dados compactos em JSON limpo (ou codificado) para importação 100% perfeita com Ctrl+C / Ctrl+V
-  const compactPayload = {
-    v: '1.0',
-    d: exportData.orderDate,
-    it: selectedItems.map((it) => ({
-      id: it.productId,
-      n: it.productName,
-      c: it.category,
-      u: it.unit,
-      q: it.desiredQuantity,
-      lq: it.lastPurchasedQuantity,
-      o: it.notes || ''
-    }))
-  };
-
-  const payloadStr = JSON.stringify(compactPayload);
-
-  message += `━━━━━━━━━━━━━━━━━━━━━\n`;
-  message += `📋 *DADOS PARA O COMPRADOR (Copie tudo e cole no app):*\n`;
-  message += `---DADOS-PEDIDO-START---\n`;
-  message += `${payloadStr}\n`;
-  message += `---DADOS-PEDIDO-END---\n`;
+  // Mantém a mensagem curta para que o botão "Enviar WhatsApp" funcione
+  // também no celular. O comprador pode colar este texto no app e o parser
+  // reconhece as linhas com "• Produto: quantidade unidade".
   message += `_Enviado via App Lista de Compras_`;
 
   return message;

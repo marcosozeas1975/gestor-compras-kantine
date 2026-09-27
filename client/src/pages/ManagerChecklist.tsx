@@ -198,9 +198,11 @@ export default function ManagerChecklist() {
   const handleShareWhatsApp = () => {
     if (!catalog) return;
     const msg = formatManagerOrderForWhatsApp(catalog);
-    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    // wa.me evita a página intermediária e funciona melhor no celular.
+    // A mensagem agora é somente texto legível, sem o JSON grande que estourava a URL.
+    const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
-    toast.success('WhatsApp aberto com o pedido completo pronto para envio!');
+    toast.success('WhatsApp aberto com o pedido pronto para envio!');
   };
 
   // Resetar checklist
@@ -478,7 +480,7 @@ export default function ManagerChecklist() {
 
       {/* Barra Inferior Fixa com Envio Direto ao WhatsApp */}
       <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 shadow-lg">
-        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="text-xs text-slate-500">Itens marcados no pedido:</div>
             <div className="text-base font-bold text-slate-900">
@@ -486,13 +488,13 @@ export default function ManagerChecklist() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Opção 1 (Principal): Enviar direto para o WhatsApp sem baixar arquivo */}
             <Button
               onClick={handleShareWhatsApp}
               size="sm"
               disabled={selectedCount === 0}
-              className="h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 font-bold shadow-xs px-4"
+              className="h-10 flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 font-bold shadow-xs px-4"
             >
               <Share2 className="w-4 h-4" />
               <span>Enviar WhatsApp</span>
@@ -504,7 +506,7 @@ export default function ManagerChecklist() {
               variant="outline"
               size="sm"
               disabled={selectedCount === 0}
-              className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50 text-xs gap-1.5"
+              className="h-10 flex-1 sm:flex-none border-slate-300 text-slate-700 hover:bg-slate-50 text-xs gap-1.5"
             >
               <Copy className="w-4 h-4 text-slate-600" />
               <span className="hidden sm:inline">Copiar</span> Texto
@@ -516,7 +518,7 @@ export default function ManagerChecklist() {
               variant="ghost"
               size="sm"
               disabled={selectedCount === 0}
-              className="h-10 text-slate-500 hover:text-slate-800 text-xs gap-1.5"
+              className="h-10 flex-1 sm:flex-none text-slate-500 hover:text-slate-800 text-xs gap-1.5"
               title="Baixar arquivo .JSON se preferir anexar"
             >
               <Download className="w-4 h-4" />
