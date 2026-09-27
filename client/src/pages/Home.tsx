@@ -196,28 +196,30 @@ export default function Home() {
   };
 
   // Carregar Pedido da Semana (arquivo .JSON preenchido pela gerente)
-  const handleImportManagerOrderFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportManagerOrderFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const text = event.target?.result as string;
-        // Usa o parser que aceita tanto JSON puro quanto texto
-        const parsed = parsePastedOrderText(text, db.products);
-        if (parsed && parsed.items && parsed.items.length > 0) {
-          applyImportedItems(parsed.date, parsed.items);
-        } else {
-          toast.error('Nenhum item válido identificado no arquivo JSON.');
-        }
-      } catch (err) {
-        console.error(err);
-        toast.error('Erro ao ler o arquivo JSON selecionado.');
-      }
-    };
-    reader.readAsText(file);
     e.target.value = '';
+
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        toast.error('O arquivo está vazio.');
+        return;
+      }
+
+      // Usa o mesmo parser que aceita JSON puro, BOM, bloco markdown ou texto do WhatsApp.
+      const parsed = parsePastedOrderText(text, db.products);
+      if (parsed && parsed.items && parsed.items.length > 0) {
+        applyImportedItems(parsed.date, parsed.items);
+      } else {
+        toast.error('Nenhum item válido identificado no arquivo JSON.');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error(`Não foi possível ler "${file.name}". Salve o anexo no aparelho e tente novamente.`);
+    }
   };
 
   // Importar por texto colado (WhatsApp / Ctrl+V)
@@ -747,29 +749,27 @@ export default function Home() {
                     <span>Colar do WhatsApp (Ctrl+V)</span>
                   </Button>
 
-                  {/* Opção 2: Carregar Arquivo JSON (Ref direto corrigido) */}
-                  <input
-                    ref={managerFileInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    className="hidden"
-                    onChange={handleImportManagerOrderFile}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (managerFileInputRef.current) {
-                        managerFileInputRef.current.value = '';
-                        managerFileInputRef.current.click();
-                      }
-                    }}
-                    className="border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs gap-1.5 h-9"
-                  >
-                    <Upload className="w-4 h-4 text-slate-600" />
-                    <span>Carregar Arquivo .JSON</span>
-                  </Button>
+                  {/* Opção 2: o input nativo fica sobre o botão para funcionar em mobile */}
+                  <div className="relative inline-flex">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      tabIndex={-1}
+                      className="border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs gap-1.5 h-9"
+                    >
+                      <Upload className="w-4 h-4 text-slate-600" />
+                      <span>Carregar Arquivo .JSON</span>
+                    </Button>
+                    <input
+                      ref={managerFileInputRef}
+                      type="file"
+                      accept=".json,application/json,text/plain,application/octet-stream,*/*"
+                      aria-label="Selecionar arquivo JSON do pedido da gerente"
+                      className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+                      onChange={handleImportManagerOrderFile}
+                    />
+                  </div>
 
                   {currentOrder.items.length > 0 && (
                     <Button

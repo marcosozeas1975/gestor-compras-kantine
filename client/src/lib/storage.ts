@@ -280,7 +280,11 @@ export function parsePastedOrderText(
     notes?: string;
   }>;
 } {
-  const trimmed = pastedText.trim();
+  // Arquivos baixados de celular/WhatsApp podem vir com BOM, bloco markdown
+  // ```json ... ``` ou pequenos caracteres antes/depois do objeto JSON.
+  const withoutBom = pastedText.replace(/^\uFEFF/, '').trim();
+  const fencedMatch = withoutBom.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const trimmed = (fencedMatch ? fencedMatch[1] : withoutBom).trim();
   const today = new Date().toISOString().split('T')[0];
 
   // 1. Tenta extrair pelo bloco compacto delimitado: ---DADOS-PEDIDO-START--- ... ---DADOS-PEDIDO-END---

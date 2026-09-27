@@ -140,25 +140,24 @@ export default function ManagerChecklist() {
   };
 
   // Carrega catálogo personalizado via arquivo JSON com ref direto
-  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (parsed && Array.isArray(parsed.items)) {
-          setCatalog(parsed);
-          toast.success(`Catálogo carregado com sucesso (${parsed.items.length} itens)!`);
-        } else {
-          toast.error('Formato do arquivo inválido.');
-        }
-      } catch (err) {
-        toast.error('Erro ao ler arquivo JSON.');
-      }
-    };
-    reader.readAsText(file);
     e.target.value = '';
+
+    try {
+      const raw = (await file.text()).replace(/^\uFEFF/, '').trim();
+      const fenced = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+      const parsed = JSON.parse((fenced ? fenced[1] : raw).trim());
+      if (parsed && Array.isArray(parsed.items)) {
+        setCatalog(parsed);
+        toast.success(`Catálogo carregado com sucesso (${parsed.items.length} itens)!`);
+      } else {
+        toast.error('Formato do arquivo inválido.');
+      }
+    } catch (err) {
+      toast.error(`Não foi possível ler "${file.name}". Salve o anexo no aparelho e tente novamente.`);
+    }
   };
 
   // Exportar arquivo JSON preenchido (opcional)
@@ -246,28 +245,26 @@ export default function ManagerChecklist() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={handleImportJsonFile}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (fileInputRef.current) {
-                  fileInputRef.current.value = '';
-                  fileInputRef.current.click();
-                }
-              }}
-              className="h-9 px-2.5 text-xs gap-1.5 border-slate-300"
-            >
-              <Upload className="w-4 h-4 text-slate-600" />
-              <span className="hidden sm:inline">Carregar Lista</span>
-            </Button>
+            <div className="relative inline-flex">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                tabIndex={-1}
+                className="h-9 px-2.5 text-xs gap-1.5 border-slate-300"
+              >
+                <Upload className="w-4 h-4 text-slate-600" />
+                <span className="hidden sm:inline">Carregar Lista</span>
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json,text/plain,application/octet-stream,*/*"
+                aria-label="Selecionar arquivo JSON da lista"
+                className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+                onChange={handleImportJsonFile}
+              />
+            </div>
 
             <Button
               onClick={handleResetChecklist}
