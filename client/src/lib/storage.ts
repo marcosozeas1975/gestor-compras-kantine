@@ -171,7 +171,6 @@ export function saveDatabase(db: AppDatabase): void {
 
 export function getLastPurchase(product: Product) {
   if (!product.history || product.history.length === 0) return null;
-  // Retorna a última entrada do array (ordenado cronologicamente)
   return product.history[product.history.length - 1];
 }
 
@@ -226,15 +225,17 @@ export function generateManagerCatalog(products: Product[]): WeeklyOrderExport {
   };
 }
 
-// Formata texto pronto para WhatsApp para enviar à gerente ou dela para o comprador
+// Formata texto pronto para WhatsApp com a lista legível E o código compacto integrado
 export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): string {
-  const selectedItems = exportData.items.filter((item) => (item.desiredQuantity && item.desiredQuantity > 0) || item.notes);
-  
+  const selectedItems = exportData.items.filter(
+    (item) => (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || (item.notes && item.notes.trim().length > 0)
+  );
+
   if (selectedItems.length === 0) {
     return `*Lista de Compras da Semana (${exportData.orderDate})*\nNenhum item marcado com quantidade.`;
   }
 
-  // Agrupa por categoria
+  // Agrupa por categoria para leitura humana
   const groups: Record<string, typeof selectedItems> = {};
   selectedItems.forEach((item) => {
     if (!groups[item.category]) groups[item.category] = [];
@@ -247,16 +248,198 @@ export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): st
   for (const [category, items] of Object.entries(groups)) {
     message += `📂 *${category.toUpperCase()}*\n`;
     items.forEach((it) => {
-      const qtdStr = it.desiredQuantity ? `${it.desiredQuantity} ${it.unit}` : `(Verificar)`;
-      const lastQtd = it.lastPurchasedQuantity ? ` [Última: ${it.lastPurchasedQuantity} ${it.unit}]` : '';
+      const qtdStr = it.desiredQuantity !== undefined ? `${it.desiredQuantity} ${it.unit}` : `(Verificar)`;
+      const lastQtd = it.lastPurchasedQuantity !== undefined ? ` [Última: ${it.lastPurchasedQuantity} ${it.unit}]` : '';
       const notes = it.notes ? ` - Obs: ${it.notes}` : '';
       message += `• *${it.productName}*: ${qtdStr}${lastQtd}${notes}\n`;
     });
     message += '\n';
   }
 
+  // Gera dados compactos em JSON limpo (ou codificado) para importação 100% perfeita com Ctrl+C / Ctrl+V
+  const compactPayload = {
+    v: '1.0',
+    d: exportData.orderDate,
+    it: selectedItems.map((it) => ({
+      id: it.productId,
+      n: it.productName,
+      c: it.category,
+      u: it.unit,
+      q: it.desiredQuantity,
+      lq: it.lastPurchasedQuantity,
+      o: it.notes || ''
+    }))
+  };
+
+  const payloadStr = JSON.stringify(compactPayload);
+
+  message += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  message += `📋 *DADOS PARA O COMPRADOR (Copie tudo e cole no app):*\n`;
+  message += `---DADOS-PEDIDO-START---\n`;
+  message += `${payloadStr}\n`;
+  message += `---DADOS-PEDIDO-END---\n`;
   message += `_Enviado via App Lista de Compras_`;
+
   return message;
+}
+
+// Parser inteligente: extrai dados de texto colado do WhatsApp ou JSON bruto
+export function parsePastedOrderText(
+  pastedText: string,
+  existingProducts: Product[]
+): {
+  date: string;
+  items: Array<{
+    productId: string;
+    productName: string;
+    category: string;
+    unit: any;
+    desiredQuantity?: number;
+    lastPurchasedQuantity?: number;
+    notes?: string;
+  }>;
+} {
+  const trimmed = pastedText.trim();
+  const today = new Date().toISOString().split('T')[0];
+
+  // 1. Tenta extrair pelo bloco compacto delimitado: ---DADOS-PEDIDO-START--- ... ---DADOS-PEDIDO-END---
+  const startTag = '---DADOS-PEDIDO-START---';
+  const endTag = '---DADOS-PEDIDO-END---';
+  if (trimmed.includes(startTag) && trimmed.includes(endTag)) {
+    try {
+      const part = trimmed.split(startTag)[1].split(endTag)[0].trim();
+      const parsed = JSON.parse(part);
+      if (parsed && Array.isArray(parsed.it)) {
+        return {
+          date: parsed.d || today,
+          items: parsed.it.map((it: any) => ({
+            productId: it.id,
+            productName: it.n,
+            category: it.c,
+            unit: it.u,
+            desiredQuantity: it.q,
+            lastPurchasedQuantity: it.lq,
+            notes: it.o
+          }))
+        };
+      }
+    } catch (e) {
+      console.warn('Falha ao processar bloco compacto, tentando outros parsers', e);
+    }
+  }
+
+  // 2. Tenta parsear como JSON direto (export completo ou payload)
+  try {
+    const directJson = JSON.parse(trimmed);
+    if (directJson && Array.isArray(directJson.items)) {
+      return {
+        date: directJson.orderDate || today,
+        items: directJson.items
+      };
+    }
+    if (directJson && Array.isArray(directJson.it)) {
+      return {
+        date: directJson.d || today,
+        items: directJson.it.map((it: any) => ({
+          productId: it.id,
+          productName: it.n,
+          category: it.c,
+          unit: it.u,
+          desiredQuantity: it.q,
+          lastPurchasedQuantity: it.lq,
+          notes: it.o
+        }))
+      };
+    }
+  } catch (e) {
+    // Não é JSON puro, continua para o parser de texto linha por linha
+  }
+
+  // 3. Parser de texto formatado do WhatsApp (linhas com "• Produto: 10 UN...")
+  const lines = trimmed.split('\n');
+  const items: Array<{
+    productId: string;
+    productName: string;
+    category: string;
+    unit: any;
+    desiredQuantity?: number;
+    lastPurchasedQuantity?: number;
+    notes?: string;
+  }> = [];
+
+  let extractedDate = today;
+  const dateMatch = trimmed.match(/(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})/);
+  if (dateMatch) {
+    extractedDate = dateMatch[1].replace(/(\d{2})\/(\d{2})\/(\d{4})/, '$3-$2-$1');
+  }
+
+  let currentCategory = 'Geral';
+
+  for (const line of lines) {
+    const l = line.trim();
+    if (!l) continue;
+
+    // Detecta cabeçalhos de categoria como "📂 HORTIFRÚTI"
+    if (l.startsWith('📂') || l.startsWith('*📂') || l.startsWith('Setor:')) {
+      const cleanCat = l.replace(/[📂*]/g, '').trim();
+      if (cleanCat) currentCategory = cleanCat;
+      continue;
+    }
+
+    // Detecta linhas de produto com marcador "•" ou "-"
+    if (l.startsWith('•') || l.startsWith('-') || l.startsWith('*•')) {
+      const cleanLine = l.replace(/^[•\-\*]+\s*/, '').replace(/\*+/g, '');
+      // Exemplo de formato: "Tomate Italiano: 25 KG [Última: 20 KG] - Obs: bem maduro"
+      const colonIdx = cleanLine.indexOf(':');
+      if (colonIdx > 0) {
+        const rawName = cleanLine.substring(0, colonIdx).trim();
+        const rest = cleanLine.substring(colonIdx + 1).trim();
+
+        // Extrai quantidade e unidade (ex: "25 KG")
+        const qtdMatch = rest.match(/^([\d.,]+)\s*([A-Za-zÇç]+)?/);
+        let desiredQuantity: number | undefined;
+        let unit = 'UN';
+
+        if (qtdMatch) {
+          const numStr = qtdMatch[1].replace(',', '.');
+          const val = parseFloat(numStr);
+          if (!isNaN(val)) desiredQuantity = val;
+          if (qtdMatch[2]) unit = qtdMatch[2].toUpperCase();
+        }
+
+        // Extrai observação
+        let notes = '';
+        if (rest.includes('Obs:') || rest.includes('obs:')) {
+          const obsParts = rest.split(/Obs:|obs:/);
+          if (obsParts.length > 1) {
+            notes = obsParts[1].replace(/^[ \-_]+/, '').replace(/[\*\_]+/g, '').trim();
+          }
+        }
+
+        // Tenta associar a um produto existente pelo nome
+        const matchedProduct = existingProducts.find(
+          (p) => p.name.toLowerCase().trim() === rawName.toLowerCase().trim()
+        ) || existingProducts.find(
+          (p) => p.name.toLowerCase().includes(rawName.toLowerCase()) || rawName.toLowerCase().includes(p.name.toLowerCase())
+        );
+
+        items.push({
+          productId: matchedProduct?.id || `prod_text_${Date.now()}_${items.length}`,
+          productName: matchedProduct?.name || rawName,
+          category: matchedProduct?.category || currentCategory,
+          unit: (matchedProduct?.unit || unit) as any,
+          desiredQuantity,
+          lastPurchasedQuantity: matchedProduct ? getLastPurchase(matchedProduct)?.quantityBought : undefined,
+          notes
+        });
+      }
+    }
+  }
+
+  return {
+    date: extractedDate,
+    items
+  };
 }
 
 // Disparo de pedido formatado por fornecedor para WhatsApp

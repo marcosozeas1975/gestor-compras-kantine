@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { WeeklyOrderExport } from '../types';
 import { getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp } from '../lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import {
   Search,
@@ -13,14 +13,11 @@ import {
   Download,
   Share2,
   Copy,
-  Layers,
   Upload,
   ArrowLeft,
-  Smartphone,
   ClipboardList,
-  Sparkles,
-  HelpCircle,
-  FileSpreadsheet
+  MessageCircle,
+  Sparkles
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -30,9 +27,10 @@ export default function ManagerChecklist() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedOnly, setSelectedOnly] = useState<boolean>(false);
 
-  // Inicializa o catálogo do localStorage local ou permite carregar um arquivo JSON enviado pelo comprador
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Inicializa o catálogo do localStorage local ou do sessionStorage
   useEffect(() => {
-    // Tenta carregar do sessionStorage se houver sessão ativa
     const saved = sessionStorage.getItem('active_manager_catalog');
     if (saved) {
       try {
@@ -43,7 +41,6 @@ export default function ManagerChecklist() {
       }
     }
 
-    // Se não houver sessão ativa, inicializa com a base de produtos atual
     const db = getDatabase();
     const newCatalog = generateManagerCatalog(db.products);
     setCatalog(newCatalog);
@@ -71,7 +68,9 @@ export default function ManagerChecklist() {
         item.category.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCategory =
         selectedCategory === 'TODAS' || item.category === selectedCategory;
-      const isMarked = (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || (item.notes && item.notes.trim().length > 0);
+      const isMarked =
+        (item.desiredQuantity !== undefined && item.desiredQuantity > 0) ||
+        (item.notes && item.notes.trim().length > 0);
       const matchesSelected = !selectedOnly || isMarked;
       return matchesSearch && matchesCategory && matchesSelected;
     });
@@ -80,7 +79,9 @@ export default function ManagerChecklist() {
   const selectedCount = useMemo(() => {
     if (!catalog) return 0;
     return catalog.items.filter(
-      (it) => (it.desiredQuantity !== undefined && it.desiredQuantity > 0) || (it.notes && it.notes.trim().length > 0)
+      (it) =>
+        (it.desiredQuantity !== undefined && it.desiredQuantity > 0) ||
+        (it.notes && it.notes.trim().length > 0)
     ).length;
   }, [catalog]);
 
@@ -96,7 +97,6 @@ export default function ManagerChecklist() {
               it.desiredQuantity !== undefined && it.desiredQuantity > 0;
             return {
               ...it,
-              // Se estava desmarcado, sugere a quantidade da última compra ou 1
               desiredQuantity: isCurrentlySelected
                 ? undefined
                 : it.lastPurchasedQuantity || 1
@@ -139,7 +139,7 @@ export default function ManagerChecklist() {
     });
   };
 
-  // Carrega catálogo personalizado via arquivo JSON (quando o comprador envia o arquivo)
+  // Carrega catálogo personalizado via arquivo JSON com ref direto
   const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -161,7 +161,7 @@ export default function ManagerChecklist() {
     e.target.value = '';
   };
 
-  // Exportar arquivo JSON preenchido para mandar de volta ao comprador
+  // Exportar arquivo JSON preenchido (opcional)
   const handleDownloadCompletedJson = () => {
     if (!catalog) return;
     const exportData: WeeklyOrderExport = {
@@ -177,26 +177,30 @@ export default function ManagerChecklist() {
     a.download = `pedido_semana_${catalog.orderDate || 'compras'}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('Arquivo do pedido gerado e baixado!');
+    toast.success('Arquivo .JSON baixado!');
   };
 
   // Copiar texto pronto para o WhatsApp
   const handleCopyWhatsApp = () => {
     if (!catalog) return;
     const msg = formatManagerOrderForWhatsApp(catalog);
-    navigator.clipboard.writeText(msg).then(() => {
-      toast.success('Texto copiado! Só colar no WhatsApp do comprador.');
-    }).catch(() => {
-      toast.error('Não foi possível copiar automaticamente.');
-    });
+    navigator.clipboard
+      .writeText(msg)
+      .then(() => {
+        toast.success('Mensagem copiada! Só colar no WhatsApp do comprador.');
+      })
+      .catch(() => {
+        toast.error('Não foi possível copiar automaticamente.');
+      });
   };
 
-  // Abrir direto o WhatsApp com a mensagem
+  // Abrir direto o WhatsApp com a mensagem (SEM PRECISAR BAIXAR ARQUIVO)
   const handleShareWhatsApp = () => {
     if (!catalog) return;
     const msg = formatManagerOrderForWhatsApp(catalog);
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
+    toast.success('WhatsApp aberto com o pedido completo pronto para envio!');
   };
 
   // Resetar checklist
@@ -218,7 +222,7 @@ export default function ManagerChecklist() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-28">
       {/* Barra superior fixa de navegação */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-xs">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
@@ -240,18 +244,28 @@ export default function ManagerChecklist() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <label className="cursor-pointer">
-              <input
-                type="file"
-                accept=".json"
-                className="hidden"
-                onChange={handleImportJsonFile}
-              />
-              <Button variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1.5 border-slate-300">
-                <Upload className="w-4 h-4 text-slate-600" />
-                <span className="hidden sm:inline">Carregar Lista</span>
-              </Button>
-            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={handleImportJsonFile}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = '';
+                  fileInputRef.current.click();
+                }
+              }}
+              className="h-9 px-2.5 text-xs gap-1.5 border-slate-300"
+            >
+              <Upload className="w-4 h-4 text-slate-600" />
+              <span className="hidden sm:inline">Carregar Lista</span>
+            </Button>
 
             <Button
               onClick={handleResetChecklist}
@@ -276,8 +290,12 @@ export default function ManagerChecklist() {
                 Andando pelo estoque ou loja?
               </h2>
               <p className="text-xs text-emerald-100 mt-1 leading-relaxed">
-                Marque com um toque o que precisa comprar. Preencha a quantidade desejada se quiser especificar, ou deixe que o sistema usa a última compra como referência.
+                Marque com um toque o que precisa comprar. Preencha a quantidade desejada se quiser especificar, ou use a referência da última compra.
               </p>
+              <div className="mt-2.5 inline-flex items-center gap-1.5 bg-emerald-800/60 text-emerald-100 text-[11px] px-2.5 py-1 rounded-md font-medium">
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Zero complicação: basta tocar em "Enviar WhatsApp" no final!</span>
+              </div>
             </div>
           </div>
         </div>
@@ -458,9 +476,9 @@ export default function ManagerChecklist() {
         )}
       </main>
 
-      {/* Barra Inferior Fixa com Botões de Ação (Exportar para o Comprador) */}
+      {/* Barra Inferior Fixa com Envio Direto ao WhatsApp */}
       <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 shadow-lg">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-xs text-slate-500">Itens marcados no pedido:</div>
             <div className="text-base font-bold text-slate-900">
@@ -469,36 +487,40 @@ export default function ManagerChecklist() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Opção 1 (Principal): Enviar direto para o WhatsApp sem baixar arquivo */}
+            <Button
+              onClick={handleShareWhatsApp}
+              size="sm"
+              disabled={selectedCount === 0}
+              className="h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 font-bold shadow-xs px-4"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>Enviar WhatsApp</span>
+            </Button>
+
+            {/* Opção 2: Copiar texto para colar no WhatsApp */}
             <Button
               onClick={handleCopyWhatsApp}
               variant="outline"
               size="sm"
               disabled={selectedCount === 0}
-              className="h-10 border-slate-300 text-xs gap-1.5"
+              className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50 text-xs gap-1.5"
             >
               <Copy className="w-4 h-4 text-slate-600" />
               <span className="hidden sm:inline">Copiar</span> Texto
             </Button>
 
-            <Button
-              onClick={handleShareWhatsApp}
-              variant="outline"
-              size="sm"
-              disabled={selectedCount === 0}
-              className="h-10 border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs gap-1.5"
-            >
-              <Share2 className="w-4 h-4" />
-              <span>WhatsApp</span>
-            </Button>
-
+            {/* Opção 3: Baixar JSON para quem preferir arquivo */}
             <Button
               onClick={handleDownloadCompletedJson}
+              variant="ghost"
               size="sm"
               disabled={selectedCount === 0}
-              className="h-10 bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 shadow-xs"
+              className="h-10 text-slate-500 hover:text-slate-800 text-xs gap-1.5"
+              title="Baixar arquivo .JSON se preferir anexar"
             >
               <Download className="w-4 h-4" />
-              <span>Baixar Arquivo .JSON</span>
+              <span className="hidden md:inline">Baixar .JSON</span>
             </Button>
           </div>
         </div>

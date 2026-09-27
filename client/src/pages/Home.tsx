@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   AppDatabase,
   Product,
@@ -15,10 +15,12 @@ import {
   calculatePriceChange,
   generateManagerCatalog,
   formatSupplierOrderForWhatsApp,
+  parsePastedOrderText,
   DEFAULT_CATEGORIES
 } from '../lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -40,13 +42,12 @@ import {
   Users,
   Search,
   CheckCircle,
-  FileText,
   Smartphone,
   Trash2,
-  RefreshCw,
   FolderSync,
-  Edit,
-  ArrowRight
+  ClipboardPaste,
+  FileCode,
+  Sparkles
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -54,12 +55,19 @@ export default function Home() {
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
 
+  // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
+  const managerFileInputRef = useRef<HTMLInputElement>(null);
+  const backupFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Modal para colar texto / WhatsApp
+  const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
+  const [pastedContent, setPastedContent] = useState('');
+
   // Estado do Pedido da Semana ativo
   const [currentOrder, setCurrentOrder] = useState<{
     date: string;
     items: WeeklyOrderSelectionItem[];
   }>(() => {
-    // Inicializa a partir do sessionStorage ou produtos cadastrados
     const savedOrder = sessionStorage.getItem('active_buyer_order');
     if (savedOrder) {
       try {
@@ -79,12 +87,6 @@ export default function Home() {
   useEffect(() => {
     sessionStorage.setItem('active_buyer_order', JSON.stringify(currentOrder));
   }, [currentOrder]);
-
-  // Recarrega banco
-  const refreshDb = () => {
-    const updated = getDatabase();
-    setDb(updated);
-  };
 
   // Modais de Cadastro
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -130,6 +132,69 @@ export default function Home() {
     toast.success('Arquivo do formulário da semana baixado com sucesso! Envie para a gerente.');
   };
 
+  // Processa o conteúdo do pedido (seja vindo de arquivo ou de texto colado)
+  const applyImportedItems = (
+    orderDate: string,
+    rawItems: Array<{
+      productId: string;
+      productName: string;
+      category?: string;
+      unit?: any;
+      desiredQuantity?: number;
+      lastPurchasedQuantity?: number;
+      notes?: string;
+    }>
+  ) => {
+    // Filtra itens com quantidade desejada ou observação
+    const relevantItems = rawItems.filter(
+      (it) =>
+        (it.desiredQuantity !== undefined && it.desiredQuantity > 0) ||
+        (it.notes && it.notes.trim().length > 0)
+    );
+
+    if (relevantItems.length === 0) {
+      toast.warning('Nenhum produto marcado com quantidade na lista informada.');
+      return;
+    }
+
+    // Conecta cada item com o cadastro de produtos para puxar preços históricos e fornecedores
+    const loadedOrderItems: WeeklyOrderSelectionItem[] = relevantItems.map((item) => {
+      // Procura primeiro por ID, depois por nome exato ou similar
+      let product = productMap.get(item.productId);
+      if (!product) {
+        product = db.products.find(
+          (p) => p.name.toLowerCase().trim() === item.productName.toLowerCase().trim()
+        ) || db.products.find(
+          (p) =>
+            p.name.toLowerCase().includes(item.productName.toLowerCase()) ||
+            item.productName.toLowerCase().includes(p.name.toLowerCase())
+        );
+      }
+
+      const lastPurchase = product ? getLastPurchase(product) : null;
+
+      return {
+        productId: product ? product.id : item.productId,
+        productName: product ? product.name : item.productName,
+        category: product ? product.category : item.category || 'Geral',
+        unit: product ? product.unit : item.unit || 'UN',
+        selected: true,
+        desiredQuantity: item.desiredQuantity,
+        lastPurchasedQuantity: item.lastPurchasedQuantity ?? lastPurchase?.quantityBought,
+        currentPrice: lastPurchase?.pricePaid, // Preenche com o último preço como sugestão inicial
+        supplierId: product?.defaultSupplierId || db.suppliers[0]?.id || '',
+        notes: item.notes
+      };
+    });
+
+    setCurrentOrder({
+      date: orderDate || new Date().toISOString().split('T')[0],
+      items: loadedOrderItems
+    });
+
+    toast.success(`Pedido da semana carregado com ${loadedOrderItems.length} item(s)!`);
+  };
+
   // Carregar Pedido da Semana (arquivo .JSON preenchido pela gerente)
   const handleImportManagerOrderFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -138,53 +203,54 @@ export default function Home() {
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed: WeeklyOrderExport = JSON.parse(event.target?.result as string);
-        if (!parsed || !Array.isArray(parsed.items)) {
-          toast.error('Arquivo com formato inválido.');
-          return;
+        const text = event.target?.result as string;
+        // Usa o parser que aceita tanto JSON puro quanto texto
+        const parsed = parsePastedOrderText(text, db.products);
+        if (parsed && parsed.items && parsed.items.length > 0) {
+          applyImportedItems(parsed.date, parsed.items);
+        } else {
+          toast.error('Nenhum item válido identificado no arquivo JSON.');
         }
-
-        // Filtra apenas itens que a gerente marcou ou que possuem quantidade/observação
-        const relevantItems = parsed.items.filter(
-          (it) => (it.desiredQuantity !== undefined && it.desiredQuantity > 0) || (it.notes && it.notes.trim().length > 0)
-        );
-
-        if (relevantItems.length === 0) {
-          toast.warning('Nenhum produto marcado com quantidade neste arquivo.');
-        }
-
-        // Conecta cada item com o produto cadastrado para puxar histórico de preços e fornecedor padrão
-        const loadedOrderItems: WeeklyOrderSelectionItem[] = relevantItems.map((item) => {
-          const product = productMap.get(item.productId);
-          const lastPurchase = product ? getLastPurchase(product) : null;
-
-          return {
-            productId: item.productId,
-            productName: item.productName || product?.name || 'Item desconhecido',
-            category: item.category || product?.category || 'Geral',
-            unit: item.unit || product?.unit || 'UN',
-            selected: true,
-            desiredQuantity: item.desiredQuantity,
-            lastPurchasedQuantity: item.lastPurchasedQuantity ?? lastPurchase?.quantityBought,
-            currentPrice: lastPurchase?.pricePaid, // Preenche com o último preço como sugestão inicial
-            supplierId: product?.defaultSupplierId || db.suppliers[0]?.id || '',
-            notes: item.notes
-          };
-        });
-
-        setCurrentOrder({
-          date: parsed.orderDate || new Date().toISOString().split('T')[0],
-          items: loadedOrderItems
-        });
-
-        toast.success(`Pedido da semana carregado com ${loadedOrderItems.length} item(s)!`);
       } catch (err) {
         console.error(err);
-        toast.error('Erro ao interpretar o arquivo JSON.');
+        toast.error('Erro ao ler o arquivo JSON selecionado.');
       }
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  // Importar por texto colado (WhatsApp / Ctrl+V)
+  const handleProcessPastedText = () => {
+    if (!pastedContent.trim()) {
+      toast.warning('Cole o texto enviado pela gerente antes de carregar.');
+      return;
+    }
+
+    const parsed = parsePastedOrderText(pastedContent, db.products);
+    if (!parsed || parsed.items.length === 0) {
+      toast.error('Não foram identificados itens no texto colado. Verifique a mensagem copiada.');
+      return;
+    }
+
+    applyImportedItems(parsed.date, parsed.items);
+    setPastedContent('');
+    setIsPasteModalOpen(false);
+  };
+
+  // Tentar colar direto da área de transferência
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        setPastedContent(text);
+        toast.info('Texto colado da área de transferência!');
+      } else {
+        toast.warning('Área de transferência vazia.');
+      }
+    } catch (err) {
+      toast.info('Pressione Ctrl+V no campo abaixo para colar a mensagem.');
+    }
   };
 
   // Atualizar campo de preço cotado/pago de um item do pedido
@@ -543,18 +609,29 @@ export default function Home() {
               <span className="hidden md:inline">Backup</span>
             </Button>
 
-            <label className="cursor-pointer" title="Restaurar backup">
-              <input
-                type="file"
-                accept=".json"
-                className="hidden"
-                onChange={handleImportFullBackup}
-              />
-              <Button variant="ghost" size="sm" className="h-9 px-2 text-xs text-slate-600">
-                <FolderSync className="w-4 h-4 mr-1" />
-                <span className="hidden md:inline">Restaurar</span>
-              </Button>
-            </label>
+            {/* Input oculto de restauração de backup com ref direto */}
+            <input
+              ref={backupFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={handleImportFullBackup}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (backupFileInputRef.current) {
+                  backupFileInputRef.current.value = '';
+                  backupFileInputRef.current.click();
+                }
+              }}
+              className="h-9 px-2 text-xs text-slate-600"
+              title="Restaurar backup"
+            >
+              <FolderSync className="w-4 h-4 mr-1" />
+              <span className="hidden md:inline">Restaurar</span>
+            </Button>
           </div>
         </div>
 
@@ -610,7 +687,7 @@ export default function Home() {
         {/* ======================================================== */}
         {activeTab === 'order' && (
           <div className="space-y-6">
-            {/* Bloco de Ações do Fluxo Semanal (Abordagem A) */}
+            {/* Bloco de Ações do Fluxo Semanal (Abordagem A: Arquivo ou WhatsApp) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Passo 1: Enviar para a Gerente */}
               <Card className="border-blue-200 bg-gradient-to-br from-blue-50/70 to-indigo-50/30 shadow-xs">
@@ -623,7 +700,7 @@ export default function Home() {
                   </div>
                   <CardTitle className="text-base text-slate-900">Gerar Formulário da Semana</CardTitle>
                   <CardDescription className="text-xs text-slate-600">
-                    Exporta a lista atualizada de produtos para a gerente marcar o que precisa no celular ou computador.
+                    A gerente pode abrir diretamente pelo celular dela ou você pode baixar o arquivo .JSON para enviar por WhatsApp.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0 flex flex-wrap items-center gap-2">
@@ -639,43 +716,60 @@ export default function Home() {
                   <Link href="/gerente">
                     <Button variant="outline" size="sm" className="border-blue-300 text-blue-700 bg-white hover:bg-blue-50 text-xs gap-1.5 h-9">
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Abrir na Tela da Gerente</span>
+                      <span>Abrir Visão Gerente</span>
                     </Button>
                   </Link>
                 </CardContent>
               </Card>
 
-              {/* Passo 2: Receber da Gerente */}
+              {/* Passo 2: Receber da Gerente (Via Ctrl+V do WhatsApp ou Arquivo) */}
               <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-teal-50/30 shadow-xs">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
-                      Passo 2 • Carregar Resposta
+                      Passo 2 • Carregar Resposta da Gerente
                     </span>
-                    <Upload className="w-4 h-4 text-emerald-700" />
+                    <MessageSquare className="w-4 h-4 text-emerald-700" />
                   </div>
                   <CardTitle className="text-base text-slate-900">Carregar Pedido Preenchido</CardTitle>
                   <CardDescription className="text-xs text-slate-600">
-                    Carregue o arquivo que a gerente enviou de volta por WhatsApp/e-mail para cruzar com seu histórico de preços.
+                    Agora você pode colar o texto que a gerente enviou pelo WhatsApp (Ctrl+C & Ctrl+V) ou carregar o arquivo .JSON.
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="pt-0 flex items-center gap-2">
-                  <label className="cursor-pointer">
-                    <input
-                      type="file"
-                      accept=".json"
-                      className="hidden"
-                      onChange={handleImportManagerOrderFile}
-                    />
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 h-9"
-                    >
-                      <Upload className="w-4 h-4" />
-                      <span>Carregar Arquivo .JSON da Gerente</span>
-                    </Button>
-                  </label>
+                <CardContent className="pt-0 flex flex-wrap items-center gap-2">
+                  {/* Opção 1 (Mais Prática): Colar direto do WhatsApp */}
+                  <Button
+                    onClick={() => setIsPasteModalOpen(true)}
+                    size="sm"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 h-9 font-semibold shadow-xs"
+                  >
+                    <ClipboardPaste className="w-4 h-4" />
+                    <span>Colar do WhatsApp (Ctrl+V)</span>
+                  </Button>
+
+                  {/* Opção 2: Carregar Arquivo JSON (Ref direto corrigido) */}
+                  <input
+                    ref={managerFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={handleImportManagerOrderFile}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (managerFileInputRef.current) {
+                        managerFileInputRef.current.value = '';
+                        managerFileInputRef.current.click();
+                      }
+                    }}
+                    className="border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs gap-1.5 h-9"
+                  >
+                    <Upload className="w-4 h-4 text-slate-600" />
+                    <span>Carregar Arquivo .JSON</span>
+                  </Button>
 
                   {currentOrder.items.length > 0 && (
                     <Button
@@ -743,14 +837,22 @@ export default function Home() {
                     </div>
                     <p className="text-sm font-medium text-slate-700">Nenhum pedido carregado no momento.</p>
                     <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      Clique em "Carregar Arquivo .JSON da Gerente" acima, ou clique abaixo para adicionar produtos manualmente se preferir preencher por aqui.
+                      Clique em <strong>"Colar do WhatsApp (Ctrl+V)"</strong> para colar o pedido recebido, ou clique em <strong>"Carregar Arquivo .JSON"</strong>.
                     </p>
-                    <div className="pt-2">
+                    <div className="pt-2 flex items-center justify-center gap-2">
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => setIsPasteModalOpen(true)}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5"
+                      >
+                        <ClipboardPaste className="w-4 h-4" />
+                        <span>Colar Texto do WhatsApp</span>
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          // Adiciona todos os produtos cadastrados com quantidade 1 como rascunho
                           const items: WeeklyOrderSelectionItem[] = db.products.slice(0, 5).map((p) => {
                             const last = getLastPurchase(p);
                             return {
@@ -1302,6 +1404,85 @@ export default function Home() {
           </div>
         )}
       </main>
+
+      {/* MODAL: COLAR DO WHATSAPP / TEXTO (CTRL+C & CTRL+V) */}
+      <Dialog open={isPasteModalOpen} onOpenChange={setIsPasteModalOpen}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
+              <ClipboardPaste className="w-5 h-5 text-emerald-600" />
+              Carregar Pedido Colando do WhatsApp
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-2">
+            <p className="text-xs text-slate-600">
+              Copie toda a mensagem que a gerente enviou pelo WhatsApp e dê <strong>Ctrl+V</strong> no campo abaixo. O sistema reconhece os produtos, quantidades e unidades automaticamente:
+            </p>
+
+            <div className="relative">
+              <Textarea
+                rows={8}
+                placeholder="Exemplo de texto enviado pela gerente:
+🛒 PEDIDO DA SEMANA - 2026-09-27
+• Tomate Italiano: 25 KG [Última: 20 KG] - Obs: bem maduro
+• Detergente Neutro 5L: 4 FD
+...
+Ou simplesmente cole tudo o que ela enviou!"
+                value={pastedContent}
+                onChange={(e) => setPastedContent(e.target.value)}
+                className="text-xs font-mono bg-slate-50 border-slate-300 resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePasteFromClipboard}
+                className="text-xs h-8 gap-1.5 border-slate-300"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5" />
+                <span>Colar da Área de Transferência</span>
+              </Button>
+
+              {pastedContent.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setPastedContent('')}
+                  className="text-slate-400 hover:text-slate-600 text-xs"
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setIsPasteModalOpen(false);
+                setPastedContent('');
+              }}
+              className="text-xs h-9"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleProcessPastedText}
+              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"
+            >
+              <CheckCircle className="w-4 h-4" />
+              <span>Carregar Pedido da Mensagem</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL: NOVO PRODUTO */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
