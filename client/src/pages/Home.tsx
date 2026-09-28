@@ -73,6 +73,7 @@ const SUPPLIER_CSV_COLUMNS = [
 ] as const;
 
 type SupplierCsvKey = (typeof SUPPLIER_CSV_COLUMNS)[number]['key'];
+type SupplierEditableField = Exclude<SupplierCsvKey, 'id'>;
 
 function escapeCsvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
@@ -192,6 +193,11 @@ export default function Home() {
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('TODAS');
   const [supplierSearch, setSupplierSearch] = useState('');
+  const [inlineSupplierEdit, setInlineSupplierEdit] = useState<{
+    supplierId: string;
+    field: SupplierEditableField;
+    value: string;
+  } | null>(null);
 
   // Mapa de fornecedores para acesso rápido
   const supplierMap = useMemo(() => {
@@ -581,6 +587,102 @@ export default function Home() {
     setNewSupplierPaymentMethod(supplier?.paymentMethod || '');
     setNewSupplierDeliveryDeadline(supplier?.deliveryDeadline || '');
     setIsSupplierModalOpen(true);
+  };
+
+  const beginSupplierInlineEdit = (supplier: Supplier, field: SupplierEditableField) => {
+    setInlineSupplierEdit({
+      supplierId: supplier.id,
+      field,
+      value: supplier[field] || ''
+    });
+  };
+
+  const cancelSupplierInlineEdit = () => {
+    setInlineSupplierEdit(null);
+  };
+
+  const saveSupplierInlineEdit = () => {
+    if (!inlineSupplierEdit) return;
+
+    const currentSupplier = db.suppliers.find((supplier) => supplier.id === inlineSupplierEdit.supplierId);
+    if (!currentSupplier) {
+      setInlineSupplierEdit(null);
+      return;
+    }
+
+    const value = inlineSupplierEdit.value.trim();
+    if (inlineSupplierEdit.field === 'name' && !value) {
+      toast.error('O nome do fornecedor não pode ficar vazio.');
+      setInlineSupplierEdit(null);
+      return;
+    }
+
+    const updatedSupplier = {
+      ...currentSupplier,
+      [inlineSupplierEdit.field]: value || undefined
+    } as Supplier;
+
+    const newDb: AppDatabase = {
+      ...db,
+      suppliers: db.suppliers.map((supplier) =>
+        supplier.id === updatedSupplier.id ? updatedSupplier : supplier
+      )
+    };
+
+    saveDatabase(newDb);
+    setDb(newDb);
+    setInlineSupplierEdit(null);
+    toast.success(`Fornecedor "${updatedSupplier.name}" atualizado.`);
+  };
+
+  const handleSupplierInlineKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      saveSupplierInlineEdit();
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelSupplierInlineEdit();
+    }
+  };
+
+  const renderSupplierEditableCell = (
+    supplier: Supplier,
+    field: SupplierEditableField,
+    className = ''
+  ) => {
+    const isEditing = inlineSupplierEdit?.supplierId === supplier.id && inlineSupplierEdit.field === field;
+    const displayValue = supplier[field] || '';
+
+    return (
+      <td
+        className={`px-3 py-3 text-slate-700 ${className}`}
+        onDoubleClick={() => {
+          if (!isEditing) beginSupplierInlineEdit(supplier, field);
+        }}
+        title={isEditing ? undefined : 'Duplo clique para editar'}
+      >
+        {isEditing ? (
+          <Input
+            autoFocus
+            type={field === 'email' ? 'email' : 'text'}
+            value={inlineSupplierEdit.value}
+            onChange={(event) => setInlineSupplierEdit((current) => current ? {
+              ...current,
+              value: event.target.value
+            } : current)}
+            onBlur={saveSupplierInlineEdit}
+            onKeyDown={handleSupplierInlineKeyDown}
+            className={`h-8 min-w-[120px] bg-white text-xs ring-2 ring-blue-200 ${field === 'phone' ? 'font-mono' : ''}`}
+            aria-label={`Editar ${field}`}
+          />
+        ) : (
+          <span className="block min-h-5 cursor-text">
+            {displayValue || '—'}
+          </span>
+        )}
+      </td>
+    );
   };
 
   // Cadastrar ou editar fornecedor
@@ -1763,7 +1865,7 @@ export default function Home() {
                   <div>
                     <CardTitle className="text-sm text-slate-900">Fornecedores cadastrados ({db.suppliers.length})</CardTitle>
                     <CardDescription className="text-xs mt-0.5">
-                      {filteredSuppliers.length} registro(s) exibido(s). Clique em Editar para corrigir uma linha.
+                      {filteredSuppliers.length} registro(s) exibido(s). Dê duplo clique em qualquer célula para editar diretamente ou use Editar para abrir o formulário completo.
                     </CardDescription>
                   </div>
                   <div className="relative w-full sm:w-80">
@@ -1795,13 +1897,13 @@ export default function Home() {
                     <tbody className="divide-y divide-slate-100">
                       {filteredSuppliers.map((supplier) => (
                         <tr key={supplier.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="px-4 py-3 font-semibold text-slate-900">{supplier.name}</td>
-                          <td className="px-3 py-3 text-slate-700">{supplier.contactName || '—'}</td>
-                          <td className="px-3 py-3 text-slate-700 font-mono">{supplier.phone || '—'}</td>
-                          <td className="px-3 py-3 text-slate-700">{supplier.email || '—'}</td>
-                          <td className="px-3 py-3 text-slate-700">{supplier.paymentCondition || '—'}</td>
-                          <td className="px-3 py-3 text-slate-700">{supplier.paymentMethod || '—'}</td>
-                          <td className="px-3 py-3 text-slate-700">{supplier.deliveryDeadline || '—'}</td>
+                          {renderSupplierEditableCell(supplier, 'name', '!px-4 font-semibold text-slate-900')}
+                          {renderSupplierEditableCell(supplier, 'contactName')}
+                          {renderSupplierEditableCell(supplier, 'phone', 'font-mono')}
+                          {renderSupplierEditableCell(supplier, 'email')}
+                          {renderSupplierEditableCell(supplier, 'paymentCondition')}
+                          {renderSupplierEditableCell(supplier, 'paymentMethod')}
+                          {renderSupplierEditableCell(supplier, 'deliveryDeadline')}
                           <td className="px-3 py-3">
                             <div className="flex items-center justify-center gap-1">
                               <Button
