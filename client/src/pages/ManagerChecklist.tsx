@@ -38,21 +38,46 @@ export default function ManagerChecklist() {
   const [suggestionUnit, setSuggestionUnit] = useState<UnitOfMeasure>('UN');
   const [suggestionSupplierIds, setSuggestionSupplierIds] = useState<string[]>([]);
 
-  // Inicializa o catálogo do localStorage local ou do sessionStorage
+  // Inicializa o catálogo do banco atual. O sessionStorage só é reutilizado
+  // quando corresponde exatamente à mesma base de produtos.
   useEffect(() => {
+    const currentDb = getDatabase();
+    const currentProducts = currentDb.products;
     const saved = sessionStorage.getItem('active_manager_catalog');
     if (saved) {
       try {
-        setCatalog(JSON.parse(saved));
-        return;
+        const savedCatalog = JSON.parse(saved) as WeeklyOrderExport;
+        const savedItems = Array.isArray(savedCatalog.items) ? savedCatalog.items : [];
+        const hasSameProductBase =
+          savedItems.length === currentProducts.length &&
+          currentProducts.every((product) => {
+            const savedItem = savedItems.find((item) => item.productId === product.id);
+            return Boolean(
+              savedItem &&
+              savedItem.productName === product.name &&
+              savedItem.category === product.category &&
+              savedItem.unit === product.unit
+            );
+          });
+
+        if (savedCatalog?.version === '1.0' && hasSameProductBase) {
+          setCatalog(savedCatalog);
+          setDb(currentDb);
+          return;
+        }
+
+        // O catálogo antigo (por exemplo, os 11 itens de teste) não pode
+        // bloquear a base mestra atualizada.
+        sessionStorage.removeItem('active_manager_catalog');
       } catch (e) {
         console.error(e);
+        sessionStorage.removeItem('active_manager_catalog');
       }
     }
 
-    const db = getDatabase();
-    const newCatalog = generateManagerCatalog(db.products);
+    const newCatalog = generateManagerCatalog(currentProducts);
     setCatalog(newCatalog);
+    setDb(currentDb);
   }, []);
 
   // Salva no sessionStorage para a gerente não perder caso recarregue no celular
