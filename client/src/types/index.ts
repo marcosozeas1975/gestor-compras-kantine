@@ -7,6 +7,12 @@ export interface Supplier {
   email?: string;
   /** Telefone/WhatsApp sem exigir código do país. */
   phone?: string;
+  /** Condição comercial livre, por exemplo: à vista, 28 DDL, 30/60 dias. */
+  paymentCondition?: string;
+  /** Forma de pagamento livre, por exemplo: boleto, PIX ou cartão de crédito. */
+  paymentMethod?: string;
+  /** Prazo ou rotina de entrega livre, por exemplo: toda terça ou 3 dias úteis. */
+  deliveryDeadline?: string;
 }
 
 export interface PurchaseHistoryEntry {

@@ -106,10 +106,14 @@ export default function Home() {
   const [newProductSupplierIds, setNewProductSupplierIds] = useState<string[]>([]);
 
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
   const [newSupplierName, setNewSupplierName] = useState('');
   const [newSupplierContact, setNewSupplierContact] = useState('');
   const [newSupplierEmail, setNewSupplierEmail] = useState('');
   const [newSupplierPhone, setNewSupplierPhone] = useState('');
+  const [newSupplierPaymentCondition, setNewSupplierPaymentCondition] = useState('');
+  const [newSupplierPaymentMethod, setNewSupplierPaymentMethod] = useState('');
+  const [newSupplierDeliveryDeadline, setNewSupplierDeliveryDeadline] = useState('');
 
   const pendingImportInputRef = useRef<HTMLInputElement>(null);
   const [reviewSuggestion, setReviewSuggestion] = useState<PendingProductSuggestion | null>(null);
@@ -501,17 +505,25 @@ export default function Home() {
       return;
     }
 
-    const newSupplier: Supplier = {
-      id: `sup_${Date.now()}`,
+    const supplierFields = {
       name: newSupplierName.trim(),
       contactName: newSupplierContact.trim() || undefined,
       email: newSupplierEmail.trim() || undefined,
-      phone: newSupplierPhone.trim() || undefined
+      phone: newSupplierPhone.trim() || undefined,
+      paymentCondition: newSupplierPaymentCondition.trim() || undefined,
+      paymentMethod: newSupplierPaymentMethod.trim() || undefined,
+      deliveryDeadline: newSupplierDeliveryDeadline.trim() || undefined
+    };
+    const newSupplier: Supplier = {
+      id: editingSupplierId || `sup_${Date.now()}`,
+      ...supplierFields
     };
 
     const newDb: AppDatabase = {
       ...db,
-      suppliers: [...db.suppliers, newSupplier]
+      suppliers: editingSupplierId
+        ? db.suppliers.map((supplier) => supplier.id === editingSupplierId ? newSupplier : supplier)
+        : [...db.suppliers, newSupplier]
     };
 
     saveDatabase(newDb);
@@ -520,8 +532,14 @@ export default function Home() {
     setNewSupplierContact('');
     setNewSupplierEmail('');
     setNewSupplierPhone('');
+    setNewSupplierPaymentCondition('');
+    setNewSupplierPaymentMethod('');
+    setNewSupplierDeliveryDeadline('');
+    setEditingSupplierId(null);
     setIsSupplierModalOpen(false);
-    toast.success(`Fornecedor "${newSupplier.name}" cadastrado!`);
+    toast.success(editingSupplierId
+      ? `Fornecedor "${newSupplier.name}" atualizado!`
+      : `Fornecedor "${newSupplier.name}" cadastrado!`);
   };
 
   // Excluir fornecedor
@@ -1309,7 +1327,17 @@ export default function Home() {
                   <span>Exportar Pendentes ({db.pendingProductSuggestions.length})</span>
                 </Button>
                 <Button
-                  onClick={() => setIsSupplierModalOpen(true)}
+                  onClick={() => {
+                    setEditingSupplierId(null);
+                    setNewSupplierName('');
+                    setNewSupplierContact('');
+                    setNewSupplierEmail('');
+                    setNewSupplierPhone('');
+                    setNewSupplierPaymentCondition('');
+                    setNewSupplierPaymentMethod('');
+                    setNewSupplierDeliveryDeadline('');
+                    setIsSupplierModalOpen(true);
+                  }}
                   variant="outline"
                   size="sm"
                   className="text-xs gap-1.5 h-9 border-slate-300"
@@ -1523,15 +1551,46 @@ export default function Home() {
                       <p className="text-xs text-slate-600 mt-1">
                         E-mail: {sup.email || 'Não informado'}
                       </p>
+                      <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                        <p className="text-xs text-slate-600">
+                          Condição: {sup.paymentCondition || 'Não informada'}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Forma: {sup.paymentMethod || 'Não informada'}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Entrega: {sup.deliveryDeadline || 'Não informado'}
+                        </p>
+                      </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDeleteSupplier(sup.id)}
-                      className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditingSupplierId(sup.id);
+                          setNewSupplierName(sup.name);
+                          setNewSupplierContact(sup.contactName || '');
+                          setNewSupplierEmail(sup.email || '');
+                          setNewSupplierPhone(sup.phone || '');
+                          setNewSupplierPaymentCondition(sup.paymentCondition || '');
+                          setNewSupplierPaymentMethod(sup.paymentMethod || '');
+                          setNewSupplierDeliveryDeadline(sup.deliveryDeadline || '');
+                          setIsSupplierModalOpen(true);
+                        }}
+                        className="h-7 px-2 text-xs text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+                      >
+                        Editar
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteSupplier(sup.id)}
+                        className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
                   </Card>
                 ))}
               </div>
@@ -1959,9 +2018,9 @@ Ou simplesmente cole tudo o que ela enviou!"
 
       {/* MODAL: NOVO FORNECEDOR */}
       <Dialog open={isSupplierModalOpen} onOpenChange={setIsSupplierModalOpen}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[460px] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Cadastrar Fornecedor</DialogTitle>
+            <DialogTitle>{editingSupplierId ? 'Editar Fornecedor' : 'Cadastrar Fornecedor'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateSupplier} className="space-y-3 pt-2">
             <div>
@@ -2009,6 +2068,41 @@ Ou simplesmente cole tudo o que ela enviou!"
               />
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Condição de pagamento</label>
+                <Input
+                  type="text"
+                  placeholder="Ex: à vista, 28 DDL, 30/60 dias"
+                  value={newSupplierPaymentCondition}
+                  onChange={(e) => setNewSupplierPaymentCondition(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Forma de pagamento</label>
+                <Input
+                  type="text"
+                  placeholder="Ex: boleto, PIX, cartão de crédito"
+                  value={newSupplierPaymentMethod}
+                  onChange={(e) => setNewSupplierPaymentMethod(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Prazo de entrega</label>
+              <Input
+                type="text"
+                placeholder="Ex: toda terça, 3 dias úteis, entrega imediata"
+                value={newSupplierDeliveryDeadline}
+                onChange={(e) => setNewSupplierDeliveryDeadline(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
             <DialogFooter className="pt-2">
               <Button
                 type="button"
@@ -2020,7 +2114,7 @@ Ou simplesmente cole tudo o que ela enviou!"
                 Cancelar
               </Button>
               <Button type="submit" size="sm" className="bg-blue-600 text-white text-xs h-9">
-                Salvar Fornecedor
+                {editingSupplierId ? 'Salvar Alterações' : 'Salvar Fornecedor'}
               </Button>
             </DialogFooter>
           </form>

@@ -146,10 +146,19 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
       source: 'purchase' as const
     }))
   );
+  const suppliers = (input.suppliers || IMPORTED_SUPPLIERS).map((supplier) => ({
+    ...supplier,
+    contactName: supplier.contactName?.trim() || undefined,
+    email: supplier.email?.trim() || undefined,
+    phone: supplier.phone?.trim() || undefined,
+    paymentCondition: supplier.paymentCondition?.trim() || undefined,
+    paymentMethod: supplier.paymentMethod?.trim() || undefined,
+    deliveryDeadline: supplier.deliveryDeadline?.trim() || undefined
+  }));
   return {
     dataVersion: input.dataVersion || IMPORTED_DATA_VERSION,
     products,
-    suppliers: input.suppliers || IMPORTED_SUPPLIERS,
+    suppliers,
     categories: input.categories || DEFAULT_CATEGORIES,
     pendingProductSuggestions: input.pendingProductSuggestions || [],
     supplierProductLinks,
