@@ -496,32 +496,21 @@ export function formatSupplierOrderForWhatsApp(
   }>,
   orderDate: string
 ): string {
-  const dateFormatted = orderDate || new Date().toISOString().split('T')[0];
-  let msg = `Olá *${supplier.contactName || supplier.name}*, tudo bem?\n`;
-  msg += `Segue nosso pedido desta semana (*${dateFormatted}*):\n\n`;
-
-  let totalEstimated = 0;
-  let hasPrice = false;
+  const contactName = supplier.contactName?.trim();
+  let msg = contactName
+    ? `Olá ${contactName}, tudo bem?\n`
+    : 'Olá, tudo bem?\n';
+  msg += 'Favor enviar sua melhor proposta para os itens a seguir:\n\n';
 
   items.forEach((item) => {
-    msg += `• *${item.productName}*: ${item.quantity} ${item.unit}`;
-    if (item.price && item.price > 0) {
-      hasPrice = true;
-      const sub = item.quantity * item.price;
-      totalEstimated += sub;
-      msg += ` (R$ ${item.price.toFixed(2)} / ${item.unit})`;
-    }
+    msg += `- *${item.productName}*: ${item.quantity} ${item.unit}`;
     if (item.notes) {
       msg += ` - _${item.notes}_`;
     }
     msg += '\n';
   });
 
-  if (hasPrice && totalEstimated > 0) {
-    msg += `\n*Total Estimado:* R$ ${totalEstimated.toFixed(2)}\n`;
-  }
-
-  msg += `\nFavor confirmar recebimento e prazo de entrega. Obrigado!`;
+  msg += '\nFavor informar também a previsão de entrega e a condição de pagamento. Obrigado!';
   return msg;
 }
 
