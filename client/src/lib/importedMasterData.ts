@@ -4434,7 +4434,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_1",
     "name": "ÁGUA SANITÁRIA",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [],
     "history": []
@@ -4442,7 +4442,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_2",
     "name": "ÁLCOOL 70%",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [],
     "history": []
@@ -4477,7 +4477,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 1,
-        "pricePaid": 8.0,
+        "pricePaid": 8,
         "supplierId": "sup_imported_215"
       },
       {
@@ -4557,7 +4557,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-11",
         "weekLabel": "Semana 20",
         "quantityBought": 20,
-        "pricePaid": 8.0,
+        "pricePaid": 8,
         "supplierId": "sup_imported_215"
       },
       {
@@ -4661,7 +4661,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 10,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -4669,7 +4669,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 20,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -4677,7 +4677,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 20,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -4685,7 +4685,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 20,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5056,7 +5056,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 23.0,
+        "pricePaid": 23,
         "supplierId": "sup_imported_808"
       }
     ]
@@ -5064,7 +5064,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_14",
     "name": "AGUA C GAS",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_926"
@@ -5307,7 +5307,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_15",
     "name": "AGUA S GAS",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_926"
@@ -5566,7 +5566,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_17",
     "name": "ALCOOL ETILICO DE CEREAIS POTE 270ML ICEBERG",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_137"
@@ -5604,7 +5604,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 12.0,
+        "pricePaid": 12,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -5612,7 +5612,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_19",
     "name": "ALFA AMILASE 4000",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -5659,7 +5659,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5667,7 +5667,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5691,7 +5691,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5699,7 +5699,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5707,7 +5707,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-15",
         "weekLabel": "Semana 29",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5715,7 +5715,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-15",
         "weekLabel": "Semana 29",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5723,7 +5723,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5731,7 +5731,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5739,7 +5739,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 2,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5747,7 +5747,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 2,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5755,7 +5755,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5763,7 +5763,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5779,7 +5779,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5787,7 +5787,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5795,7 +5795,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5803,7 +5803,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -5831,7 +5831,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-21",
         "weekLabel": "Semana 4",
         "quantityBought": 2,
-        "pricePaid": 23.0,
+        "pricePaid": 23,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5847,7 +5847,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 2,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_240"
       },
       {
@@ -5863,7 +5863,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5879,7 +5879,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5887,7 +5887,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5903,7 +5903,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-28",
         "weekLabel": "Semana 18",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5919,7 +5919,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5927,7 +5927,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5943,7 +5943,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-16",
         "weekLabel": "Semana 29",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5951,7 +5951,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 1,
-        "pricePaid": 22.0,
+        "pricePaid": 22,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5959,7 +5959,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 1,
-        "pricePaid": 22.0,
+        "pricePaid": 22,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5967,7 +5967,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5975,7 +5975,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 1,
-        "pricePaid": 22.0,
+        "pricePaid": 22,
         "supplierId": "sup_imported_215"
       },
       {
@@ -5983,7 +5983,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 21.0,
+        "pricePaid": 21,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -6050,7 +6050,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 37.0,
+        "pricePaid": 37,
         "supplierId": "sup_imported_240"
       }
     ]
@@ -6157,7 +6157,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_27",
     "name": "AMIDO DE MILHO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -6236,7 +6236,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-14",
         "weekLabel": "Semana 3",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6244,7 +6244,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-26",
         "weekLabel": "Semana 5",
         "quantityBought": 1,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6252,7 +6252,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-29",
         "weekLabel": "Semana 5",
         "quantityBought": 3,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6260,7 +6260,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 4,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6268,7 +6268,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-23",
         "weekLabel": "Semana 9",
         "quantityBought": 3,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6276,7 +6276,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-26",
         "weekLabel": "Semana 9",
         "quantityBought": 5,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6284,7 +6284,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 6,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6292,7 +6292,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 3,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6300,7 +6300,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 5,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6308,7 +6308,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6316,7 +6316,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 6,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6324,7 +6324,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-07",
         "weekLabel": "Semana 19",
         "quantityBought": 6,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6332,7 +6332,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 6,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6340,7 +6340,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6348,7 +6348,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-15",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6356,7 +6356,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6364,7 +6364,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-23",
         "weekLabel": "Semana 26",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6372,7 +6372,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6380,7 +6380,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6388,7 +6388,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6396,7 +6396,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6404,7 +6404,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6412,7 +6412,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 4,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6420,7 +6420,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6428,7 +6428,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-28",
         "weekLabel": "Semana 35",
         "quantityBought": 4,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -6436,7 +6436,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 4,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       }
     ]
@@ -6444,7 +6444,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_29",
     "name": "APERITIVO APEROL SPRITZ 750 ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_875"
@@ -6490,7 +6490,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_32",
     "name": "ASSEPTGEL SABONETE SEM AROMA 5L",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [
       "sup_imported_548"
@@ -6557,7 +6557,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_33",
     "name": "AVEIA EM FLOCOS GROSSOS",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_829"
@@ -6576,7 +6576,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_34",
     "name": "AVENTAL DE PVC FORRADO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -6584,7 +6584,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_35",
     "name": "AVENTAL SIMPLES LONGO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_383"
@@ -6615,7 +6615,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 12,
-        "pricePaid": 50.0,
+        "pricePaid": 50,
         "supplierId": "sup_imported_651"
       },
       {
@@ -6623,7 +6623,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 0.25,
-        "pricePaid": 79.0,
+        "pricePaid": 79,
         "supplierId": "sup_imported_808"
       },
       {
@@ -6631,7 +6631,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 600.0,
+        "pricePaid": 600,
         "supplierId": "sup_imported_651"
       }
     ]
@@ -7093,7 +7093,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_39",
     "name": "BACON EM CUBOS",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_147"
@@ -7136,7 +7136,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_40",
     "name": "BACON EM TIRAS",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -7408,7 +7408,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_46",
     "name": "BEBIDA VEGETAL NAVEIA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_367",
@@ -7555,7 +7555,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_54",
     "name": "BOBINA PICOTADA 30X40",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_793",
@@ -7575,7 +7575,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 2.77,
-        "pricePaid": 28.0,
+        "pricePaid": 28,
         "supplierId": "sup_imported_793"
       },
       {
@@ -7599,7 +7599,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_55",
     "name": "BOBINA PICOTADA 40X60",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_862"
@@ -7618,7 +7618,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_56",
     "name": "BOBINA PICOTADA LISA 35X50 C 500UN KPACK",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -7637,7 +7637,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_57",
     "name": "BOBINA PICOTADA REFORCADA SAQUINHO RESISTENTE C 500 40X60",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_895"
@@ -7656,7 +7656,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_58",
     "name": "BOBINA PLASTICA 40CM",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_793"
@@ -7675,7 +7675,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-28",
         "weekLabel": "Semana 18",
         "quantityBought": 10.5,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_793"
       },
       {
@@ -7726,7 +7726,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_61",
     "name": "CABERNET SAUVIGNON RESERVA 750ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "ML",
     "supplierIds": [
       "sup_imported_951"
@@ -7761,7 +7761,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_64",
     "name": "CAFE",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_368",
@@ -7775,7 +7775,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-02",
         "weekLabel": "Semana 1",
         "quantityBought": 10,
-        "pricePaid": 68.0,
+        "pricePaid": 68,
         "supplierId": "sup_imported_368"
       },
       {
@@ -7791,7 +7791,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 1,
-        "pricePaid": 447.0,
+        "pricePaid": 447,
         "supplierId": "sup_imported_368"
       },
       {
@@ -7807,7 +7807,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 20,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7823,7 +7823,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_65",
     "name": "CAFE DESCAFEINADO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_29",
@@ -7837,7 +7837,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-12",
         "weekLabel": "Semana 7",
         "quantityBought": 2,
-        "pricePaid": 200.0,
+        "pricePaid": 200,
         "supplierId": "sup_imported_29"
       },
       {
@@ -7845,7 +7845,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-30",
         "weekLabel": "Semana 14",
         "quantityBought": 2,
-        "pricePaid": 200.0,
+        "pricePaid": 200,
         "supplierId": "sup_imported_29"
       },
       {
@@ -7853,7 +7853,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 1,
-        "pricePaid": 400.0,
+        "pricePaid": 400,
         "supplierId": "sup_imported_31"
       },
       {
@@ -7861,7 +7861,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-19",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 200.0,
+        "pricePaid": 200,
         "supplierId": "sup_imported_30"
       },
       {
@@ -7869,7 +7869,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 1,
-        "pricePaid": 438.0,
+        "pricePaid": 438,
         "supplierId": "sup_imported_368"
       }
     ]
@@ -7877,7 +7877,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_66",
     "name": "CAFE ESPECIAL DO CERRADO MINEIRO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_223"
@@ -7888,7 +7888,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 10,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7896,7 +7896,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-28",
         "weekLabel": "Semana 18",
         "quantityBought": 24,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7904,7 +7904,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-08",
         "weekLabel": "Semana 19",
         "quantityBought": 19.8,
-        "pricePaid": 50.0,
+        "pricePaid": 50,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7912,7 +7912,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-08",
         "weekLabel": "Semana 19",
         "quantityBought": 10,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7920,7 +7920,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 10,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7928,7 +7928,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-15",
         "weekLabel": "Semana 25",
         "quantityBought": 30,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7936,7 +7936,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-06",
         "weekLabel": "Semana 28",
         "quantityBought": 30,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7944,7 +7944,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 20,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7952,7 +7952,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 6,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       },
       {
@@ -7960,7 +7960,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 10,
-        "pricePaid": 100.0,
+        "pricePaid": 100,
         "supplierId": "sup_imported_223"
       }
     ]
@@ -7968,7 +7968,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_67",
     "name": "CAFE SOLUVEL",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -7976,7 +7976,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_68",
     "name": "CAFÉ MELITTA POUCH",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -8099,7 +8099,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_69",
     "name": "CAIXA DE ACETATO MACARON BEM CASADO 5X5X3CM PX 206 25UN EMBALAGEM TRANSPARENTE ESTOQUE LIMITADO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_37"
@@ -8126,7 +8126,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_70",
     "name": "CAIXA DE ACETATO TRP 1 12X7X3 CM 10UN TAMPA DE PLASTICO ACETATO E FUNDO DE PAPEL BRANCO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_37"
@@ -8153,7 +8153,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_71",
     "name": "CAIXA DE ACETATO TRP 304 25X19X9 CM 25UN CAIXA PARA EMBALAGEM CAIXA DE PLASTICO E PAPEL",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_37"
@@ -8172,7 +8172,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_72",
     "name": "CAIXA DE ACETATO TRP 63 12X7 5X1 5 CM 10UN EMBALAGEM DE PLASTICO ACETATO E PAPEL",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_37"
@@ -8191,7 +8191,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_73",
     "name": "CAIXA EM ACRILICO 25X15X15 CM",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_625"
@@ -8210,7 +8210,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_74",
     "name": "CAIXA PANETONE MALETA 500G 142X142X165",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -8218,7 +8218,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_75",
     "name": "CAIXAS 125X125X50 ANTI VAZAMENTO BOLO PEDACO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_494"
@@ -8237,7 +8237,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_76",
     "name": "CAIXAS OVO COLHER 220X160X85MM TAMPA FUNDO BERCOS",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_494"
@@ -8256,7 +8256,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_77",
     "name": "CAIXAS OVO VISOR OVAL 250G 170X100X100 MM BERCO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_494"
@@ -8275,7 +8275,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_78",
     "name": "CAKEBOARD REDONDO DOURADO 21 CM REGINA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -8342,7 +8342,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_79",
     "name": "CAKEBOARD REDONDO DOURADO 24 CM REGINA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -8361,7 +8361,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_80",
     "name": "CAKEBOARD REDONDO DOURADO 28CM REGINA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -8380,7 +8380,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_81",
     "name": "CAKEBOARD RETANGULAR DOURADO 35CM",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -8407,7 +8407,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_83",
     "name": "CANUDO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -8474,7 +8474,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_84",
     "name": "CANUDO VITAMINA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -8501,7 +8501,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_85",
     "name": "CANUDOS DE PAPEL BIODEGRADAVEL",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_211"
@@ -8520,7 +8520,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_86",
     "name": "CAPPUCCINO CANELA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_159",
@@ -8612,7 +8612,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_87",
     "name": "CAPPUCCINO TRADICIONAL",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_667"
@@ -8631,7 +8631,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_88",
     "name": "CARNE SECA",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -8766,7 +8766,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 4,
-        "pricePaid": 8.0,
+        "pricePaid": 8,
         "supplierId": "sup_imported_215"
       },
       {
@@ -8790,7 +8790,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 8,
-        "pricePaid": 8.0,
+        "pricePaid": 8,
         "supplierId": "sup_imported_215"
       },
       {
@@ -8806,7 +8806,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-19",
         "weekLabel": "Semana 21",
         "quantityBought": 10,
-        "pricePaid": 9.0,
+        "pricePaid": 9,
         "supplierId": "sup_imported_215"
       },
       {
@@ -8814,7 +8814,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 9.0,
+        "pricePaid": 9,
         "supplierId": "sup_imported_215"
       },
       {
@@ -8822,7 +8822,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 10,
-        "pricePaid": 9.0,
+        "pricePaid": 9,
         "supplierId": "sup_imported_215"
       },
       {
@@ -8878,7 +8878,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_92",
     "name": "CELOFANE C TORCAO 15X15",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_211",
@@ -8906,7 +8906,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-29",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 49.0,
+        "pricePaid": 49,
         "supplierId": "sup_imported_196"
       }
     ]
@@ -8914,7 +8914,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_93",
     "name": "CELOFANE P BALA BAIANA 15X17CM",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_676"
@@ -9035,7 +9035,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 1.65,
-        "pricePaid": 80.0,
+        "pricePaid": 80,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9051,7 +9051,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1,
-        "pricePaid": 118.0,
+        "pricePaid": 118,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9059,7 +9059,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 2,
-        "pricePaid": 125.0,
+        "pricePaid": 125,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9067,7 +9067,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 125.0,
+        "pricePaid": 125,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9134,7 +9134,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 1,
-        "pricePaid": 119.0,
+        "pricePaid": 119,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9150,7 +9150,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-13",
         "weekLabel": "Semana 20",
         "quantityBought": 1,
-        "pricePaid": 119.0,
+        "pricePaid": 119,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9158,7 +9158,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 1,
-        "pricePaid": 119.0,
+        "pricePaid": 119,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9206,7 +9206,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_99",
     "name": "CHA CRANBERRY",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_206"
@@ -9217,7 +9217,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-02",
         "weekLabel": "Semana 10",
         "quantityBought": 1580,
-        "pricePaid": 1300.0,
+        "pricePaid": 1300,
         "supplierId": "sup_imported_206"
       },
       {
@@ -9225,7 +9225,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 1.58,
-        "pricePaid": 1300.0,
+        "pricePaid": 1300,
         "supplierId": "sup_imported_206"
       },
       {
@@ -9233,7 +9233,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1.5,
-        "pricePaid": 1300.0,
+        "pricePaid": 1300,
         "supplierId": "sup_imported_206"
       }
     ]
@@ -9241,7 +9241,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_100",
     "name": "CHA SACHE HORTELA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_323",
@@ -9261,7 +9261,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -9269,7 +9269,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_101",
     "name": "CHA VERDE EM PO MATCHA 250 GRAMAS",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_698"
@@ -9396,7 +9396,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_106",
     "name": "CHOCOLATE AO LEITE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9463,7 +9463,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_107",
     "name": "CHOCOLATE AO LEITE DIET",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_688"
@@ -9573,7 +9573,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-28",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 2139.0,
+        "pricePaid": 2139,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9608,7 +9608,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 1,
-        "pricePaid": 99.0,
+        "pricePaid": 99,
         "supplierId": "sup_imported_808"
       }
     ]
@@ -9842,7 +9842,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-22",
         "weekLabel": "Semana 4",
         "quantityBought": 400,
-        "pricePaid": 69.0,
+        "pricePaid": 69,
         "supplierId": "sup_imported_808"
       },
       {
@@ -9963,7 +9963,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_121",
     "name": "COADOR CAFE ACRILICO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_176"
@@ -9982,7 +9982,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_122",
     "name": "COADOR DE CAFE COM FILTRO PERMANENTE MONO MARROM",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_890"
@@ -9993,7 +9993,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_890"
       },
       {
@@ -10001,7 +10001,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_890"
       }
     ]
@@ -10020,7 +10020,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 20,
-        "pricePaid": 28.0,
+        "pricePaid": 28,
         "supplierId": "sup_imported_808"
       },
       {
@@ -10052,7 +10052,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_126",
     "name": "COFFEELAV 1KG",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_585"
@@ -10106,7 +10106,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10205,7 +10205,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-08",
         "weekLabel": "Semana 19",
         "quantityBought": 0.2,
-        "pricePaid": 117.0,
+        "pricePaid": 117,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10392,7 +10392,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 0,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10400,7 +10400,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 0,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10408,7 +10408,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-27",
         "weekLabel": "Semana 22",
         "quantityBought": 0.8,
-        "pricePaid": 70.0,
+        "pricePaid": 70,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10416,7 +10416,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 0.8,
-        "pricePaid": 70.0,
+        "pricePaid": 70,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10424,7 +10424,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1.8,
-        "pricePaid": 70.0,
+        "pricePaid": 70,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10432,7 +10432,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-01",
         "weekLabel": "Semana 27",
         "quantityBought": 0,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10440,7 +10440,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10448,7 +10448,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10456,7 +10456,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10464,7 +10464,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10472,7 +10472,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10480,7 +10480,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10488,7 +10488,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10496,7 +10496,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_441"
       }
     ]
@@ -10515,7 +10515,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10523,7 +10523,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10531,7 +10531,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10539,7 +10539,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-26",
         "weekLabel": "Semana 9",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10547,7 +10547,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-18",
         "weekLabel": "Semana 12",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10555,7 +10555,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10563,7 +10563,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-21",
         "weekLabel": "Semana 17",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10571,7 +10571,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10579,7 +10579,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-24",
         "weekLabel": "Semana 17",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10587,7 +10587,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-08",
         "weekLabel": "Semana 19",
         "quantityBought": 2,
-        "pricePaid": 28.0,
+        "pricePaid": 28,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10718,7 +10718,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10726,7 +10726,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-26",
         "weekLabel": "Semana 9",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10734,7 +10734,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-18",
         "weekLabel": "Semana 12",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10742,7 +10742,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10758,7 +10758,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-21",
         "weekLabel": "Semana 17",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10766,7 +10766,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10774,7 +10774,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-24",
         "weekLabel": "Semana 17",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10782,7 +10782,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-08",
         "weekLabel": "Semana 19",
         "quantityBought": 0.8,
-        "pricePaid": 62.0,
+        "pricePaid": 62,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10790,7 +10790,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 0.8,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10798,7 +10798,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 0,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10806,7 +10806,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-27",
         "weekLabel": "Semana 22",
         "quantityBought": 0.8,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10814,7 +10814,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 0.8,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10822,7 +10822,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1.8,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10830,7 +10830,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-01",
         "weekLabel": "Semana 27",
         "quantityBought": 0.8,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10838,7 +10838,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10846,7 +10846,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10854,7 +10854,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10862,7 +10862,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10870,7 +10870,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10878,7 +10878,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10886,7 +10886,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       },
       {
@@ -10894,7 +10894,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_441"
       }
     ]
@@ -10902,7 +10902,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_132",
     "name": "COLHER REF MASTER BRANCA 3F 500 UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -10996,7 +10996,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_134",
     "name": "COPO 180ML CARTAO TRIPLEX P1 CUPSTOCK PERSONALIZADO VERSAO A SITE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_723"
@@ -11015,7 +11015,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_135",
     "name": "COPO DE PAPEL BRANCA 180ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_303",
@@ -11043,7 +11043,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_136",
     "name": "COPO DESCARTAVEL 400ML CX20",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_862"
@@ -11062,7 +11062,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_137",
     "name": "COPO PAPEL 110ML CAFE EXPRESSO CHA 100COPOS BIODEGRADAVEL",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_270"
@@ -11081,7 +11081,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_138",
     "name": "COPO PAPEL BRANCO 110ML BIODEGRADAVEL TERMICO C 1000",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_510"
@@ -11100,7 +11100,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_139",
     "name": "COPO SORV BISC DOCE MARVI 3 15KG",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -11119,7 +11119,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_140",
     "name": "COPO SUCO 200ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_558"
@@ -11138,7 +11138,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_141",
     "name": "COPOS PERSONALIZADO 100 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_723"
@@ -11157,7 +11157,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_142",
     "name": "COPOS PERSONALIZADO 300 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_723"
@@ -11371,7 +11371,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 0.06,
-        "pricePaid": 1163.0,
+        "pricePaid": 1163,
         "supplierId": "sup_imported_812"
       }
     ]
@@ -11518,7 +11518,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 0.15,
-        "pricePaid": 67.0,
+        "pricePaid": 67,
         "supplierId": "sup_imported_599"
       },
       {
@@ -11526,7 +11526,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_808"
       }
     ]
@@ -11534,7 +11534,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_165",
     "name": "CREAM CHEESE SANTA MARIA BIS 1 010 KG",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_838"
@@ -11553,7 +11553,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_166",
     "name": "CREAM CHEESE TRADICIONAL",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_845"
@@ -11604,7 +11604,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_167",
     "name": "CREATINA TOPWAY 210G 100 PURA",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_921"
@@ -11669,7 +11669,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_171",
     "name": "CREME DE LEITE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -11839,7 +11839,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_173",
     "name": "CREMOR DE TARTARO GR SILVA JARDIM 2104010001",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -11894,7 +11894,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 12.5,
-        "pricePaid": 71.0,
+        "pricePaid": 71,
         "supplierId": "sup_imported_542"
       }
     ]
@@ -11902,7 +11902,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_175",
     "name": "DESINF AZULIM 4X5L LAVANDA",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [
       "sup_imported_548"
@@ -12140,7 +12140,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_177",
     "name": "DETERGENTE",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [],
     "history": []
@@ -12159,7 +12159,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 0.19,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_599"
       }
     ]
@@ -12167,7 +12167,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_179",
     "name": "DOCE DE LEITE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_537",
@@ -12203,7 +12203,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_180",
     "name": "DOCE DE LEITE PURO SANTA MARIA BISNAGA 1 2KG",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_838"
@@ -12222,7 +12222,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_181",
     "name": "DOVE SABONETE LIQUIDO ORIGINAL 5 LITROS",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_581"
@@ -12233,7 +12233,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 109.0,
+        "pricePaid": 109,
         "supplierId": "sup_imported_581"
       }
     ]
@@ -12350,7 +12350,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_188",
     "name": "EMBALAGEM BOLA 6CM C 12",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_694"
@@ -12369,7 +12369,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_189",
     "name": "EMBALAGEM DRIPP COFFE BRANCO 12X10 KIT 250 UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_872"
@@ -12388,7 +12388,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_190",
     "name": "EMULSIFICANTE",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -12416,7 +12416,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_191",
     "name": "ESP NATURE ROSE CHAMPENOISE 750ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_951"
@@ -12454,7 +12454,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_193",
     "name": "ESPONJA 3M DUPLA FACE SCOTCH BRITE C 10",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -12585,7 +12585,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_194",
     "name": "ESPONJA MULTIUSO COM CABO 2 REFIL AMARELO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_9"
@@ -12604,7 +12604,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_195",
     "name": "ESPUMANTE BRUT BRANCA CHARMAT 750ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_951"
@@ -12631,7 +12631,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_196",
     "name": "ESPUMANTE DEMI SEC 750ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_951"
@@ -12658,7 +12658,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_197",
     "name": "ESPUMANTE MONTE PASCHOAL MOSCATEL ROSE 187ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_349"
@@ -12677,7 +12677,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_198",
     "name": "ESPUMANTE NATURE ROSE CHAMPENOISE 750ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "ML",
     "supplierIds": [
       "sup_imported_951"
@@ -12704,7 +12704,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_200",
     "name": "ESTANTE 2 00 X 0 92 X 0 40 CH 22 CINZA AMAPA",
-    "category": "Geral",
+    "category": "Escritório",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_686"
@@ -12715,7 +12715,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 2,
-        "pricePaid": 540.0,
+        "pricePaid": 540,
         "supplierId": "sup_imported_686"
       }
     ]
@@ -12723,7 +12723,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_201",
     "name": "ETIQUETA DE ALIMENTO PRAZO VALIDADE ANVISA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_365"
@@ -12774,7 +12774,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_202",
     "name": "ETIQUETA DOURADA CORTE LISO 5 CM P CHANCELA ROLO 100 UNID",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_811"
@@ -12793,7 +12793,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_203",
     "name": "ETIQUETA MULTIUSO N11 C PCT C 10 RL ROLO C 250 UND",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_409"
@@ -12812,7 +12812,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_204",
     "name": "ETIQUETA PHB 12205 TERMICA 62MMX30M CONTINUOS",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_780",
@@ -12840,7 +12840,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_205",
     "name": "ETIQUETA SELO BOLINHA COLORIDA 15MM ROLO COM 5000 ADESIVOS",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -12867,7 +12867,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_207",
     "name": "FARINHA BAGUETE T65",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -12875,7 +12875,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_208",
     "name": "FARINHA CROISSANT T45",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -12883,7 +12883,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_209",
     "name": "FARINHA DE AMENDOA FINA",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_542"
@@ -12894,7 +12894,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 10,
-        "pricePaid": 69.0,
+        "pricePaid": 69,
         "supplierId": "sup_imported_542"
       },
       {
@@ -12902,7 +12902,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 690.0,
+        "pricePaid": 690,
         "supplierId": "sup_imported_542"
       }
     ]
@@ -12910,7 +12910,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_210",
     "name": "FARINHA DE AMENDOAS",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -12922,7 +12922,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-23",
         "weekLabel": "Semana 9",
         "quantityBought": 10,
-        "pricePaid": 93.0,
+        "pricePaid": 93,
         "supplierId": "sup_imported_808"
       },
       {
@@ -12930,7 +12930,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 10,
-        "pricePaid": 93.0,
+        "pricePaid": 93,
         "supplierId": "sup_imported_808"
       },
       {
@@ -12938,7 +12938,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 10,
-        "pricePaid": 92.0,
+        "pricePaid": 92,
         "supplierId": "sup_imported_808"
       },
       {
@@ -12954,7 +12954,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 10,
-        "pricePaid": 56.0,
+        "pricePaid": 56,
         "supplierId": "sup_imported_542"
       }
     ]
@@ -12962,7 +12962,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_211",
     "name": "FARINHA DE ARROZ CRUA URBANO PC ZERO GLUTEN AZUL VIDA 01332",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_599"
@@ -12981,7 +12981,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_212",
     "name": "FARINHA DE PASTEL",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -13072,7 +13072,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_213",
     "name": "FARINHA DE TRIGO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -13187,7 +13187,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 25,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_808"
       },
       {
@@ -13195,7 +13195,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-21",
         "weekLabel": "Semana 17",
         "quantityBought": 25,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_808"
       },
       {
@@ -13203,7 +13203,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-28",
         "weekLabel": "Semana 18",
         "quantityBought": 25,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_808"
       },
       {
@@ -13211,7 +13211,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 25,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_808"
       },
       {
@@ -13339,7 +13339,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_214",
     "name": "FARINHA DE TRIGO PANETTONE",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -13347,7 +13347,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_215",
     "name": "FARINHA FLOC P EMPAN",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -13374,7 +13374,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_216",
     "name": "FECHO PLASTICO 1KG",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -13382,7 +13382,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_217",
     "name": "FERMENTO BIOLOGICO SECO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_305"
@@ -13433,7 +13433,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_218",
     "name": "FERMENTO FRESCO BIO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -13452,7 +13452,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_219",
     "name": "FERMENTO QUIMICO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -13495,7 +13495,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-28",
         "weekLabel": "Semana 18",
         "quantityBought": 2,
-        "pricePaid": 27.0,
+        "pricePaid": 27,
         "supplierId": "sup_imported_808"
       },
       {
@@ -13511,7 +13511,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_220",
     "name": "FIBRA MACIA BRANCA 102X225MM PT 10 SLIM",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -13541,7 +13541,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_215"
       },
       {
@@ -13549,7 +13549,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_215"
       },
       {
@@ -13557,7 +13557,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -13565,7 +13565,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_222",
     "name": "FILEZINHO SASSAMI",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_147"
@@ -13699,7 +13699,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-27",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 94.0,
+        "pricePaid": 94,
         "supplierId": "sup_imported_793"
       },
       {
@@ -13715,7 +13715,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_224",
     "name": "FILTRO BRANCO P HARIO V60 TAMANHO 02 CAIXA C 100 UNIDADES",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_890"
@@ -13742,7 +13742,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_225",
     "name": "FILTRO DE CAFE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -13750,7 +13750,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_226",
     "name": "FILTRO DE PAPEL PARA CAFE EM FORMATO CONICO V 01 DAYSBRASIL",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_589"
@@ -13785,7 +13785,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-11",
         "weekLabel": "Semana 37",
         "quantityBought": 5,
-        "pricePaid": 30.0,
+        "pricePaid": 30,
         "supplierId": "sup_imported_589"
       }
     ]
@@ -13793,7 +13793,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_227",
     "name": "FILTRO PAPEL 02 100U",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_890"
@@ -13828,7 +13828,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_228",
     "name": "FITA ADESIVA 12MMX40M DUREX TR PCT 6",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_412",
@@ -13856,7 +13856,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_229",
     "name": "FITA ADESIVA DUREX 12X50",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -13864,7 +13864,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_230",
     "name": "FITA ADESIVA EUROCEL 45X45",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_190"
@@ -13921,7 +13921,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_233",
     "name": "FITA ROTULADORA COMP P MK231",
-    "category": "Geral",
+    "category": "Escritório",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_705"
@@ -13978,7 +13978,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_236",
     "name": "FORMA COLOMBA PASCAL 500G",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -14005,7 +14005,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_237",
     "name": "FORMA PANETONE 400GR",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -14013,7 +14013,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_238",
     "name": "FORMA PANETONE 500GR",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -14021,7 +14021,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_239",
     "name": "FORMA PANETONE KRAFT DEC 100G 100UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -14040,7 +14040,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_240",
     "name": "FORMA TAMANHO PADRAO 6024",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_694"
@@ -14070,7 +14070,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-14",
         "weekLabel": "Semana 3",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14078,7 +14078,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-29",
         "weekLabel": "Semana 5",
         "quantityBought": 3,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14086,7 +14086,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14094,7 +14094,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-03",
         "weekLabel": "Semana 10",
         "quantityBought": 3,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14102,7 +14102,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14110,7 +14110,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 1,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14118,7 +14118,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 3,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14126,7 +14126,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 1,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14134,7 +14134,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14142,7 +14142,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14150,7 +14150,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-07",
         "weekLabel": "Semana 19",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14158,7 +14158,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 6,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14166,7 +14166,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-27",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14174,7 +14174,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14182,7 +14182,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-15",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14190,7 +14190,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14198,7 +14198,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-23",
         "weekLabel": "Semana 26",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14206,7 +14206,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14214,7 +14214,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 58,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14222,7 +14222,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14230,7 +14230,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14238,7 +14238,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14246,7 +14246,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14254,7 +14254,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 4,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14262,7 +14262,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 2,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14270,7 +14270,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-28",
         "weekLabel": "Semana 35",
         "quantityBought": 4,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       },
       {
@@ -14278,7 +14278,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 4,
-        "pricePaid": 55.0,
+        "pricePaid": 55,
         "supplierId": "sup_imported_587"
       }
     ]
@@ -14286,7 +14286,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_242",
     "name": "FRAPPE BAUNILHA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -14305,7 +14305,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_243",
     "name": "FRAPPE CHOCOLATE",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -14340,7 +14340,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_244",
     "name": "FRAPÊ CHOCOLATE",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -14348,7 +14348,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_245",
     "name": "FRAPÊ ORIGINAL",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -14383,7 +14383,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_248",
     "name": "GA 10 RETANGULAR",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_862"
@@ -14442,7 +14442,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_249",
     "name": "GALV G 650 DOCE QUADRADO C 300UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808",
@@ -14478,7 +14478,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_250",
     "name": "GALV G 658 DOCE QUADRAD 500ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -14497,7 +14497,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_251",
     "name": "GALV G 695 POTE CRISTAL P DOCE 700X30ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -14516,7 +14516,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_252",
     "name": "GALV GA 10 DOCE ALTO C 100 UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808",
@@ -14568,7 +14568,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_253",
     "name": "GALV GA 20 ROCAMBOLE ALTO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -14587,7 +14587,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_254",
     "name": "GARRAFA P SUCO 200ML SUPRAFORM",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -14595,7 +14595,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_255",
     "name": "GARRAFA PET 300 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_158",
@@ -14690,7 +14690,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 3,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14698,7 +14698,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-04",
         "weekLabel": "Semana 36",
         "quantityBought": 4,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       }
     ]
@@ -14717,7 +14717,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 8,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14725,7 +14725,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 8,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14733,7 +14733,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-28",
         "weekLabel": "Semana 9",
         "quantityBought": 4,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14741,7 +14741,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 5,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14749,7 +14749,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-01",
         "weekLabel": "Semana 18",
         "quantityBought": 6,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14757,7 +14757,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-02",
         "weekLabel": "Semana 23",
         "quantityBought": 9,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       },
       {
@@ -14765,7 +14765,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-01",
         "weekLabel": "Semana 27",
         "quantityBought": 4,
-        "pricePaid": 95.0,
+        "pricePaid": 95,
         "supplierId": "sup_imported_360"
       }
     ]
@@ -14830,7 +14830,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_261",
     "name": "GELATO BAUNILHA KG ATAC",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -14838,7 +14838,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_262",
     "name": "GELATO LIMAO SICILIANO KG ATAC",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -14884,7 +14884,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 0.15,
-        "pricePaid": 57.0,
+        "pricePaid": 57,
         "supplierId": "sup_imported_599"
       }
     ]
@@ -14892,7 +14892,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_264",
     "name": "GIARETTA VINHO ROSE FINO 12X269ML FD",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_951"
@@ -14911,7 +14911,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_265",
     "name": "GIARETTA VINHO TINTO FINO CAB MERLOT 12X269ML FD",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_951"
@@ -14938,7 +14938,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_266",
     "name": "GLUCOSE LIQUIDA",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -14976,7 +14976,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_268",
     "name": "GOMA XANTANA 200 MESH",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -14987,7 +14987,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 0.05,
-        "pricePaid": 105.0,
+        "pricePaid": 105,
         "supplierId": "sup_imported_599"
       }
     ]
@@ -14995,7 +14995,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_269",
     "name": "GOTA AO LEITE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -15022,7 +15022,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 25,
-        "pricePaid": 138.0,
+        "pricePaid": 138,
         "supplierId": "sup_imported_808"
       },
       {
@@ -15038,7 +15038,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_271",
     "name": "GRAMPO 26 6 GALVANIZADO FRAMA CX 5000",
-    "category": "Geral",
+    "category": "Escritório",
     "unit": "CX",
     "supplierIds": [
       "sup_imported_190",
@@ -15066,7 +15066,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_272",
     "name": "GRAO DE CAFE",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_368"
@@ -15077,7 +15077,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 10,
-        "pricePaid": 76.0,
+        "pricePaid": 76,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15085,7 +15085,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 2,
-        "pricePaid": 380.0,
+        "pricePaid": 380,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15093,7 +15093,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 10,
-        "pricePaid": 76.0,
+        "pricePaid": 76,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15101,7 +15101,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 6,
-        "pricePaid": 115.0,
+        "pricePaid": 115,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15109,7 +15109,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 10,
-        "pricePaid": 76.0,
+        "pricePaid": 76,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15117,7 +15117,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 15,
-        "pricePaid": 76.0,
+        "pricePaid": 76,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15125,7 +15125,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 2,
-        "pricePaid": 380.0,
+        "pricePaid": 380,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15133,7 +15133,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 1,
-        "pricePaid": 380.0,
+        "pricePaid": 380,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15141,7 +15141,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 2,
-        "pricePaid": 415.0,
+        "pricePaid": 415,
         "supplierId": "sup_imported_368"
       },
       {
@@ -15149,7 +15149,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 2,
-        "pricePaid": 380.0,
+        "pricePaid": 380,
         "supplierId": "sup_imported_368"
       }
     ]
@@ -15176,7 +15176,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_274",
     "name": "GUARDANAPO 28X20 5 500X2",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_746",
@@ -15196,7 +15196,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 2,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_808"
       },
       {
@@ -15204,7 +15204,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_808"
       },
       {
@@ -15212,7 +15212,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 5,
-        "pricePaid": 65.0,
+        "pricePaid": 65,
         "supplierId": "sup_imported_808"
       }
     ]
@@ -15241,7 +15241,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15249,7 +15249,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15257,7 +15257,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15273,7 +15273,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-11",
         "weekLabel": "Semana 20",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15281,7 +15281,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15289,7 +15289,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15313,7 +15313,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15321,7 +15321,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -15356,7 +15356,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_277",
     "name": "IOG PORTO ALEGRE NAT INTEG 480G PO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -15466,7 +15466,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15474,7 +15474,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15522,7 +15522,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 1,
-        "pricePaid": 22.0,
+        "pricePaid": 22,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15530,7 +15530,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 1,
-        "pricePaid": 22.0,
+        "pricePaid": 22,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15645,7 +15645,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-01",
         "weekLabel": "Semana 27",
         "quantityBought": 200,
-        "pricePaid": 2.0,
+        "pricePaid": 2,
         "supplierId": "sup_imported_608"
       },
       {
@@ -15653,7 +15653,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-03",
         "weekLabel": "Semana 32",
         "quantityBought": 280,
-        "pricePaid": 2.0,
+        "pricePaid": 2,
         "supplierId": "sup_imported_608"
       },
       {
@@ -15661,7 +15661,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 100,
-        "pricePaid": 2.0,
+        "pricePaid": 2,
         "supplierId": "sup_imported_608"
       }
     ]
@@ -15744,7 +15744,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 0.4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15752,7 +15752,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 0.4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -15768,7 +15768,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_284",
     "name": "LEITE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -15862,7 +15862,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-02",
         "weekLabel": "Semana 14",
         "quantityBought": 72,
-        "pricePaid": 6.0,
+        "pricePaid": 6,
         "supplierId": "sup_imported_469"
       },
       {
@@ -16030,7 +16030,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_285",
     "name": "LEITE CONDENSADO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_469",
@@ -16267,7 +16267,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_286",
     "name": "LEITE DE COCO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -16294,7 +16294,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_287",
     "name": "LEITE EM PO INTEGRAL",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -16394,7 +16394,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_288",
     "name": "LEITE KG",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_469"
@@ -16501,7 +16501,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_289",
     "name": "LEITE LVIDA ITAMBE 1L 0 LAC SEMI DESN",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_42"
@@ -16520,7 +16520,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_290",
     "name": "LEITE NATURAL MILK",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_850",
@@ -16591,7 +16591,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_292",
     "name": "LICOR DE LARANJA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -16599,7 +16599,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_293",
     "name": "LIGA NEUTRA ARTESANAL",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_305"
@@ -16920,7 +16920,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 2,
-        "pricePaid": 4.0,
+        "pricePaid": 4,
         "supplierId": "sup_imported_215"
       },
       {
@@ -16944,7 +16944,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-17",
         "weekLabel": "Semana 34",
         "quantityBought": 2,
-        "pricePaid": 6.0,
+        "pricePaid": 6,
         "supplierId": "sup_imported_215"
       },
       {
@@ -16952,7 +16952,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 1,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -16976,7 +16976,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 4,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -17008,7 +17008,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_296",
     "name": "LIMPA VIDROS",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -17027,7 +17027,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_297",
     "name": "LINGUICA CALABRESA RETA FS PT 2 5KG SD",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_147"
@@ -17065,7 +17065,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_299",
     "name": "LUVA LATEX M",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_190"
@@ -17084,7 +17084,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_300",
     "name": "LUVA LATEX P",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_190"
@@ -17103,7 +17103,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_301",
     "name": "LUVA LATEX TOP FORRADA AMARELA M SANRO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -17130,7 +17130,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_302",
     "name": "LUVA MAO GATO GRAFATEX 50CM CA 37288",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_554"
@@ -17149,7 +17149,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_303",
     "name": "LUVA NITRILICA PRETA INOVEN G CX 100UNID",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -17216,7 +17216,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_304",
     "name": "LUVA NITRILICA PRETA INOVEN M CX 100UNID",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793",
@@ -17261,7 +17261,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_305",
     "name": "LUVA NYLON TERMICO CA 10978 MAICOL",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_234"
@@ -17280,7 +17280,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_306",
     "name": "LUVA TERMICA COZINHA FORNO INDUSTRIAL ALTA TEMPERATURA 35CM",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_662"
@@ -17372,7 +17372,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-03",
         "weekLabel": "Semana 32",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_744"
       }
     ]
@@ -17380,7 +17380,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_310",
     "name": "MACARRAO FETTUCCINE LA COLLEZIONE GRANO DURO BARILLA 500G",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_327"
@@ -17399,7 +17399,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_311",
     "name": "MACARRAO GRANO DURO PENNE RIGATE BARILLA 500G",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_327"
@@ -17418,7 +17418,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_312",
     "name": "MACARRAO MINI PENNE GRANO DURO BARILLA 500G",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_327"
@@ -17499,7 +17499,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_317",
     "name": "MANGA DESCARTAVEL GRANDE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -17628,7 +17628,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 2,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -17636,7 +17636,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -17644,7 +17644,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 4,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       },
       {
@@ -17652,7 +17652,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-25",
         "weekLabel": "Semana 26",
         "quantityBought": 6,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -17679,7 +17679,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 6,
-        "pricePaid": 12.0,
+        "pricePaid": 12,
         "supplierId": "sup_imported_21"
       }
     ]
@@ -17687,7 +17687,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_321",
     "name": "MANTEIGA C SAL",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_315"
@@ -17706,7 +17706,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_322",
     "name": "MANTEIGA SEM SAL",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_845",
@@ -17735,7 +17735,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-16",
         "weekLabel": "Semana 3",
         "quantityBought": 5,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_808"
       },
       {
@@ -17975,7 +17975,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 1,
-        "pricePaid": 199.0,
+        "pricePaid": 199,
         "supplierId": "sup_imported_110"
       },
       {
@@ -18015,7 +18015,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_323",
     "name": "MANTEIGA SEM SAL PRESIDENT",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -18115,7 +18115,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 20,
-        "pricePaid": 53.0,
+        "pricePaid": 53,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18179,7 +18179,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 4,
-        "pricePaid": 275.0,
+        "pricePaid": 275,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18195,7 +18195,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 1,
-        "pricePaid": 275.0,
+        "pricePaid": 275,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18203,7 +18203,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 3,
-        "pricePaid": 275.0,
+        "pricePaid": 275,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18211,7 +18211,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 6,
-        "pricePaid": 278.0,
+        "pricePaid": 278,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18219,7 +18219,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 2,
-        "pricePaid": 278.0,
+        "pricePaid": 278,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18235,7 +18235,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-28",
         "weekLabel": "Semana 35",
         "quantityBought": 3,
-        "pricePaid": 278.0,
+        "pricePaid": 278,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18243,7 +18243,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 7,
-        "pricePaid": 278.0,
+        "pricePaid": 278,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18251,7 +18251,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 4,
-        "pricePaid": 278.0,
+        "pricePaid": 278,
         "supplierId": "sup_imported_808"
       },
       {
@@ -18382,7 +18382,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-25",
         "weekLabel": "Semana 26",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -18390,7 +18390,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-01",
         "weekLabel": "Semana 27",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -18398,7 +18398,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 5,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -18422,7 +18422,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_325",
     "name": "MARCADOR DE QUADRO BCO AZUL",
-    "category": "Geral",
+    "category": "Escritório",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -18430,7 +18430,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_326",
     "name": "MARCADOR DE QUADRO BCO PRETO",
-    "category": "Geral",
+    "category": "Escritório",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_718"
@@ -18667,7 +18667,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_333",
     "name": "MELHORADOR",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -18675,7 +18675,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_334",
     "name": "MELITTA FILTRO DE PAPEL ORIGINAL 103",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_639"
@@ -18702,7 +18702,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_335",
     "name": "MERLOT ROSE BELLA RESERVA 750ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "ML",
     "supplierIds": [
       "sup_imported_951"
@@ -18721,7 +18721,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_336",
     "name": "MEXEDOR DE CAFE CRISTAL PRAFESTA 250 UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -18759,7 +18759,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-21",
         "weekLabel": "Semana 4",
         "quantityBought": 4,
-        "pricePaid": 11.0,
+        "pricePaid": 11,
         "supplierId": "sup_imported_215"
       },
       {
@@ -18783,7 +18783,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_338",
     "name": "MINI BANDEJA QUADRADA 7 5X7 5CM EM PS C 500UN COR BRANCA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_586"
@@ -18829,7 +18829,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_340",
     "name": "MINI COLHER BIODEGRADAVEL DE MADEIRA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_974"
@@ -18860,7 +18860,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-14",
         "weekLabel": "Semana 3",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18868,7 +18868,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-29",
         "weekLabel": "Semana 5",
         "quantityBought": 3,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18876,7 +18876,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18884,7 +18884,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-03",
         "weekLabel": "Semana 10",
         "quantityBought": 3,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18892,7 +18892,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18900,7 +18900,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18908,7 +18908,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 1,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18916,7 +18916,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 1,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18924,7 +18924,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18932,7 +18932,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18940,7 +18940,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-07",
         "weekLabel": "Semana 19",
         "quantityBought": 6,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18948,7 +18948,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 6,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18956,7 +18956,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-15",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18964,7 +18964,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18972,7 +18972,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18980,7 +18980,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18988,7 +18988,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -18996,7 +18996,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19004,7 +19004,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 4,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_215"
       },
       {
@@ -19012,7 +19012,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 4,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_215"
       },
       {
@@ -19020,7 +19020,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19028,7 +19028,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 3,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19036,7 +19036,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 2,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19044,7 +19044,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-28",
         "weekLabel": "Semana 35",
         "quantityBought": 4,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19052,7 +19052,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 4,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       }
     ]
@@ -19060,7 +19060,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_342",
     "name": "MIST CAKE RED",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -19098,7 +19098,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-12",
         "weekLabel": "Semana 3",
         "quantityBought": 18,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19106,7 +19106,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-12",
         "weekLabel": "Semana 7",
         "quantityBought": 18,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19114,7 +19114,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-11",
         "weekLabel": "Semana 11",
         "quantityBought": 16,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19122,7 +19122,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 18,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19130,7 +19130,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-07",
         "weekLabel": "Semana 19",
         "quantityBought": 18,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19138,7 +19138,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-05",
         "weekLabel": "Semana 23",
         "quantityBought": 20,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19146,7 +19146,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 20,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19154,7 +19154,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 23,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       },
       {
@@ -19162,7 +19162,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 17,
-        "pricePaid": 25.0,
+        "pricePaid": 25,
         "supplierId": "sup_imported_934"
       }
     ]
@@ -19345,7 +19345,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-12",
         "weekLabel": "Semana 3",
         "quantityBought": 51,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19361,7 +19361,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-26",
         "weekLabel": "Semana 5",
         "quantityBought": 62,
-        "pricePaid": 30.0,
+        "pricePaid": 30,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19369,7 +19369,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-29",
         "weekLabel": "Semana 5",
         "quantityBought": 56,
-        "pricePaid": 30.0,
+        "pricePaid": 30,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19377,7 +19377,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 59,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19385,7 +19385,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-11",
         "weekLabel": "Semana 7",
         "quantityBought": 4,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19401,7 +19401,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-23",
         "weekLabel": "Semana 9",
         "quantityBought": 56,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19409,7 +19409,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-26",
         "weekLabel": "Semana 9",
         "quantityBought": 49,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19417,7 +19417,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-03",
         "weekLabel": "Semana 10",
         "quantityBought": 5,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19425,7 +19425,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-03",
         "weekLabel": "Semana 10",
         "quantityBought": 52,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19433,7 +19433,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-16",
         "weekLabel": "Semana 12",
         "quantityBought": 52,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19441,7 +19441,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 3,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19449,7 +19449,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 50,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19457,7 +19457,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 7,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19465,7 +19465,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 55,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19473,7 +19473,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 3,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19481,7 +19481,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 64,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19489,7 +19489,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 5,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19497,7 +19497,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 68,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19505,7 +19505,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 44,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19513,7 +19513,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 60,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19521,7 +19521,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 54,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19529,7 +19529,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-07",
         "weekLabel": "Semana 19",
         "quantityBought": 60,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19545,7 +19545,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-27",
         "weekLabel": "Semana 22",
         "quantityBought": 62,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19553,7 +19553,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-27",
         "weekLabel": "Semana 22",
         "quantityBought": 58,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19561,7 +19561,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 3,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19569,7 +19569,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 58,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19577,7 +19577,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-15",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19585,7 +19585,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-15",
         "weekLabel": "Semana 25",
         "quantityBought": 62,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19593,7 +19593,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 2,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19601,7 +19601,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 59,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19609,7 +19609,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-23",
         "weekLabel": "Semana 26",
         "quantityBought": 2,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19617,7 +19617,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-23",
         "weekLabel": "Semana 26",
         "quantityBought": 48,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19625,7 +19625,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-01",
         "weekLabel": "Semana 27",
         "quantityBought": 48,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19633,7 +19633,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 1,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19641,7 +19641,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-23",
         "weekLabel": "Semana 30",
         "quantityBought": 59,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19649,7 +19649,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 86,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19657,7 +19657,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19665,7 +19665,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-29",
         "weekLabel": "Semana 31",
         "quantityBought": 97,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19673,7 +19673,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 56,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19681,7 +19681,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 10,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19689,7 +19689,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-24",
         "weekLabel": "Semana 35",
         "quantityBought": 55,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19697,7 +19697,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-25",
         "weekLabel": "Semana 35",
         "quantityBought": 50,
-        "pricePaid": 40.0,
+        "pricePaid": 40,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19705,7 +19705,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-28",
         "weekLabel": "Semana 35",
         "quantityBought": 8,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19721,7 +19721,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-04",
         "weekLabel": "Semana 36",
         "quantityBought": 66,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19729,7 +19729,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 54,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19737,7 +19737,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 8,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19745,7 +19745,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-18",
         "weekLabel": "Semana 38",
         "quantityBought": 59,
-        "pricePaid": 35.0,
+        "pricePaid": 35,
         "supplierId": "sup_imported_587"
       },
       {
@@ -19753,7 +19753,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-23",
         "weekLabel": "Semana 39",
         "quantityBought": 70,
-        "pricePaid": 45.0,
+        "pricePaid": 45,
         "supplierId": "sup_imported_587"
       }
     ]
@@ -19789,7 +19789,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 51.0,
+        "pricePaid": 51,
         "supplierId": "sup_imported_808"
       },
       {
@@ -19856,7 +19856,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_351",
     "name": "MULTIUSO AZULIM C ALCOOL 12X500ML",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -19923,7 +19923,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_352",
     "name": "MUÇARELA",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_523",
@@ -20255,7 +20255,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_353",
     "name": "NATA",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_301"
@@ -20610,7 +20610,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_354",
     "name": "NAVEIA CREME DE LEITE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_460"
@@ -20629,7 +20629,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_355",
     "name": "NAVEIA ORIGINAL",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_460"
@@ -20648,7 +20648,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_356",
     "name": "NESCAFE ORIGINAL VENDING NESTLE 500G",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -20675,7 +20675,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_357",
     "name": "NESTILLY",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -20798,7 +20798,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 15,
-        "pricePaid": 74.0,
+        "pricePaid": 74,
         "supplierId": "sup_imported_808"
       },
       {
@@ -20870,7 +20870,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_359",
     "name": "ODORIZADOR PURO AR LAVANDA REFIL 250ML",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -20966,7 +20966,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-16",
         "weekLabel": "Semana 25",
         "quantityBought": 3,
-        "pricePaid": 36.0,
+        "pricePaid": 36,
         "supplierId": "sup_imported_331"
       },
       {
@@ -20974,7 +20974,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-21",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 105.0,
+        "pricePaid": 105,
         "supplierId": "sup_imported_553"
       }
     ]
@@ -21009,7 +21009,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_362",
     "name": "ONDULADO PAPELAO EM BOBINA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_108"
@@ -21039,7 +21039,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-12",
         "weekLabel": "Semana 3",
         "quantityBought": 40,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21047,7 +21047,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-12",
         "weekLabel": "Semana 7",
         "quantityBought": 44,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21055,7 +21055,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-11",
         "weekLabel": "Semana 11",
         "quantityBought": 44,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21063,7 +21063,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 37,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21071,7 +21071,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-07",
         "weekLabel": "Semana 19",
         "quantityBought": 40,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21079,7 +21079,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-05",
         "weekLabel": "Semana 23",
         "quantityBought": 54,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21087,7 +21087,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 51,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21095,7 +21095,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 49,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       },
       {
@@ -21103,7 +21103,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-10",
         "weekLabel": "Semana 37",
         "quantityBought": 45,
-        "pricePaid": 18.0,
+        "pricePaid": 18,
         "supplierId": "sup_imported_934"
       }
     ]
@@ -21111,7 +21111,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_364",
     "name": "OVOS BRANCOS",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_304"
@@ -21122,7 +21122,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 2,
-        "pricePaid": 160.0,
+        "pricePaid": 160,
         "supplierId": "sup_imported_304"
       },
       {
@@ -21130,7 +21130,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 160.0,
+        "pricePaid": 160,
         "supplierId": "sup_imported_304"
       }
     ]
@@ -21138,7 +21138,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_365",
     "name": "PALITO P PIRULITO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_211"
@@ -21157,7 +21157,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_366",
     "name": "PALITOS GUARDA SOL GUARDA CHUVA PARA DRINKS BEBIDAS L",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_778",
@@ -21185,7 +21185,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_367",
     "name": "PANO MULTIUSO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793",
@@ -21237,7 +21237,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_368",
     "name": "PAPEL HIGIENICO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -21320,7 +21320,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_369",
     "name": "PAPEL HIGIENICO 300M",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "PCT",
     "supplierIds": [
       "sup_imported_548"
@@ -21411,7 +21411,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_370",
     "name": "PAPEL MANTEIGA 50X70 C 400UN",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -21422,7 +21422,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 152.0,
+        "pricePaid": 152,
         "supplierId": "sup_imported_808"
       }
     ]
@@ -21430,7 +21430,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_371",
     "name": "PAPEL TOALHA",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "PCT",
     "supplierIds": [],
     "history": []
@@ -21469,7 +21469,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 1.014,
-        "pricePaid": 23.0,
+        "pricePaid": 23,
         "supplierId": "sup_imported_599"
       },
       {
@@ -21560,7 +21560,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 2,
-        "pricePaid": 1185.0,
+        "pricePaid": 1185,
         "supplierId": "sup_imported_808"
       },
       {
@@ -21576,7 +21576,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_375",
     "name": "PASTRAMI FATIADO",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_374"
@@ -21627,7 +21627,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_376",
     "name": "PECTINA",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_43"
@@ -21678,7 +21678,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_377",
     "name": "PEITO DE FRANGO",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -21686,7 +21686,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_378",
     "name": "PEITO DE FRANGO DEFUMAD CERATTI 2 2KG",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -21861,7 +21861,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 0.4,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -21880,7 +21880,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-02",
         "weekLabel": "Semana 1",
         "quantityBought": 1,
-        "pricePaid": 218.0,
+        "pricePaid": 218,
         "supplierId": "sup_imported_808"
       },
       {
@@ -21888,7 +21888,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-02",
         "weekLabel": "Semana 6",
         "quantityBought": 1,
-        "pricePaid": 218.0,
+        "pricePaid": 218,
         "supplierId": "sup_imported_808"
       },
       {
@@ -21904,7 +21904,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-19",
         "weekLabel": "Semana 34",
         "quantityBought": 1,
-        "pricePaid": 93.0,
+        "pricePaid": 93,
         "supplierId": "sup_imported_808"
       }
     ]
@@ -21923,7 +21923,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 10,
-        "pricePaid": 185.0,
+        "pricePaid": 185,
         "supplierId": "sup_imported_542"
       }
     ]
@@ -21931,7 +21931,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_385",
     "name": "PLASTICO BOLHA 0 60X25M",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -21952,7 +21952,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-24",
         "weekLabel": "Semana 13",
         "quantityBought": 0.03,
-        "pricePaid": 1778.0,
+        "pricePaid": 1778,
         "supplierId": "sup_imported_812"
       },
       {
@@ -21987,7 +21987,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-01",
         "weekLabel": "Semana 14",
         "quantityBought": 0.005,
-        "pricePaid": 2050.0,
+        "pricePaid": 2050,
         "supplierId": "sup_imported_305"
       }
     ]
@@ -22014,7 +22014,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_389",
     "name": "POLISORBATO 80 PESO 500 G",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -22022,7 +22022,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_390",
     "name": "POLVILHO AZEDO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -22049,7 +22049,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_391",
     "name": "POLVILHO DOCE",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -22092,7 +22092,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_392",
     "name": "POTE 220ML QUADRADO S ALCA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -22207,7 +22207,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_393",
     "name": "POTE EKO 156 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_333"
@@ -22226,7 +22226,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_394",
     "name": "POTE EKO 360 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_333"
@@ -22245,7 +22245,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_395",
     "name": "POTE EKO 40 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_333"
@@ -22264,7 +22264,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_396",
     "name": "PRATO CAKE BOARD REDONDO DOURADO 21CM REGINA FESTAS",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_560"
@@ -22283,7 +22283,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_397",
     "name": "PRATO CAKE BOARD RETANGULAR OURO 40X30CM ULTRA FEST",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_560"
@@ -22302,7 +22302,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_398",
     "name": "PRESUNTO",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_147"
@@ -22553,7 +22553,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_399",
     "name": "PRESUNTO CRU FATIADO",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_374",
@@ -22566,7 +22566,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-13",
         "weekLabel": "Semana 3",
         "quantityBought": 2,
-        "pricePaid": 110.0,
+        "pricePaid": 110,
         "supplierId": "sup_imported_374"
       },
       {
@@ -22598,7 +22598,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_400",
     "name": "PRESUNTO CRU PARMA",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_147"
@@ -22689,7 +22689,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_401",
     "name": "PROPIONATO DE CALCIO",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -22697,7 +22697,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_402",
     "name": "PURATOS MELHORADOR S 500",
-    "category": "Geral",
+    "category": "Farinhas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -22705,7 +22705,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_403",
     "name": "QJO MOZZARELLA DE BUFALA BOLA 400G",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_315"
@@ -22724,7 +22724,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_404",
     "name": "QUEIJO BRIE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_596"
@@ -22743,7 +22743,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_405",
     "name": "QUEIJO GORGONZOLA",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_315"
@@ -22762,7 +22762,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_406",
     "name": "QUEIJO GRUYÈRE",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_315"
@@ -22789,7 +22789,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_407",
     "name": "QUEIJO MOZZARELLA DE BUFALA BARRA 4 KG",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_544"
@@ -22832,7 +22832,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_408",
     "name": "QUEIJO PARMESAO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_845",
@@ -22909,7 +22909,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_409",
     "name": "QUEIJO SUICO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_315"
@@ -23014,7 +23014,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_412",
     "name": "REFIL DESODORIZADOR AEROSSOL FRUTAS VERMELHAS PLESTIN",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -23049,7 +23049,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_413",
     "name": "REFIL MOP UMIDO ALGODAO CABELEIRA CINTA PONTA LOOP ESFREGAO",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -23057,7 +23057,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_414",
     "name": "REQUEIJÃO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -23065,7 +23065,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_415",
     "name": "RODO ALUMINIO 40CM BOR DUPLA C C 150CM",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -23140,7 +23140,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_416",
     "name": "ROLO ACETATO TIRA PET LATERAL DE BOLO 10CM X 200M COM TUBETE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_299"
@@ -23167,7 +23167,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_417",
     "name": "ROLO PAPEL FILME",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -23254,7 +23254,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_420",
     "name": "RUM",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -23262,7 +23262,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_421",
     "name": "SABAO EM PO 5KG",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_548"
@@ -23393,7 +23393,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_422",
     "name": "SAC PLAST B P 20X30X010 ALTA IMP C 01COR",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_661"
@@ -23436,7 +23436,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 1,
-        "pricePaid": 560.0,
+        "pricePaid": 560,
         "supplierId": "sup_imported_661"
       }
     ]
@@ -23444,7 +23444,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_423",
     "name": "SAC PLAST B P 30X40X10 ALTA IMP C 01 COR",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_661"
@@ -23495,7 +23495,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-08-11",
         "weekLabel": "Semana 33",
         "quantityBought": 2,
-        "pricePaid": 800.0,
+        "pricePaid": 800,
         "supplierId": "sup_imported_661"
       }
     ]
@@ -23503,7 +23503,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_424",
     "name": "SACO ALVEJADO NOVO MUNDO 50X75 10X1",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -23594,7 +23594,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_425",
     "name": "SACO EXPRESS 35X35CM PARA OVOS DE 250G A 350G INCOLOR 25 UNIDADES CROMUS RIZZO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -23613,7 +23613,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_426",
     "name": "SACO KRAFT P",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_862",
@@ -23641,7 +23641,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_427",
     "name": "SACO LIXO 40L PRETO PT 100",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -23700,7 +23700,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_428",
     "name": "SACO LIXO PRETO 50L ROLO BIO 63X80 PT 20",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_190"
@@ -23719,7 +23719,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_429",
     "name": "SACO PLASTICO 15X30X0 06 VIRGEM ZPP",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_793"
@@ -23730,7 +23730,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 29.0,
+        "pricePaid": 29,
         "supplierId": "sup_imported_793"
       },
       {
@@ -23738,7 +23738,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-25",
         "weekLabel": "Semana 39",
         "quantityBought": 1,
-        "pricePaid": 29.0,
+        "pricePaid": 29,
         "supplierId": "sup_imported_793"
       }
     ]
@@ -23746,7 +23746,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_430",
     "name": "SACO PLASTICO 35X45",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -23754,7 +23754,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_431",
     "name": "SACO PLASTICO 40X60X0 08",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_793"
@@ -23765,7 +23765,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 1,
-        "pricePaid": 26.0,
+        "pricePaid": 26,
         "supplierId": "sup_imported_793"
       },
       {
@@ -23781,7 +23781,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_432",
     "name": "SACO SOS P PARDO 17X10X24",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_158"
@@ -23808,7 +23808,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_433",
     "name": "SACOLA PLAST LEITOSA 40X50",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -23816,7 +23816,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_434",
     "name": "SACOLAS 200X130X250 MM ALCAS KRAFT BRANCO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_494"
@@ -23835,7 +23835,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_435",
     "name": "SACOLAS 250X170X250 ALCA GORGURAO ILHOS HOT OURO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_494"
@@ -23854,7 +23854,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_436",
     "name": "SACOS DE PAPEL BRANCO 3KG 500X1 HO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_793"
@@ -23897,7 +23897,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_437",
     "name": "SACOS P K1 SOS 90X44 1F80G NAT KRAFT MONO KANTINE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_862"
@@ -24024,7 +24024,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 12.0,
+        "pricePaid": 12,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -24032,7 +24032,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_442",
     "name": "SC LIXO PT 100L 75X90X0 08 100X1 VOREL",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -24219,7 +24219,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_443",
     "name": "SC LIXO PT 200L 95X110X0 10 100X1 VOREL",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -24380,7 +24380,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_448",
     "name": "START DET CLORADO 5L",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [
       "sup_imported_548"
@@ -24423,7 +24423,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_449",
     "name": "START ESCOVA P ROUPA OVAL MADEIRA",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -24431,7 +24431,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_450",
     "name": "START RODO ALUM 40CM C CABO 1 5M REFORC",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -24439,7 +24439,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_451",
     "name": "START SEC 5L",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [
       "sup_imported_548"
@@ -24466,7 +24466,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_452",
     "name": "SUCO DE UVA TINTO INTEGRAL GASEIF 12X269ML FD",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_951"
@@ -24512,7 +24512,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_454",
     "name": "TAMPA COPO 440 ML 1000PC COM FURO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_862"
@@ -24531,7 +24531,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_455",
     "name": "TAMPA DEEP 66 MM DOURADA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_333"
@@ -24550,7 +24550,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_456",
     "name": "TAMPA DO COPO TM5 TM6",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_908"
@@ -24569,7 +24569,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_457",
     "name": "TAMPA PLAS 400 500ML C F 20X50 ALTACOPPO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -24596,7 +24596,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_458",
     "name": "TAMPA POTE RET 2L",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -24604,7 +24604,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_459",
     "name": "TAMPAS PET PARA POTE 160 210 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_723"
@@ -24615,7 +24615,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-01-02",
         "weekLabel": "Semana 1",
         "quantityBought": 1,
-        "pricePaid": 284.0,
+        "pricePaid": 284,
         "supplierId": "sup_imported_723"
       }
     ]
@@ -24623,7 +24623,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_460",
     "name": "TAMPAS PS BICO PARA COPO 100 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_723"
@@ -24642,7 +24642,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_461",
     "name": "TAMPAS PS BICO PARA COPO 300 ML",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_723"
@@ -24661,7 +24661,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_462",
     "name": "TIRA FERRUGEM AZULIM 12X50ML",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_548"
@@ -24680,7 +24680,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_463",
     "name": "TIRA MANCHA DE CANETA ESMALTE BATOM MOLHO SOLVFRESH 300ML",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_186"
@@ -24710,7 +24710,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-18",
         "weekLabel": "Semana 12",
         "quantityBought": 3,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -24718,7 +24718,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 5,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -24758,7 +24758,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-15",
         "weekLabel": "Semana 29",
         "quantityBought": 4,
-        "pricePaid": 7.0,
+        "pricePaid": 7,
         "supplierId": "sup_imported_215"
       },
       {
@@ -24956,7 +24956,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-28",
         "weekLabel": "Semana 9",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -24972,7 +24972,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-16",
         "weekLabel": "Semana 12",
         "quantityBought": 3,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -24980,7 +24980,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -24996,7 +24996,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25004,7 +25004,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-09",
         "weekLabel": "Semana 15",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25012,7 +25012,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-15",
         "weekLabel": "Semana 16",
         "quantityBought": 6,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25020,7 +25020,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25028,7 +25028,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25036,7 +25036,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-20",
         "weekLabel": "Semana 21",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25044,7 +25044,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 6,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25052,7 +25052,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25060,7 +25060,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 4,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25100,7 +25100,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-10",
         "weekLabel": "Semana 28",
         "quantityBought": 4,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25239,7 +25239,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 5.0,
+        "pricePaid": 5,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -25290,7 +25290,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_470",
     "name": "TOUCA BALACLAVA",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_713"
@@ -25309,7 +25309,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_471",
     "name": "TOUCA MACARRAO BRC PT 100UN",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793",
@@ -25354,7 +25354,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_472",
     "name": "TOUCA MACARRAO PRETA PT 100UN",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -25419,7 +25419,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 0,
-        "pricePaid": 15.0,
+        "pricePaid": 15,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25427,7 +25427,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-15",
         "weekLabel": "Semana 29",
         "quantityBought": 2,
-        "pricePaid": 13.0,
+        "pricePaid": 13,
         "supplierId": "sup_imported_215"
       }
     ]
@@ -25454,7 +25454,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-17",
         "weekLabel": "Semana 8",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25462,7 +25462,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-02-23",
         "weekLabel": "Semana 9",
         "quantityBought": 0.5,
-        "pricePaid": 24.0,
+        "pricePaid": 24,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25478,7 +25478,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-18",
         "weekLabel": "Semana 12",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25486,7 +25486,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-19",
         "weekLabel": "Semana 12",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25494,7 +25494,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25502,7 +25502,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-03-31",
         "weekLabel": "Semana 14",
         "quantityBought": 1,
-        "pricePaid": 14.0,
+        "pricePaid": 14,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25510,7 +25510,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-05-25",
         "weekLabel": "Semana 22",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25518,7 +25518,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-08",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25526,7 +25526,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-12",
         "weekLabel": "Semana 24",
         "quantityBought": 1,
-        "pricePaid": 16.0,
+        "pricePaid": 16,
         "supplierId": "sup_imported_215"
       },
       {
@@ -25649,7 +25649,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_479",
     "name": "VELA ANIV PALITO ESPIRAL BRANCA",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "CX",
     "supplierIds": [],
     "history": []
@@ -25657,7 +25657,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_480",
     "name": "VELA PARA FILTRO S JOAO STEFANI",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -25665,7 +25665,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_481",
     "name": "VENIZZ FOR SPRITZ PACK DE 6 LATAS 269ML",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_639"
@@ -25773,7 +25773,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_485",
     "name": "WHEY 100 MONODOSE 35G 100 WHEY 35G SACHE CHOCOLATE COM AVELA",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_921"
@@ -25792,7 +25792,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_486",
     "name": "WHEY PROTEIN 100 900G COCO COM BAUNILHA",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_909"
@@ -25811,7 +25811,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_487",
     "name": "WHEY PROTEIN 100 900G COOKIES",
-    "category": "Geral",
+    "category": "Proteínas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_921",
@@ -25847,7 +25847,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_488",
     "name": "WHEY PROTEIN GOLD 3W TOPWAY 900G LEITE EM PO",
-    "category": "Geral",
+    "category": "Laticínios",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_909"
@@ -25866,7 +25866,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_489",
     "name": "XAROPE CARAMELO SALGADO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -25885,7 +25885,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_490",
     "name": "XAROPE DE AVELA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -25912,7 +25912,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_491",
     "name": "XAROPE DE BAUNILHA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -25971,7 +25971,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_492",
     "name": "XAROPE DE CRANBERRY",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -25990,7 +25990,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_493",
     "name": "XAROPE DE FRAMBOESA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -26009,7 +26009,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_494",
     "name": "XAROPE DE LIMAO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_733"
@@ -26028,7 +26028,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_495",
     "name": "XAROPE DE MARACUJA",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -26079,7 +26079,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_496",
     "name": "XAROPE FRUTAS VERMELHAS ZERO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_733"
@@ -26098,7 +26098,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-30",
         "weekLabel": "Semana 18",
         "quantityBought": 1,
-        "pricePaid": 66.0,
+        "pricePaid": 66,
         "supplierId": "sup_imported_733"
       },
       {
@@ -26106,7 +26106,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-06-01",
         "weekLabel": "Semana 23",
         "quantityBought": 2,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_733"
       },
       {
@@ -26114,7 +26114,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_733"
       },
       {
@@ -26122,7 +26122,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 1,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_733"
       }
     ]
@@ -26130,7 +26130,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_497",
     "name": "XAROPE GENGIBRE",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -26205,7 +26205,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_498",
     "name": "XAROPE GRENADINE KG",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -26256,7 +26256,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_499",
     "name": "XAROPE LIMAO SICILIANO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -26371,7 +26371,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_500",
     "name": "XAROPE MACA VERDE KG",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670"
@@ -26454,7 +26454,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_501",
     "name": "XAROPE MACA VERDE ZERO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_733"
@@ -26489,7 +26489,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-07-31",
         "weekLabel": "Semana 31",
         "quantityBought": 1,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_733"
       },
       {
@@ -26497,7 +26497,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 1,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_733"
       }
     ]
@@ -26505,7 +26505,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_502",
     "name": "XAROPE MORANGO KG",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_670",
@@ -26597,7 +26597,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_503",
     "name": "XAROPE MORANGO ZERO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_733"
@@ -26608,7 +26608,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-09-01",
         "weekLabel": "Semana 36",
         "quantityBought": 1,
-        "pricePaid": 33.0,
+        "pricePaid": 33,
         "supplierId": "sup_imported_733"
       }
     ]
@@ -26616,7 +26616,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_504",
     "name": "XAROPE PINK LEMONADE",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_733"
@@ -26635,7 +26635,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_505",
     "name": "XAROPE PINK ZERO",
-    "category": "Geral",
+    "category": "Bebidas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_733"
@@ -26690,7 +26690,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
         "date": "2026-04-23",
         "weekLabel": "Semana 17",
         "quantityBought": 1.004,
-        "pricePaid": 43.0,
+        "pricePaid": 43,
         "supplierId": "sup_imported_599"
       },
       {
