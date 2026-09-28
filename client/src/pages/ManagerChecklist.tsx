@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
 import { createSuggestionExport, getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp, saveDatabase } from '../lib/storage';
+import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
+import { findSimilarProductReferences } from '../lib/productSearch';
+import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +40,10 @@ export default function ManagerChecklist() {
   const [suggestionCategory, setSuggestionCategory] = useState(db.categories[0] || 'Geral');
   const [suggestionUnit, setSuggestionUnit] = useState<UnitOfMeasure>('UN');
   const [suggestionSupplierIds, setSuggestionSupplierIds] = useState<string[]>([]);
+  const suggestionMatches = useMemo(
+    () => findSimilarProductReferences(suggestionName, db.products, HISTORICAL_PRODUCT_REFERENCES),
+    [suggestionName, db.products]
+  );
 
   // Inicializa o catálogo do banco atual. O sessionStorage só é reutilizado
   // quando corresponde exatamente à mesma base de produtos.
@@ -602,6 +609,10 @@ export default function ManagerChecklist() {
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Nome do produto *</label>
               <Input required value={suggestionName} onChange={(e) => setSuggestionName(e.target.value)} placeholder="Ex.: Queijo mussarela fatiado" className="h-9 text-xs" />
+              <ProductReferenceMatches
+                candidates={suggestionMatches}
+                onSelect={(name) => setSuggestionName(name)}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -24,6 +24,9 @@ import {
   normalizeDatabase,
   createSuggestionExport
 } from '../lib/storage';
+import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
+import { findSimilarProductReferences } from '../lib/productSearch';
+import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -132,6 +135,11 @@ export default function Home() {
     db.products.forEach((p) => map.set(p.id, p));
     return map;
   }, [db.products]);
+
+  const newProductMatches = useMemo(
+    () => findSimilarProductReferences(newProductName, db.products, HISTORICAL_PRODUCT_REFERENCES),
+    [newProductName, db.products]
+  );
 
   const filteredSuppliers = useMemo(() => {
     const query = supplierSearch.trim().toLowerCase();
@@ -1849,6 +1857,10 @@ Ou simplesmente cole tudo o que ela enviou!"
                 value={newProductName}
                 onChange={(e) => setNewProductName(e.target.value)}
                 className="h-9 text-xs"
+              />
+              <ProductReferenceMatches
+                candidates={newProductMatches}
+                onSelect={(name) => setNewProductName(name)}
               />
             </div>
 
