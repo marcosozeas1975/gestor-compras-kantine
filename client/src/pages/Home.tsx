@@ -61,6 +61,71 @@ import {
 } from 'lucide-react';
 import { Link } from 'wouter';
 
+const SUPPLIER_CSV_COLUMNS = [
+  { key: 'id', label: 'ID' },
+  { key: 'name', label: 'Fornecedor' },
+  { key: 'contactName', label: 'Contato' },
+  { key: 'email', label: 'E-mail' },
+  { key: 'phone', label: 'WhatsApp / Telefone' },
+  { key: 'paymentCondition', label: 'Condição de pagamento' },
+  { key: 'paymentMethod', label: 'Forma de pagamento' },
+  { key: 'deliveryDeadline', label: 'Prazo de entrega' }
+] as const;
+
+type SupplierCsvKey = (typeof SUPPLIER_CSV_COLUMNS)[number]['key'];
+
+function escapeCsvCell(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+function parseDelimitedText(text: string): string[][] {
+  const cleanText = text.replace(/^\uFEFF/, '');
+  const firstLine = cleanText.split(/\r?\n/, 1)[0] || '';
+  const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let index = 0; index < cleanText.length; index += 1) {
+    const character = cleanText[index];
+    const nextCharacter = cleanText[index + 1];
+    if (character === '"') {
+      if (inQuotes && nextCharacter === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (character === delimiter && !inQuotes) {
+      row.push(cell);
+      cell = '';
+    } else if ((character === '\n' || character === '\r') && !inQuotes) {
+      if (character === '\r' && nextCharacter === '\n') index += 1;
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += character;
+    }
+  }
+
+  if (cell || row.length > 0) {
+    row.push(cell);
+    if (row.some((value) => value.trim())) rows.push(row);
+  }
+  return rows;
+}
+
+function normalizeSupplierImportKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
 export default function Home() {
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'quotes'>('order');
@@ -68,6 +133,7 @@ export default function Home() {
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
   const managerFileInputRef = useRef<HTMLInputElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
+  const supplierFileInputRef = useRef<HTMLInputElement>(null);
 
   // Modal para colar texto / WhatsApp
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
@@ -149,7 +215,15 @@ export default function Home() {
   const filteredSuppliers = useMemo(() => {
     const query = supplierSearch.trim().toLowerCase();
     if (!query) return db.suppliers;
-    return db.suppliers.filter((supplier) => supplier.name.toLowerCase().includes(query));
+    return db.suppliers.filter((supplier) => [
+      supplier.name,
+      supplier.contactName,
+      supplier.email,
+      supplier.phone,
+      supplier.paymentCondition,
+      supplier.paymentMethod,
+      supplier.deliveryDeadline
+    ].some((value) => value?.toLowerCase().includes(query)));
   }, [db.suppliers, supplierSearch]);
 
   // Gerar e baixar catálogo base para enviar à gerente
@@ -497,7 +571,19 @@ export default function Home() {
     toast.info('Produto removido.');
   };
 
-  // Cadastrar fornecedor
+  const openSupplierModal = (supplier?: Supplier) => {
+    setEditingSupplierId(supplier?.id || null);
+    setNewSupplierName(supplier?.name || '');
+    setNewSupplierContact(supplier?.contactName || '');
+    setNewSupplierEmail(supplier?.email || '');
+    setNewSupplierPhone(supplier?.phone || '');
+    setNewSupplierPaymentCondition(supplier?.paymentCondition || '');
+    setNewSupplierPaymentMethod(supplier?.paymentMethod || '');
+    setNewSupplierDeliveryDeadline(supplier?.deliveryDeadline || '');
+    setIsSupplierModalOpen(true);
+  };
+
+  // Cadastrar ou editar fornecedor
   const handleCreateSupplier = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSupplierName.trim()) {
@@ -540,6 +626,106 @@ export default function Home() {
     toast.success(editingSupplierId
       ? `Fornecedor "${newSupplier.name}" atualizado!`
       : `Fornecedor "${newSupplier.name}" cadastrado!`);
+  };
+
+  const handleExportSuppliersCsv = () => {
+    const header = SUPPLIER_CSV_COLUMNS.map((column) => escapeCsvCell(column.label)).join(';');
+    const rows = db.suppliers.map((supplier) => SUPPLIER_CSV_COLUMNS.map((column) => {
+      const value = supplier[column.key as SupplierCsvKey];
+      return escapeCsvCell(value || '');
+    }).join(';'));
+    const csv = `\uFEFF${[header, ...rows].join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `fornecedores_${new Date().toISOString().split('T')[0]}.csv`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`${db.suppliers.length} fornecedor(es) exportado(s) em CSV.`);
+  };
+
+  const handleImportSuppliersCsv = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const rows = parseDelimitedText(await file.text());
+      if (rows.length < 2) throw new Error('O arquivo precisa ter um cabeçalho e pelo menos uma linha de fornecedor.');
+
+      const aliases: Record<SupplierCsvKey, string[]> = {
+        id: ['id', 'codigo', 'identificador'],
+        name: ['fornecedor', 'nome', 'nomefornecedor', 'nomeempresa', 'empresa'],
+        contactName: ['contato', 'nomecontato', 'vendedor', 'nomevendedor'],
+        email: ['email', 'correioeletronico'],
+        phone: ['whatsapptelefone', 'whatsapp', 'telefone', 'fone', 'celular'],
+        paymentCondition: ['condicaodepagamento', 'condicaopagamento', 'prazo pagamento', 'condicao'],
+        paymentMethod: ['formadepagamento', 'formapagamento', 'meiodepagamento', 'forma'],
+        deliveryDeadline: ['prazodeentrega', 'entrega', 'prazodefornecimento']
+      };
+      const normalizedHeaders = rows[0].map(normalizeSupplierImportKey);
+      const indexes = Object.fromEntries(SUPPLIER_CSV_COLUMNS.map((column) => [
+        column.key,
+        normalizedHeaders.findIndex((header) => aliases[column.key].some((alias) => normalizeSupplierImportKey(alias) === header))
+      ])) as Record<SupplierCsvKey, number>;
+
+      if (indexes.name < 0) {
+        throw new Error('Não encontrei a coluna Fornecedor/Nome no CSV. Baixe o modelo da ferramenta e preencha-o.');
+      }
+
+      let suppliers = [...db.suppliers];
+      let created = 0;
+      let updated = 0;
+      let skipped = 0;
+      rows.slice(1).forEach((row, rowIndex) => {
+        const getValue = (key: SupplierCsvKey) => {
+          const index = indexes[key];
+          return index >= 0 ? (row[index] || '').trim() : '';
+        };
+        const name = getValue('name');
+        if (!name) {
+          skipped += 1;
+          return;
+        }
+
+        const importedId = getValue('id');
+        const normalizedName = normalizeSupplierImportKey(name);
+        const existingIndex = suppliers.findIndex((supplier) =>
+          (importedId && supplier.id === importedId) || normalizeSupplierImportKey(supplier.name) === normalizedName
+        );
+        const supplier: Supplier = {
+          id: existingIndex >= 0 ? suppliers[existingIndex].id : importedId || `sup_import_${Date.now()}_${rowIndex}`,
+          name,
+          contactName: getValue('contactName') || undefined,
+          email: getValue('email') || undefined,
+          phone: getValue('phone') || undefined,
+          paymentCondition: getValue('paymentCondition') || undefined,
+          paymentMethod: getValue('paymentMethod') || undefined,
+          deliveryDeadline: getValue('deliveryDeadline') || undefined
+        };
+
+        if (existingIndex >= 0) {
+          suppliers[existingIndex] = supplier;
+          updated += 1;
+        } else {
+          suppliers.push(supplier);
+          created += 1;
+        }
+      });
+
+      if (created === 0 && updated === 0) {
+        throw new Error('Nenhum fornecedor válido foi encontrado no arquivo.');
+      }
+
+      const newDb = normalizeDatabase({ ...db, suppliers });
+      saveDatabase(newDb);
+      setDb(newDb);
+      toast.success(`Importação concluída: ${created} novo(s), ${updated} atualizado(s)${skipped ? ` e ${skipped} linha(s) ignorada(s)` : ''}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível importar o CSV.');
+    } finally {
+      event.target.value = '';
+    }
   };
 
   // Excluir fornecedor
@@ -830,7 +1016,19 @@ export default function Home() {
             }`}
           >
             <Package className="w-4 h-4" />
-            <span>Produtos & Fornecedores ({db.products.length})</span>
+            <span>Produtos ({db.products.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('suppliers')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
+              activeTab === 'suppliers'
+                ? 'border-blue-600 text-blue-700 bg-blue-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Fornecedores ({db.suppliers.length})</span>
           </button>
 
           <button
@@ -1287,13 +1485,13 @@ export default function Home() {
         )}
 
         {/* ======================================================== */}
-        {/* ABA 2: CADASTRO DE PRODUTOS & FORNECEDORES              */}
+        {/* ABA 2: CADASTRO DE PRODUTOS                              */}
         {/* ======================================================== */}
         {activeTab === 'products' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Catálogo de Produtos & Vínculo com Fornecedores</h2>
+                <h2 className="text-base font-bold text-slate-900">Catálogo de Produtos</h2>
                 <p className="text-xs text-slate-500">
                   Produtos aprovados entram no catálogo; novos cadastros ficam pendentes até sua revisão.
                 </p>
@@ -1326,26 +1524,6 @@ export default function Home() {
                   <Download className="w-4 h-4" />
                   <span>Exportar Pendentes ({db.pendingProductSuggestions.length})</span>
                 </Button>
-                <Button
-                  onClick={() => {
-                    setEditingSupplierId(null);
-                    setNewSupplierName('');
-                    setNewSupplierContact('');
-                    setNewSupplierEmail('');
-                    setNewSupplierPhone('');
-                    setNewSupplierPaymentCondition('');
-                    setNewSupplierPaymentMethod('');
-                    setNewSupplierDeliveryDeadline('');
-                    setIsSupplierModalOpen(true);
-                  }}
-                  variant="outline"
-                  size="sm"
-                  className="text-xs gap-1.5 h-9 border-slate-300"
-                >
-                  <Users className="w-4 h-4 text-slate-600" />
-                  <span>Novo Fornecedor</span>
-                </Button>
-
                 <Button
                   onClick={() => setIsProductModalOpen(true)}
                   size="sm"
@@ -1518,91 +1696,148 @@ export default function Home() {
               </div>
             </Card>
 
-            {/* Tabela de Fornecedores Cadastrados */}
-            <div className="space-y-3 pt-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Users className="w-4 h-4 text-slate-700" />
-                  Fornecedores Cadastrados ({db.suppliers.length})
-                </h3>
-              </div>
-
-              <div className="relative max-w-xl">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  value={supplierSearch}
-                  onChange={(e) => setSupplierSearch(e.target.value)}
-                  placeholder="Buscar fornecedor por nome..."
-                  className="pl-9 h-9 text-xs bg-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredSuppliers.map((sup) => (
-                  <Card key={sup.id} className="p-3.5 bg-white border-slate-200 shadow-xs flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="font-semibold text-slate-900 text-sm">{sup.name}</h4>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Contato: {sup.contactName || 'Não informado'}
-                      </p>
-                      <p className="text-xs text-slate-600 font-mono mt-1">
-                        WhatsApp: {sup.phone || 'Sem telefone'}
-                      </p>
-                      <p className="text-xs text-slate-600 mt-1">
-                        E-mail: {sup.email || 'Não informado'}
-                      </p>
-                      <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
-                        <p className="text-xs text-slate-600">
-                          Condição: {sup.paymentCondition || 'Não informada'}
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          Forma: {sup.paymentMethod || 'Não informada'}
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          Entrega: {sup.deliveryDeadline || 'Não informado'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setEditingSupplierId(sup.id);
-                          setNewSupplierName(sup.name);
-                          setNewSupplierContact(sup.contactName || '');
-                          setNewSupplierEmail(sup.email || '');
-                          setNewSupplierPhone(sup.phone || '');
-                          setNewSupplierPaymentCondition(sup.paymentCondition || '');
-                          setNewSupplierPaymentMethod(sup.paymentMethod || '');
-                          setNewSupplierDeliveryDeadline(sup.deliveryDeadline || '');
-                          setIsSupplierModalOpen(true);
-                        }}
-                        className="h-7 px-2 text-xs text-slate-500 hover:text-blue-700 hover:bg-blue-50"
-                      >
-                        Editar
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteSupplier(sup.id)}
-                        className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-              {filteredSuppliers.length === 0 && (
-                <p className="text-sm text-slate-500 py-8 text-center">Nenhum fornecedor encontrado.</p>
-              )}
-            </div>
           </div>
         )}
 
         {/* ======================================================== */}
-        {/* ABA 3: HISTÓRICO DE PREÇOS PAGOS                         */}
+        {/* ABA 3: FORNECEDORES                                      */}
+        {/* ======================================================== */}
+        {activeTab === 'suppliers' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-blue-600" />
+                  Cadastro de Fornecedores
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+                  Mantenha contatos e condições comerciais em uma tabela única. O CSV baixado pode ser aberto no Excel e reenviado depois para atualizar os cadastros.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={supplierFileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={handleImportSuppliersCsv}
+                />
+                <Button
+                  onClick={() => {
+                    if (supplierFileInputRef.current) {
+                      supplierFileInputRef.current.value = '';
+                      supplierFileInputRef.current.click();
+                    }
+                  }}
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs gap-1.5 border-slate-300"
+                >
+                  <Upload className="w-4 h-4 text-slate-600" />
+                  Importar CSV
+                </Button>
+                <Button
+                  onClick={handleExportSuppliersCsv}
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs gap-1.5 border-slate-300"
+                >
+                  <Download className="w-4 h-4 text-slate-600" />
+                  Baixar CSV
+                </Button>
+                <Button
+                  onClick={() => openSupplierModal()}
+                  size="sm"
+                  className="h-9 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  <Plus className="w-4 h-4" />
+                  Novo Fornecedor
+                </Button>
+              </div>
+            </div>
+
+            <Card className="border-slate-200 bg-white shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-sm text-slate-900">Fornecedores cadastrados ({db.suppliers.length})</CardTitle>
+                    <CardDescription className="text-xs mt-0.5">
+                      {filteredSuppliers.length} registro(s) exibido(s). Clique em Editar para corrigir uma linha.
+                    </CardDescription>
+                  </div>
+                  <div className="relative w-full sm:w-80">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Input
+                      value={supplierSearch}
+                      onChange={(e) => setSupplierSearch(e.target.value)}
+                      placeholder="Buscar por nome, contato ou condição..."
+                      className="pl-9 h-9 text-xs bg-white"
+                    />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1120px] text-xs text-left">
+                    <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3 min-w-[220px]">Fornecedor</th>
+                        <th className="px-3 py-3 min-w-[150px]">Contato</th>
+                        <th className="px-3 py-3 min-w-[145px]">WhatsApp / Telefone</th>
+                        <th className="px-3 py-3 min-w-[210px]">E-mail</th>
+                        <th className="px-3 py-3 min-w-[170px]">Condição de pagamento</th>
+                        <th className="px-3 py-3 min-w-[170px]">Forma de pagamento</th>
+                        <th className="px-3 py-3 min-w-[190px]">Prazo de entrega</th>
+                        <th className="px-3 py-3 text-center w-[140px]">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredSuppliers.map((supplier) => (
+                        <tr key={supplier.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-4 py-3 font-semibold text-slate-900">{supplier.name}</td>
+                          <td className="px-3 py-3 text-slate-700">{supplier.contactName || '—'}</td>
+                          <td className="px-3 py-3 text-slate-700 font-mono">{supplier.phone || '—'}</td>
+                          <td className="px-3 py-3 text-slate-700">{supplier.email || '—'}</td>
+                          <td className="px-3 py-3 text-slate-700">{supplier.paymentCondition || '—'}</td>
+                          <td className="px-3 py-3 text-slate-700">{supplier.paymentMethod || '—'}</td>
+                          <td className="px-3 py-3 text-slate-700">{supplier.deliveryDeadline || '—'}</td>
+                          <td className="px-3 py-3">
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openSupplierModal(supplier)}
+                                className="h-7 px-2 text-xs text-blue-700 hover:bg-blue-50"
+                              >
+                                Editar
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDeleteSupplier(supplier.id)}
+                                className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                title="Excluir fornecedor"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {filteredSuppliers.length === 0 && (
+                  <p className="text-sm text-slate-500 py-10 text-center">Nenhum fornecedor encontrado.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* ABA 4: HISTÓRICO DE PREÇOS PAGOS                         */}
         {/* ======================================================== */}
         {activeTab === 'history' && (
           <div className="space-y-6">
