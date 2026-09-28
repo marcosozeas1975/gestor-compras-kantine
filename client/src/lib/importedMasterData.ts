@@ -4450,7 +4450,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_3",
     "name": "ABACAXI",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -4733,7 +4733,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_4",
     "name": "ACIDO CITRICO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -4752,7 +4752,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_5",
     "name": "ACUCAR CRISTAL",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -4760,7 +4760,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_6",
     "name": "ACUCAR DE CONFEITEIRO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -4811,7 +4811,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_7",
     "name": "ACUCAR INVERTIDO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -4819,7 +4819,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_8",
     "name": "ACUCAR PEROLADO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_486"
@@ -4838,7 +4838,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_9",
     "name": "ACUCAR SACHET",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -4940,7 +4940,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_11",
     "name": "ADOCANTE EM PO DIET",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_795",
@@ -4994,7 +4994,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_12",
     "name": "ADOCANTE SACHE",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -5037,7 +5037,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_13",
     "name": "ADOCANTE SUCRALOSE SACHE",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -5558,7 +5558,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_16",
     "name": "ALCAPARRA",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -5585,7 +5585,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_18",
     "name": "ALECRIM MC",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -5612,7 +5612,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_19",
     "name": "ALFA AMILASE 4000",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -5620,7 +5620,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_20",
     "name": "ALFACE ROXA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_323"
@@ -5647,7 +5647,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_21",
     "name": "ALFACE UN",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215",
@@ -5811,7 +5811,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_22",
     "name": "ALHO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215",
@@ -5991,7 +5991,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_23",
     "name": "ALHO PORO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_240"
@@ -6058,7 +6058,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_24",
     "name": "ALMEIRAO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_323"
@@ -6077,7 +6077,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_25",
     "name": "AMEIXA SECA S CASCA KG",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -6121,7 +6121,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_26",
     "name": "AMENDOAS LAMINADAS",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -6225,7 +6225,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_28",
     "name": "AMORA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_587"
@@ -6603,7 +6603,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_36",
     "name": "AZEITE EXTRA VIRGEM",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_651",
@@ -6639,7 +6639,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_37",
     "name": "AÇÚCAR MASCAVO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -6730,7 +6730,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_38",
     "name": "AÇÚCAR REFINADO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -7144,7 +7144,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_41",
     "name": "BALDE DE MOSTARDA BEAUFOR DE DIJON 1 001KG",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_349",
@@ -7196,7 +7196,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_42",
     "name": "BANANA NANICA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -7295,7 +7295,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_43",
     "name": "BANANA PRATA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -7370,7 +7370,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_44",
     "name": "BATATA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -7389,7 +7389,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_45",
     "name": "BATATA ASTERIX KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -7444,7 +7444,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_47",
     "name": "BICARBONATO DE SODIO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -7452,7 +7452,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_48",
     "name": "BICO DE CONFEITAR BICO 2F",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_324"
@@ -7471,7 +7471,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_49",
     "name": "BICO PITANGA DE CONFEITAR BOLO BICO 2D CUPCAKE",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_324"
@@ -7490,7 +7490,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_50",
     "name": "BICO PITANGA DE CONFEITAR BOLO CUPCAKE 1M",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_324"
@@ -7536,7 +7536,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_53",
     "name": "BLUEBERRY DESIDRATADO GR VIDA",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -7707,7 +7707,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_60",
     "name": "BROCOLIS UN",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -7745,7 +7745,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_62",
     "name": "CACAU EM PO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -7753,7 +7753,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_63",
     "name": "CACAU EM PO VERMELHO B CALLEBAUT 25KG",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -8388,7 +8388,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_82",
     "name": "CANELA EM PO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -8639,7 +8639,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_89",
     "name": "CASTANHA DE CAJU",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -8747,7 +8747,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_90",
     "name": "CEBOLA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -8755,7 +8755,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_91",
     "name": "CEBOLA ROXA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -8933,7 +8933,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_94",
     "name": "CENOURA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -8992,7 +8992,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_96",
     "name": "CEREJA COM TALO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9083,7 +9083,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_97",
     "name": "CEREJA SEM TALO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9198,7 +9198,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_98",
     "name": "CEREJAS INTEIRAS EM CALDA",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -9288,7 +9288,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_102",
     "name": "CHEIRO VERDE",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -9307,7 +9307,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_103",
     "name": "CHIMICHURRI",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -9350,7 +9350,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_104",
     "name": "CHOCOCARAMEL",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_926"
@@ -9377,7 +9377,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_105",
     "name": "CHOCOLATE 55 CACAU ZERO ACUCAR 1KG",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_574"
@@ -9396,7 +9396,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_106",
     "name": "CHOCOLATE AO LEITE",
-    "category": "Laticínios",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9463,7 +9463,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_107",
     "name": "CHOCOLATE AO LEITE DIET",
-    "category": "Laticínios",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_688"
@@ -9490,7 +9490,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_108",
     "name": "CHOCOLATE BELGA GOTA AMARGO",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -9498,7 +9498,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_109",
     "name": "CHOCOLATE BRANCO",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9597,7 +9597,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_110",
     "name": "CHOCOLATE FLAKES",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9616,7 +9616,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_111",
     "name": "CHOCOLATE GOTA BRANCO",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9659,7 +9659,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_112",
     "name": "CHOCOLATE GOURMET 47",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_248"
@@ -9678,7 +9678,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_113",
     "name": "CHOCOLATE GOURMET AMARGO 70 CACAU",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_248",
@@ -9715,7 +9715,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_114",
     "name": "CHOCOLATE GOURMET AMARGO 70 CACAU 2 02KG RITZMANN",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_248"
@@ -9758,7 +9758,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_115",
     "name": "CHOCOLATE GOURMET MEIO AMARGO DIET",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_213"
@@ -9777,7 +9777,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_116",
     "name": "CHOCOLATE GOURMET MEIO AMARGO DIET 53",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_518"
@@ -9796,7 +9796,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_117",
     "name": "CHOCOLATE GOURMET MEIO AMARGO ZERO ACUCAR 53",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_248"
@@ -9831,7 +9831,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_118",
     "name": "CHOCOLATE MEIO AMARGO",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -9890,7 +9890,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_119",
     "name": "CHOCOLATE QUENTE CREMOSO ALTEZZE 200G",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_860",
@@ -9935,7 +9935,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_120",
     "name": "CHOCOLATE QUENTE CREMOSO DIET SUISSE CHOCOLAT PCT 200G",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_860",
@@ -10009,7 +10009,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_123",
     "name": "COCO EM FLOCOS",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -10036,7 +10036,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_124",
     "name": "COCO FINO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -10044,7 +10044,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_125",
     "name": "COCO UMIDO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -10079,7 +10079,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_127",
     "name": "COGUMELO PARIS",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -10138,7 +10138,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_128",
     "name": "COGUMELO PORTOBELLO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -10301,7 +10301,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_129",
     "name": "COGUMELO SHIITAKE",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -10504,7 +10504,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_130",
     "name": "COGUMELO SHIMEJI",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -10707,7 +10707,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_131",
     "name": "COGUMELO SHIMEJI PRETO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -10961,7 +10961,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_133",
     "name": "COLORAU PARAIBA PREMIUM",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -11176,7 +11176,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_143",
     "name": "CORANTE AMARELO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11195,7 +11195,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_144",
     "name": "CORANTE EM PO HIDROSSOLUVEL LARANJA",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11214,7 +11214,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_145",
     "name": "CORANTE EM PO HIDROSSOLUVEL MARROM 30G GRANCHEF",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11233,7 +11233,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_146",
     "name": "CORANTE EM PO HIDROSSOLUVEL VERDE MILITAR 30G GRANCHEF",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11252,7 +11252,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_147",
     "name": "CORANTE EM PO HIROSSOLUVEL VERMELHO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11271,7 +11271,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_148",
     "name": "CORANTE EM PO LIPOSSOLUVEL CANDY COLORS LILAS 5G GRANCHEF",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11290,7 +11290,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_149",
     "name": "CORANTE EM PO LIPOSSOLUVEL PRETO 1 UNIDADE 5G ICEBERG",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11309,7 +11309,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_150",
     "name": "CORANTE EM PO SUGAR ART CORES DOURADO EGIPCIO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_622"
@@ -11328,7 +11328,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_151",
     "name": "CORANTE GEL LARANJA",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11336,7 +11336,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_152",
     "name": "CORANTE GEL MENTA",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11344,7 +11344,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_153",
     "name": "CORANTE GEL ROSA PINK",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11352,7 +11352,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_154",
     "name": "CORANTE GEL ROXO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11360,7 +11360,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_155",
     "name": "CORANTE LARANJA FOSCO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_812"
@@ -11379,7 +11379,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_156",
     "name": "CORANTE LAVANDA",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_361"
@@ -11398,7 +11398,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_157",
     "name": "CORANTE PO HIDROSSOLUVEL VERDE FOLHA",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11406,7 +11406,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_158",
     "name": "CORANTE PO P CHOCOLATE VERDE MAGO 5G",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -11425,7 +11425,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_159",
     "name": "CORANTE VERDE FOLHA",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -11433,7 +11433,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_160",
     "name": "CORANTE VERDE LIMAO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11441,7 +11441,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_161",
     "name": "CORANTE VERMELHO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -11460,7 +11460,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_162",
     "name": "CRAMBERRY",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -11479,7 +11479,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_163",
     "name": "CRANBERRY DESIDRATADO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_829"
@@ -11498,7 +11498,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_164",
     "name": "CRAVO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599",
@@ -11623,7 +11623,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_168",
     "name": "CREME AMARENA",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -11642,7 +11642,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_169",
     "name": "CREME CONFEITEIRO 3F 1KG",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -11650,7 +11650,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_170",
     "name": "CREME DE AVELA C CACAU NUTELLA 3KG FERRE",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -11803,7 +11803,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_172",
     "name": "CREME DE VINAGRE BALSAMICO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_766",
@@ -11839,7 +11839,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_173",
     "name": "CREMOR DE TARTARO GR SILVA JARDIM 2104010001",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -12089,7 +12089,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_176",
     "name": "DESMOLDANTE SPRAY 600ML",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -12148,7 +12148,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_178",
     "name": "DIOXIDO DE TITANIO",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -12277,7 +12277,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_183",
     "name": "EMB DRIP COFFEE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_658"
@@ -12296,7 +12296,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_184",
     "name": "EMB GA10 DOCE ALTO",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -12304,7 +12304,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_185",
     "name": "EMB GA10 DOCE ALTO CX100 UNIDADE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -12312,7 +12312,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_186",
     "name": "EMB GA17 ROCAMBOLE PEQUENO CX100 UNIDADE",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -12331,7 +12331,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_187",
     "name": "EMB TRANSP 12 X 8 X 3 FC BRANCO PCT C 20",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_155"
@@ -12388,7 +12388,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_190",
     "name": "EMULSIFICANTE",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -12435,7 +12435,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_192",
     "name": "ESPINAFRE MC",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -12696,7 +12696,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_199",
     "name": "ESSENCIA DE AMENDOAS",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -12848,7 +12848,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_206",
     "name": "EXTRATO DE TOMATE",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -12910,7 +12910,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_210",
     "name": "FARINHA DE AMENDOAS",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -13382,7 +13382,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_217",
     "name": "FERMENTO BIOLOGICO SECO",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_305"
@@ -13433,7 +13433,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_218",
     "name": "FERMENTO FRESCO BIO",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -13452,7 +13452,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_219",
     "name": "FERMENTO QUIMICO",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -13530,7 +13530,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_221",
     "name": "FIGO ROXO CX",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "CX",
     "supplierIds": [
       "sup_imported_215"
@@ -13664,7 +13664,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_223",
     "name": "FILME 38X10X600MTS",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_793"
@@ -13883,7 +13883,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_231",
     "name": "FITA CETIM 2 GITEX SPS C 50 MTS",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_471"
@@ -13902,7 +13902,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_232",
     "name": "FITA DE CETIM PROGRESSO 7MM N1 100M COR 392 SALMON 01 UNIDADE",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_812"
@@ -13940,7 +13940,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_234",
     "name": "FLOR DE HIBISCO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -13959,7 +13959,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_235",
     "name": "FLOR DE SAL",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_487"
@@ -14059,7 +14059,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_241",
     "name": "FRAMBOESA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_587"
@@ -14356,7 +14356,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_246",
     "name": "FRUTAS CRISTALIZADAS 1KG",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -14364,7 +14364,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_247",
     "name": "FUMACA LIQUIDA BANHO EXTERNO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_664"
@@ -14773,7 +14773,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_258",
     "name": "GCFFE5 44 BOBP FILME 28 8",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_897"
@@ -14792,7 +14792,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_259",
     "name": "GCFFE5 44 BOBP FILME 38 800",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_897"
@@ -14811,7 +14811,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_260",
     "name": "GELATINA",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -14873,7 +14873,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_263",
     "name": "GENGIBRE",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -14938,7 +14938,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_266",
     "name": "GLUCOSE LIQUIDA",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -14957,7 +14957,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_267",
     "name": "GOJIBERRY GR JTC 0254",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -14976,7 +14976,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_268",
     "name": "GOMA XANTANA 200 MESH",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -14995,7 +14995,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_269",
     "name": "GOTA AO LEITE",
-    "category": "Laticínios",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -15003,7 +15003,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_270",
     "name": "GOTA MEIO AMARGO",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -15157,7 +15157,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_273",
     "name": "GUARD SACHE 28X20 5CM PERS C 1000",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_746"
@@ -15220,7 +15220,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_275",
     "name": "HORTELA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "PCT",
     "supplierIds": [
       "sup_imported_215",
@@ -15329,7 +15329,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_276",
     "name": "HORTIFRUTIGRANJEIROS MINI RUCULA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_966"
@@ -15372,7 +15372,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_279",
     "name": "JALAPENO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -15391,7 +15391,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_280",
     "name": "KETCHUP SACHÊ",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -15399,7 +15399,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_281",
     "name": "KIWI",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -15554,7 +15554,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_282",
     "name": "LARANJA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_608"
@@ -15669,7 +15669,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_283",
     "name": "LARANJA BAHIA KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -16548,7 +16548,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_291",
     "name": "LEMON PEPPER",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -16599,7 +16599,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_293",
     "name": "LIGA NEUTRA ARTESANAL",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_305"
@@ -16618,7 +16618,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_294",
     "name": "LIMAO SICILIANO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -16765,7 +16765,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_295",
     "name": "LIMAO TAITI",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -17046,7 +17046,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_298",
     "name": "LOURO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -17299,7 +17299,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_307",
     "name": "MACA GALA KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -17326,7 +17326,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_308",
     "name": "MACA SMITH KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -17437,7 +17437,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_313",
     "name": "MACEDONIA DE FRUTAS CRISTALIZADAS CUBOS",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [],
     "history": []
@@ -17445,7 +17445,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_314",
     "name": "MAIONESE",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -17453,7 +17453,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_315",
     "name": "MAIONESE AROMA DE TRUFA COM MOSTARDA DIJON BEAUFOR 180G",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_427"
@@ -17472,7 +17472,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_316",
     "name": "MAIONESE SACHE",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -17526,7 +17526,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_318",
     "name": "MANGA KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -17617,7 +17617,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_319",
     "name": "MANJERICAO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "PCT",
     "supplierIds": [
       "sup_imported_215"
@@ -18283,7 +18283,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_324",
     "name": "MARACUJA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -18449,7 +18449,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_327",
     "name": "MAV GLACE REAL 500G 04927",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -18468,7 +18468,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_328",
     "name": "MAXIMOOM ALCALINO 6X2L",
-    "category": "Geral",
+    "category": "Limpeza",
     "unit": "L",
     "supplierIds": [
       "sup_imported_548"
@@ -18605,7 +18605,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_331",
     "name": "MEL",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_220"
@@ -18648,7 +18648,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_332",
     "name": "MELAO KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -18667,7 +18667,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_333",
     "name": "MELHORADOR",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -18740,7 +18740,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_337",
     "name": "MEXERICA POKAN",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -18810,7 +18810,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_339",
     "name": "MINI BOLO 10 X 10 BRANCO PCT C 10",
-    "category": "Geral",
+    "category": "Embalagens",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_694"
@@ -18848,7 +18848,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_341",
     "name": "MIRTILO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_587",
@@ -19060,7 +19060,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_342",
     "name": "MIST CAKE RED",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -19087,7 +19087,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_343",
     "name": "MIX DE FLORES COMESTIVEIS",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_934"
@@ -19170,7 +19170,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_344",
     "name": "MOLHO DE PIMENTA JUNIOR SACHE 252X3ML",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_808"
@@ -19189,7 +19189,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_345",
     "name": "MOLHO DE TOMATE TRAD TARANTELLA 1 06KG",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -19216,7 +19216,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_346",
     "name": "MOLHO PESTO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -19291,7 +19291,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_347",
     "name": "MOLHO SHOYU CEPERA 1 01L",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -19334,7 +19334,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_348",
     "name": "MORANGO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_587"
@@ -19761,7 +19761,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_349",
     "name": "MOSTARDA",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -19821,7 +19821,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_350",
     "name": "MOSTARDA FRANCESA",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_427"
@@ -20629,7 +20629,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_355",
     "name": "NAVEIA ORIGINAL",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_460"
@@ -20683,7 +20683,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_358",
     "name": "NUTELLA",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -20905,7 +20905,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_360",
     "name": "OLEO DE COCO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808",
@@ -20982,7 +20982,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_361",
     "name": "OLEO DE GIRASSOL",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "L",
     "supplierIds": [
       "sup_imported_808"
@@ -21028,7 +21028,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_363",
     "name": "OUTROS MIX DE BROTOS",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_934"
@@ -21438,7 +21438,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_372",
     "name": "PAPRICA",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -21457,7 +21457,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_373",
     "name": "PAPRICA DEFUMADA PICANTE",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599",
@@ -21493,7 +21493,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_374",
     "name": "PASTA DE PISTACHE 100",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -21627,7 +21627,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_376",
     "name": "PECTINA",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_43"
@@ -21705,7 +21705,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_379",
     "name": "PEPINO EM CONSERVA AGRIDOCE",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -21764,7 +21764,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_380",
     "name": "PEPITA DE GIRASSOL CRUA",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -21799,7 +21799,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_381",
     "name": "PIMENTA PRETA",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -21850,7 +21850,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_382",
     "name": "PIMENTAO VERMELHO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -21869,7 +21869,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_383",
     "name": "PISTACHE CRU",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -21912,7 +21912,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_384",
     "name": "PISTACHE GRANULADO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_542"
@@ -21939,7 +21939,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_386",
     "name": "PO DOURADO COMESTIVEL",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_812",
@@ -21976,7 +21976,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_387",
     "name": "PO PARA DECORACAO BRILHANTE OURO 5G",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_305"
@@ -21995,7 +21995,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_388",
     "name": "PO PARA DECORACAO OURO 8G",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_305"
@@ -22014,7 +22014,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_389",
     "name": "POLISORBATO 80 PESO 500 G",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -22689,7 +22689,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_401",
     "name": "PROPIONATO DE CALCIO",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -22697,7 +22697,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_402",
     "name": "PURATOS MELHORADOR S 500",
-    "category": "Farinhas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -22968,7 +22968,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_410",
     "name": "RECHEIO E COBERTURA OVOMALTINE 2 1KG",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -22987,7 +22987,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_411",
     "name": "RECHEIO GANACHE CREME BUENO CARIBE",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_101"
@@ -23194,7 +23194,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_419",
     "name": "RUCULA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_966",
@@ -23916,7 +23916,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_438",
     "name": "SAL DE CURA 1 CHARCUTEIRO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_664"
@@ -23935,7 +23935,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_439",
     "name": "SAL DE PARRILLA E PIMENTA",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_168"
@@ -23954,7 +23954,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_440",
     "name": "SAL REFINADO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -24013,7 +24013,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_441",
     "name": "SALSAO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -24310,7 +24310,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_444",
     "name": "SEMENTE DE ABOBORA SEM CASCA",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441"
@@ -24345,7 +24345,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_445",
     "name": "SEMENTE DE LINHACA KG DOURADA POLICO 00068",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_599"
@@ -24364,7 +24364,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_446",
     "name": "SOFT LIFE",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -24372,7 +24372,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_447",
     "name": "SORBITOL",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -24493,7 +24493,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_453",
     "name": "TAHINE PASTA DE GERGELIM 200G KAMAL VIDA 02834",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_599"
@@ -24699,7 +24699,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_464",
     "name": "TOMATE CEREJA KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -24814,7 +24814,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_465",
     "name": "TOMATE PELADO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -24833,7 +24833,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_466",
     "name": "TOMATE PERA KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -24841,7 +24841,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_467",
     "name": "TOMATE UVA",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -25228,7 +25228,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_468",
     "name": "TOMILHO",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -25389,7 +25389,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_473",
     "name": "TRUFA OCA BRANCA",
-    "category": "Geral",
+    "category": "Chocolates",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -25408,7 +25408,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_474",
     "name": "UVA ISIS BD",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_215"
@@ -25435,7 +25435,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_475",
     "name": "UVA PASSAS",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [],
     "history": []
@@ -25443,7 +25443,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_476",
     "name": "UVA THOMPSON",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "PCT",
     "supplierIds": [
       "sup_imported_215"
@@ -25622,7 +25622,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_477",
     "name": "VAGEM KG",
-    "category": "Geral",
+    "category": "Hortifrúti",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_215"
@@ -25641,7 +25641,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_478",
     "name": "VELA ANIV ESTRELAR",
-    "category": "Geral",
+    "category": "Corantes e Decoração",
     "unit": "PCT",
     "supplierIds": [],
     "history": []
@@ -25684,7 +25684,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_482",
     "name": "VINAGRE ACETO BALS TRAD",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -25703,7 +25703,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_483",
     "name": "VINAGRE BRANCO",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_808"
@@ -25754,7 +25754,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_484",
     "name": "VINAGRE DE MEL ORGANICO 400ML ALMAROMI",
-    "category": "Geral",
+    "category": "Molhos, Condimentos e Conservas",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_88"
@@ -25773,7 +25773,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_485",
     "name": "WHEY 100 MONODOSE 35G 100 WHEY 35G SACHE CHOCOLATE COM AVELA",
-    "category": "Proteínas",
+    "category": "Preparos",
     "unit": "UN",
     "supplierIds": [
       "sup_imported_921"
@@ -25792,7 +25792,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_486",
     "name": "WHEY PROTEIN 100 900G COCO COM BAUNILHA",
-    "category": "Proteínas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_909"
@@ -25811,7 +25811,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_487",
     "name": "WHEY PROTEIN 100 900G COOKIES",
-    "category": "Proteínas",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_921",
@@ -25847,7 +25847,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_488",
     "name": "WHEY PROTEIN GOLD 3W TOPWAY 900G LEITE EM PO",
-    "category": "Laticínios",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_909"
@@ -26662,7 +26662,7 @@ export const IMPORTED_MASTER_PRODUCTS: Product[] = [
   {
     "id": "prod_master_506",
     "name": "XILITOL CRISTALINO",
-    "category": "Geral",
+    "category": "Preparos",
     "unit": "KG",
     "supplierIds": [
       "sup_imported_441",

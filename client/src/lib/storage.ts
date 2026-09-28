@@ -13,12 +13,17 @@ import { HISTORICAL_SUPPLIER_NAMES } from './historicalSuppliers';
 import { IMPORTED_MASTER_PRODUCTS, IMPORTED_SUPPLIERS } from './importedMasterData';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
-const IMPORTED_DATA_VERSION = 'master-catalog-2026-09-27-v3-categorized';
+const IMPORTED_DATA_VERSION = 'master-catalog-2026-09-28-v4-categorized';
 
 export const DEFAULT_CATEGORIES = [
   'Geral',
   'Limpeza',
   'Bebidas',
+  'Chocolates',
+  'Preparos',
+  'Hortifrúti',
+  'Molhos, Condimentos e Conservas',
+  'Corantes e Decoração',
   'Escritório',
   'Laticínios',
   'Proteínas',
@@ -180,8 +185,11 @@ export function getDatabase(): AppDatabase {
     }
 
     const isImportedMasterCatalog = legacyProducts.some((product) => product.id.startsWith('prod_master_'));
-    if (isImportedMasterCatalog && parsed.dataVersion !== IMPORTED_DATA_VERSION) {
-      const categorizedById = new Map(IMPORTED_MASTER_PRODUCTS.map((product) => [product.id, product.category]));
+    const categorizedById = new Map(IMPORTED_MASTER_PRODUCTS.map((product) => [product.id, product.category]));
+    const hasStaleImportedCategories = legacyProducts.some(
+      (product) => categorizedById.has(product.id) && categorizedById.get(product.id) !== product.category
+    );
+    if (isImportedMasterCatalog && (parsed.dataVersion !== IMPORTED_DATA_VERSION || hasStaleImportedCategories)) {
       const migrated = normalizeDatabase({
         ...parsed,
         dataVersion: IMPORTED_DATA_VERSION,
