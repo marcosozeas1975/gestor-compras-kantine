@@ -3,6 +3,7 @@ import {
   PendingProductSuggestion,
   Product,
   ProductSuggestionExport,
+  PurchaseOrderRecord,
   QuoteHistoryEntry,
   Supplier,
   SupplierProductLink,
@@ -152,7 +153,8 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     categories: input.categories || DEFAULT_CATEGORIES,
     pendingProductSuggestions: input.pendingProductSuggestions || [],
     supplierProductLinks,
-    quoteHistory: input.quoteHistory || []
+    quoteHistory: input.quoteHistory || [],
+    purchaseOrders: input.purchaseOrders || []
   };
 }
 
@@ -254,6 +256,122 @@ export function calculatePriceChange(currentPrice?: number, lastPrice?: number):
     percentage,
     trend: diff > 0 ? 'up' : 'down'
   };
+}
+
+/**
+ * Registra o pedido final depois da cotação e da negociação.
+ * A quantidade/preço atuais da tela são tratados como os valores finais,
+ * enquanto requestedQuantity preserva o pedido original da gerente.
+ */
+export function recordFinalPurchase(
+  db: AppDatabase,
+  order: { date: string; items: WeeklyOrderSelectionItem[] }
+): { db: AppDatabase; purchaseOrder: PurchaseOrderRecord } {
+  if (order.items.length === 0) {
+    throw new Error('O pedido está vazio.');
+  }
+
+  const invalidItem = order.items.find(
+    (item) =>
+      !item.supplierId ||
+      item.desiredQuantity === undefined ||
+      item.desiredQuantity <= 0 ||
+      item.currentPrice === undefined ||
+      item.currentPrice < 0
+  );
+  if (invalidItem) {
+    throw new Error(`Informe fornecedor, quantidade final e preço negociado para ${invalidItem.productName}.`);
+  }
+
+  const missingProduct = order.items.find((item) => !db.products.some((product) => product.id === item.productId));
+  if (missingProduct) {
+    throw new Error(`O produto ${missingProduct.productName} não existe mais no catálogo.`);
+  }
+
+  const orderDate = order.date || new Date().toISOString().split('T')[0];
+  const weekLabel = `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
+  const purchaseOrderId = `purchase_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const recordedAt = new Date().toISOString();
+
+  const purchaseItems = order.items.map((item) => ({
+    productId: item.productId,
+    productName: item.productName,
+    unit: item.unit,
+    quantityRequested: item.requestedQuantity ?? item.desiredQuantity,
+    quantityBought: item.desiredQuantity as number,
+    pricePaid: item.currentPrice as number,
+    supplierId: item.supplierId as string,
+    notes: item.notes
+  }));
+
+  const updatedProducts = db.products.map((product) => {
+    const item = purchaseItems.find((purchaseItem) => purchaseItem.productId === product.id);
+    if (!item) return product;
+
+    const historyEntry = {
+      id: `${purchaseOrderId}_${product.id}`,
+      date: orderDate,
+      weekLabel,
+      purchaseOrderId,
+      quantityRequested: item.quantityRequested,
+      quantityBought: item.quantityBought,
+      pricePaid: item.pricePaid,
+      supplierId: item.supplierId
+    };
+
+    return {
+      ...product,
+      supplierIds: Array.from(new Set([...(product.supplierIds || []), item.supplierId])),
+      history: [...(product.history || []), historyEntry]
+    };
+  });
+
+  const updatedLinks = [...db.supplierProductLinks];
+  purchaseItems.forEach((item) => {
+    if (!updatedLinks.some((link) => link.productId === item.productId && link.supplierId === item.supplierId)) {
+      updatedLinks.push({
+        id: `link_${item.productId}_${item.supplierId}`,
+        productId: item.productId,
+        supplierId: item.supplierId,
+        linkedAt: recordedAt,
+        source: 'purchase'
+      });
+    }
+  });
+
+  const purchaseQuotes: QuoteHistoryEntry[] = purchaseItems.map((item) => ({
+    id: `${purchaseOrderId}_quote_${item.productId}`,
+    productId: item.productId,
+    supplierId: item.supplierId,
+    date: orderDate,
+    unit: item.unit,
+    quantity: item.quantityBought,
+    price: item.pricePaid,
+    notes: [
+      'Compra finalizada após negociação',
+      item.notes?.trim()
+    ].filter(Boolean).join(' | '),
+    source: 'manual'
+  }));
+
+  const purchaseOrder: PurchaseOrderRecord = {
+    id: purchaseOrderId,
+    orderDate,
+    recordedAt,
+    weekLabel,
+    totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * item.pricePaid, 0),
+    items: purchaseItems
+  };
+
+  const newDb: AppDatabase = {
+    ...db,
+    products: updatedProducts,
+    supplierProductLinks: updatedLinks,
+    quoteHistory: [...db.quoteHistory, ...purchaseQuotes],
+    purchaseOrders: [...db.purchaseOrders, purchaseOrder]
+  };
+
+  return { db: newDb, purchaseOrder };
 }
 
 // Gera o catálogo base para a gerente preencher

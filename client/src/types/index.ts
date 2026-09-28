@@ -13,6 +13,8 @@ export interface PurchaseHistoryEntry {
   id: string;
   date: string;
   weekLabel: string;
+  purchaseOrderId?: string;
+  quantityRequested?: number;
   quantityBought?: number;
   pricePaid?: number;
   supplierId?: string;
@@ -64,6 +66,25 @@ export interface QuoteHistoryEntry {
   source: 'manual' | 'imported';
 }
 
+/** Registro imutável do pedido efetivamente realizado após negociação. */
+export interface PurchaseOrderRecord {
+  id: string;
+  orderDate: string;
+  recordedAt: string;
+  weekLabel: string;
+  totalAmount: number;
+  items: Array<{
+    productId: string;
+    productName: string;
+    unit: UnitOfMeasure;
+    quantityRequested?: number;
+    quantityBought: number;
+    pricePaid: number;
+    supplierId: string;
+    notes?: string;
+  }>;
+}
+
 export interface ProductSuggestionExport {
   version: '1.0';
   type: 'product-suggestions';
@@ -77,6 +98,8 @@ export interface WeeklyOrderSelectionItem {
   category: string;
   unit: UnitOfMeasure;
   selected: boolean;
+  /** Quantidade originalmente solicitada pela gerente, preservada durante a negociação. */
+  requestedQuantity?: number;
   desiredQuantity?: number;
   lastPurchasedQuantity?: number;
   currentPrice?: number;
@@ -110,4 +133,5 @@ export interface AppDatabase {
   pendingProductSuggestions: PendingProductSuggestion[];
   supplierProductLinks: SupplierProductLink[];
   quoteHistory: QuoteHistoryEntry[];
+  purchaseOrders: PurchaseOrderRecord[];
 }

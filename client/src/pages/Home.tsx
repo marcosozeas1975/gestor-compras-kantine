@@ -17,6 +17,7 @@ import {
   getPreviousPurchase,
   calculatePriceChange,
   generateManagerCatalog,
+  recordFinalPurchase,
   formatSupplierOrderForWhatsApp,
   parsePastedOrderText,
   DEFAULT_CATEGORIES,
@@ -209,6 +210,7 @@ export default function Home() {
         category: product ? product.category : item.category || 'Geral',
         unit: product ? product.unit : item.unit || 'UN',
         selected: true,
+        requestedQuantity: item.desiredQuantity,
         desiredQuantity: item.desiredQuantity,
         lastPurchasedQuantity: item.lastPurchasedQuantity ?? lastPurchase?.quantityBought,
         currentPrice: lastPurchase?.pricePaid, // Preenche com o último preço como sugestão inicial
@@ -339,6 +341,7 @@ export default function Home() {
       category: product.category,
       unit: product.unit,
       selected: true,
+      requestedQuantity: last?.quantityBought || 1,
       desiredQuantity: last?.quantityBought || 1,
       lastPurchasedQuantity: last?.quantityBought,
       currentPrice: last?.pricePaid,
@@ -358,60 +361,20 @@ export default function Home() {
       toast.warning('O pedido está vazio.');
       return;
     }
-    if (currentOrder.items.some((item) => !item.supplierId)) {
-      toast.error('Todo item do pedido precisa ter um fornecedor vinculado antes de gravar ou cotar.');
-      return;
+    try {
+      const { db: newDb, purchaseOrder } = recordFinalPurchase(db, currentOrder);
+      saveDatabase(newDb);
+      setDb(newDb);
+      setCurrentOrder({
+        date: new Date().toISOString().split('T')[0],
+        items: []
+      });
+      toast.success(
+        `Compra registrada: ${purchaseOrder.items.length} item(s), total de R$ ${purchaseOrder.totalAmount.toFixed(2)}. Históricos abastecidos.`
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a compra final.');
     }
-
-    const orderDate = currentOrder.date || new Date().toISOString().split('T')[0];
-    const weekLabel = `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
-
-    let updatedProducts = [...db.products];
-    const updatedLinks = [...db.supplierProductLinks];
-
-    currentOrder.items.forEach((item) => {
-      const pIdx = updatedProducts.findIndex((p) => p.id === item.productId);
-      if (pIdx >= 0) {
-        const prod = updatedProducts[pIdx];
-        const newHistoryEntry = {
-          id: `h_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-          date: orderDate,
-          weekLabel,
-          quantityBought: item.desiredQuantity,
-          pricePaid: item.currentPrice,
-          supplierId: item.supplierId
-        };
-
-        const updatedHistory = [...(prod.history || []), newHistoryEntry];
-        const supplierIds = item.supplierId
-          ? Array.from(new Set([...(prod.supplierIds || []), item.supplierId]))
-          : (prod.supplierIds || []);
-        updatedProducts[pIdx] = {
-          ...prod,
-          supplierIds,
-          history: updatedHistory
-        };
-        if (item.supplierId && !updatedLinks.some((link) => link.productId === prod.id && link.supplierId === item.supplierId)) {
-          updatedLinks.push({
-            id: `link_${prod.id}_${item.supplierId}`,
-            productId: prod.id,
-            supplierId: item.supplierId,
-            linkedAt: new Date().toISOString(),
-            source: 'purchase'
-          });
-        }
-      }
-    });
-
-    const newDb: AppDatabase = {
-      ...db,
-      products: updatedProducts,
-      supplierProductLinks: updatedLinks
-    };
-
-    saveDatabase(newDb);
-    setDb(newDb);
-    toast.success('Compra semanal registrada com sucesso no histórico de preços!');
   };
 
   // Agrupamento do pedido atual por fornecedor para disparo de WhatsApp
@@ -714,8 +677,9 @@ export default function Home() {
       try {
         const parsed = JSON.parse(event.target?.result as string);
         if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.suppliers)) {
-          saveDatabase(parsed);
-          setDb(parsed);
+          const normalized = normalizeDatabase(parsed);
+          saveDatabase(normalized);
+          setDb(normalized);
           toast.success('Backup restaurado com sucesso!');
         } else {
           toast.error('Arquivo de backup inválido.');
@@ -1000,13 +964,13 @@ export default function Home() {
                     </Badge>
                   </div>
                   <CardDescription className="text-xs text-slate-500 mt-0.5">
-                    Data de referência: <strong>{currentOrder.date}</strong> • Verifique as variações de preço antes de confirmar.
+                    Data de referência: <strong>{currentOrder.date}</strong> • Ajuste quantidade, fornecedor e preço após negociar; depois registre a compra final.
                   </CardDescription>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <div className="text-right mr-2">
-                    <span className="text-[11px] text-slate-500 block">Total Estimado</span>
+                    <span className="text-[11px] text-slate-500 block">Total Final</span>
                     <span className="text-base font-bold text-slate-900">
                       R$ {totalOrderEstimated.toFixed(2)}
                     </span>
@@ -1019,7 +983,7 @@ export default function Home() {
                     className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 h-9 shadow-xs"
                   >
                     <CheckCircle className="w-4 h-4" />
-                    <span>Gravar no Histórico Local</span>
+                    <span>Registrar Compra Final</span>
                   </Button>
                 </div>
               </CardHeader>
@@ -1054,9 +1018,9 @@ export default function Home() {
                           <th className="px-4 py-3">Produto / Categoria</th>
                           <th className="px-3 py-3 text-center">Unidade</th>
                           <th className="px-3 py-3 text-center">Última Qtd</th>
-                          <th className="px-3 py-3 text-center">Qtd Pedida</th>
+                          <th className="px-3 py-3 text-center">Qtd Final</th>
                           <th className="px-3 py-3 text-center">Último Preço</th>
-                          <th className="px-3 py-3 text-center">Preço Desta Semana</th>
+                          <th className="px-3 py-3 text-center">Preço Negociado</th>
                           <th className="px-3 py-3 text-center">Variação</th>
                           <th className="px-3 py-3">Fornecedor</th>
                           <th className="px-3 py-3 text-right">Subtotal</th>
@@ -1115,6 +1079,9 @@ export default function Home() {
                                   onChange={(e) => handleUpdateOrderItemQuantity(item.productId, e.target.value)}
                                   className="w-20 text-center font-bold text-sm h-8 mx-auto bg-white border-slate-300"
                                 />
+                                {item.requestedQuantity !== undefined && item.requestedQuantity !== item.desiredQuantity && (
+                                  <div className="mt-1 text-[10px] text-slate-400">pedido: {item.requestedQuantity} {item.unit}</div>
+                                )}
                               </td>
 
                               <td className="px-3 py-3 text-center text-slate-600 font-medium">
@@ -1587,6 +1554,52 @@ export default function Home() {
               </p>
             </div>
 
+            {db.purchaseOrders.length > 0 && (
+              <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs">
+                <CardHeader className="pb-3 border-b border-emerald-100">
+                  <CardTitle className="text-sm text-emerald-950">Pedidos realizados</CardTitle>
+                  <CardDescription className="text-xs text-emerald-800">
+                    Registro do pedido original, dos ajustes negociados e do valor efetivamente lançado nos históricos.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 pt-3">
+                  {[...db.purchaseOrders].reverse().map((order) => (
+                    <div key={order.id} className="rounded-lg border border-emerald-100 bg-white p-3 space-y-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {order.items.length} item(s) • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
+                          </p>
+                        </div>
+                        <p className="text-sm font-bold text-emerald-800">R$ {order.totalAmount.toFixed(2)}</p>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {order.items.map((item) => (
+                          <div key={`${order.id}_${item.productId}`} className="rounded-md bg-slate-50 px-2.5 py-2 text-[11px]">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-semibold text-slate-800">{item.productName}</span>
+                              <span className="whitespace-nowrap font-bold text-slate-700">
+                                {item.quantityBought} {item.unit} × R$ {item.pricePaid.toFixed(2)}
+                              </span>
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
+                              <span>Fornecedor: {supplierMap.get(item.supplierId)?.name || item.supplierId}</span>
+                              {item.quantityRequested !== undefined && item.quantityRequested !== item.quantityBought && (
+                                <span>Solicitada: {item.quantityRequested} {item.unit}</span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
             <div className="space-y-4">
               {db.products.map((prod) => {
                 if (!prod.history || prod.history.length === 0) return null;
@@ -1627,8 +1640,9 @@ export default function Home() {
                         <thead className="bg-white text-slate-500 border-b border-slate-100 text-[10px] uppercase">
                           <tr>
                             <th className="px-4 py-2">Semana / Data</th>
-                            <th className="px-4 py-2 text-center">Quantidade Comprada</th>
+                            <th className="px-4 py-2 text-center">Quantidade Final</th>
                             <th className="px-4 py-2 text-center">Preço Unitário Pago</th>
+                            <th className="px-4 py-2">Fornecedor</th>
                             <th className="px-4 py-2 text-right">Total da Linha</th>
                           </tr>
                         </thead>
@@ -1641,10 +1655,20 @@ export default function Home() {
                                   {h.weekLabel} <span className="text-slate-400 text-[11px]">({h.date})</span>
                                 </td>
                                 <td className="px-4 py-2 text-center text-slate-700">
-                                  {h.quantityBought !== undefined ? `${h.quantityBought} ${prod.unit}` : '-'}
+                                  {h.quantityBought !== undefined ? (
+                                    <div>
+                                      <div>{h.quantityBought} {prod.unit}</div>
+                                      {h.quantityRequested !== undefined && h.quantityRequested !== h.quantityBought && (
+                                        <div className="text-[10px] text-slate-400">solicitada: {h.quantityRequested} {prod.unit}</div>
+                                      )}
+                                    </div>
+                                  ) : '-'}
                                 </td>
                                 <td className="px-4 py-2 text-center font-bold text-slate-900">
                                   {h.pricePaid !== undefined ? `R$ ${h.pricePaid.toFixed(2)}` : '-'}
+                                </td>
+                                <td className="px-4 py-2 text-slate-600">
+                                  {h.supplierId ? (supplierMap.get(h.supplierId)?.name || h.supplierId) : '-'}
                                 </td>
                                 <td className="px-4 py-2 text-right text-slate-700 font-semibold">
                                   {lineTotal > 0 ? `R$ ${lineTotal.toFixed(2)}` : '-'}
