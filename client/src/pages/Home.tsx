@@ -6,6 +6,10 @@ import {
   PendingProductSuggestion,
   ProductSuggestionExport,
   SupplierProductLink,
+  QuoteRequestRecord,
+  QuoteResponseLine,
+  QuoteResponseRecord,
+  QuoteResponseSource,
   WeeklyOrderExport,
   WeeklyOrderSelectionItem,
   UnitOfMeasure
@@ -23,10 +27,14 @@ import {
   DEFAULT_CATEGORIES,
   getSupplierIdsForProduct,
   normalizeDatabase,
-  createSuggestionExport
+  createSuggestionExport,
+  createQuoteRequest,
+  saveQuoteResponse
 } from '../lib/storage';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
+import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
+import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,7 +65,13 @@ import {
   FolderSync,
   ClipboardPaste,
   FileCode,
-  Sparkles
+  Sparkles,
+  ScanText,
+  AlertTriangle,
+  Trophy,
+  Clock3,
+  CheckCircle2,
+  XCircle
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -135,10 +149,24 @@ export default function Home() {
   const managerFileInputRef = useRef<HTMLInputElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const supplierFileInputRef = useRef<HTMLInputElement>(null);
+  const quoteResponseFileInputRef = useRef<HTMLInputElement>(null);
 
   // Modal para colar texto / WhatsApp
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
   const [pastedContent, setPastedContent] = useState('');
+
+  // Modal de retorno de cotação: texto, arquivo ou print com revisão antes do pedido.
+  const [isQuoteResponseModalOpen, setIsQuoteResponseModalOpen] = useState(false);
+  const [activeQuoteRequestId, setActiveQuoteRequestId] = useState<string | null>(null);
+  const [quoteRawText, setQuoteRawText] = useState('');
+  const [quoteDraftLines, setQuoteDraftLines] = useState<QuoteResponseLine[]>([]);
+  const [quoteSource, setQuoteSource] = useState<QuoteResponseSource>('text');
+  const [quoteResponseFileName, setQuoteResponseFileName] = useState('');
+  const [quotePaymentCondition, setQuotePaymentCondition] = useState('');
+  const [quotePaymentMethod, setQuotePaymentMethod] = useState('');
+  const [quoteDeliveryDeadline, setQuoteDeliveryDeadline] = useState('');
+  const [quoteResponseNotes, setQuoteResponseNotes] = useState('');
+  const [isRecognizingQuote, setIsRecognizingQuote] = useState(false);
 
   // Estado do Pedido da Semana ativo
   const [currentOrder, setCurrentOrder] = useState<{
@@ -446,7 +474,23 @@ export default function Home() {
       return;
     }
     try {
-      const { db: newDb, purchaseOrder } = recordFinalPurchase(db, currentOrder);
+      const { db: purchaseDb, purchaseOrder } = recordFinalPurchase(db, currentOrder);
+      const selectedProducts = new Set(
+        currentOrder.items
+          .filter((item) => item.supplierId)
+          .map((item) => `${item.productId}:${item.supplierId}`)
+      );
+      const newDb = {
+        ...purchaseDb,
+        quoteRequests: purchaseDb.quoteRequests.map((request) => {
+          const wasConverted = request.response?.lines.some((line) =>
+            line.productId &&
+            db.selectedQuoteLines[line.productId] === line.id &&
+            selectedProducts.has(`${line.productId}:${request.supplierId}`)
+          );
+          return wasConverted ? { ...request, status: 'converted' as const } : request;
+        })
+      };
       saveDatabase(newDb);
       setDb(newDb);
       setCurrentOrder({
@@ -487,6 +531,38 @@ export default function Home() {
     });
   }, [currentOrder.items, db, supplierMap]);
 
+  const upsertQuoteRequest = (supplier: Supplier, items: WeeklyOrderSelectionItem[], message: string): QuoteRequestRecord | null => {
+    if (supplier.id === 'sem_fornecedor') {
+      toast.warning('Atribua um fornecedor antes de enviar a cotação.');
+      return null;
+    }
+
+    const itemKey = items.map((item) => `${item.productId}:${item.desiredQuantity || 1}`).sort().join('|');
+    const existing = db.quoteRequests.find((request) =>
+      request.supplierId === supplier.id &&
+      request.orderDate === currentOrder.date &&
+      ['sent', 'awaiting_response'].includes(request.status) &&
+      request.items.map((item) => `${item.productId}:${item.quantity}`).sort().join('|') === itemKey
+    );
+    if (existing) return existing;
+
+    const { db: newDb, quoteRequest } = createQuoteRequest(db, {
+      supplierId: supplier.id,
+      orderDate: currentOrder.date,
+      message,
+      items: items.map((item) => ({
+        productId: item.productId,
+        productName: item.productName,
+        unit: item.unit,
+        quantity: item.desiredQuantity || 1,
+        notes: item.notes
+      }))
+    });
+    saveDatabase(newDb);
+    setDb(newDb);
+    return quoteRequest;
+  };
+
   // Copiar mensagem para fornecedor
   const handleCopySupplierMessage = (supplier: Supplier, items: WeeklyOrderSelectionItem[]) => {
     const message = formatSupplierOrderForWhatsApp(
@@ -501,6 +577,8 @@ export default function Home() {
       currentOrder.date
     );
 
+    const quoteRequest = upsertQuoteRequest(supplier, items, message);
+    if (!quoteRequest) return;
     navigator.clipboard.writeText(message).then(() => {
       toast.success(`Mensagem para ${supplier.name} copiada!`);
     });
@@ -520,11 +598,186 @@ export default function Home() {
       currentOrder.date
     );
 
+    const quoteRequest = upsertQuoteRequest(supplier, items, message);
+    if (!quoteRequest) return;
     const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
     const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
     const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
     const url = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
+  };
+
+  const openQuoteResponseModal = (quoteRequestId: string) => {
+    const request = db.quoteRequests.find((quote) => quote.id === quoteRequestId);
+    if (!request) return;
+    setActiveQuoteRequestId(quoteRequestId);
+    setQuoteRawText(request.response?.rawText || '');
+    setQuoteDraftLines(request.response?.lines || request.items.map((item, index) => ({
+      id: `${quoteRequestId}_line_${index}`,
+      productId: item.productId,
+      productName: item.productName,
+      unit: item.unit,
+      requestedQuantity: item.quantity,
+      quoted: false,
+      matchStatus: 'matched',
+      confidence: 1
+    })));
+    setQuoteSource(request.response?.source || 'text');
+    setQuoteResponseFileName(request.response?.sourceFileName || '');
+    setQuotePaymentCondition(request.response?.paymentCondition || '');
+    setQuotePaymentMethod(request.response?.paymentMethod || '');
+    setQuoteDeliveryDeadline(request.response?.deliveryDeadline || '');
+    setQuoteResponseNotes(request.response?.notes || '');
+    setIsQuoteResponseModalOpen(true);
+  };
+
+  const recognizeQuoteResponse = (rawText: string, source: QuoteResponseSource) => {
+    const request = db.quoteRequests.find((quote) => quote.id === activeQuoteRequestId);
+    if (!request) return;
+    setQuoteRawText(rawText);
+    setQuoteSource(source);
+    const parsed = parseSupplierQuoteText(rawText, request.items, db.products, source);
+    setQuoteDraftLines(parsed.lines);
+    if (parsed.paymentCondition) setQuotePaymentCondition(parsed.paymentCondition);
+    if (parsed.paymentMethod) setQuotePaymentMethod(parsed.paymentMethod);
+    if (parsed.deliveryDeadline) setQuoteDeliveryDeadline(parsed.deliveryDeadline);
+    if (parsed.notes) setQuoteResponseNotes(parsed.notes);
+  };
+
+  const readQuotePdf = async (file: File): Promise<string> => {
+    const pdfjsLib = await import('pdfjs-dist');
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push((content.items as Array<{ str?: string }>).map((item) => item.str || '').join(' '));
+    }
+    return pages.join('\n');
+  };
+
+  const readQuoteFile = async (file: File): Promise<{ text: string; source: QuoteResponseSource }> => {
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const text = workbook.SheetNames.map((sheetName) => {
+        const sheet = workbook.Sheets[sheetName];
+        return XLSX.utils.sheet_to_csv(sheet, { FS: ' | ', RS: '\n' });
+      }).join('\n');
+      return { text, source: 'xlsx' };
+    }
+    if (lowerName.endsWith('.pdf')) return { text: await readQuotePdf(file), source: 'pdf' };
+    if (/\.(png|jpe?g|webp|heic|bmp)$/i.test(lowerName)) {
+      const { createWorker } = await import('tesseract.js');
+      const worker = await createWorker('por');
+      try {
+        const result = await worker.recognize(file);
+        return { text: result.data.text, source: 'image-ocr' };
+      } finally {
+        await worker.terminate();
+      }
+    }
+    const text = await file.text();
+    if (lowerName.endsWith('.json')) {
+      try {
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        const rawLines = Array.isArray(parsed.lines) ? parsed.lines : Array.isArray(parsed.items) ? parsed.items : [];
+        if (rawLines.length > 0) {
+          const structuredText = rawLines.map((item) => {
+            const row = item as Record<string, unknown>;
+            return [
+              row.productName || row.name || '',
+              row.quotedQuantity || row.quantity || row.quantityBought || '',
+              row.unit || '',
+              row.unitPrice || row.price || row.pricePaid || '',
+              row.totalPrice || row.total || ''
+            ].join(' | ');
+          }).join('\n');
+          return {
+            text: [structuredText, parsed.paymentCondition ? `Condição: ${parsed.paymentCondition}` : '', parsed.paymentMethod ? `Forma de pagamento: ${parsed.paymentMethod}` : '', parsed.deliveryDeadline ? `Entrega: ${parsed.deliveryDeadline}` : ''].filter(Boolean).join('\n'),
+            source: 'json'
+          };
+        }
+      } catch {
+        // O reconhecimento textual abaixo também aceita JSON não estruturado.
+      }
+    }
+    const source: QuoteResponseSource = lowerName.endsWith('.csv') ? 'csv' : lowerName.endsWith('.json') ? 'json' : 'text';
+    return { text, source };
+  };
+
+  const handleQuoteResponseFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !activeQuoteRequestId) return;
+    event.target.value = '';
+    setQuoteResponseFileName(file.name);
+    setIsRecognizingQuote(true);
+    try {
+      const result = await readQuoteFile(file);
+      recognizeQuoteResponse(result.text, result.source);
+      toast.success(`Retorno carregado de ${file.name}. Revise os itens antes de salvar.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível ler o retorno enviado.');
+    } finally {
+      setIsRecognizingQuote(false);
+    }
+  };
+
+  const handleRecognizeQuoteText = () => {
+    if (!quoteRawText.trim()) {
+      toast.warning('Digite ou cole o retorno do fornecedor antes de reconhecer.');
+      return;
+    }
+    recognizeQuoteResponse(quoteRawText, quoteSource === 'image-ocr' ? 'text' : quoteSource);
+    toast.success('Retorno reconhecido. Confira os campos sinalizados antes de salvar.');
+  };
+
+  const updateQuoteDraftLine = (lineId: string, patch: Partial<QuoteResponseLine>) => {
+    setQuoteDraftLines((lines) => lines.map((line) => line.id === lineId ? { ...line, ...patch } : line));
+  };
+
+  const saveQuoteResponseDraft = () => {
+    const request = db.quoteRequests.find((quote) => quote.id === activeQuoteRequestId);
+    if (!request) return;
+    const response: QuoteResponseRecord = {
+      id: request.response?.id || `quote_response_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      receivedAt: new Date().toISOString(),
+      source: quoteSource,
+      sourceFileName: quoteResponseFileName || undefined,
+      rawText: quoteRawText,
+      paymentCondition: quotePaymentCondition.trim() || undefined,
+      paymentMethod: quotePaymentMethod.trim() || undefined,
+      deliveryDeadline: quoteDeliveryDeadline.trim() || undefined,
+      notes: quoteResponseNotes.trim() || undefined,
+      lines: quoteDraftLines
+    };
+    const newDb = saveQuoteResponse(db, request.id, response);
+    saveDatabase(newDb);
+    setDb(newDb);
+    setIsQuoteResponseModalOpen(false);
+    toast.success(`Retorno de ${supplierMap.get(request.supplierId)?.name || 'fornecedor'} salvo para conferência.`);
+  };
+
+  const handleUseQuoteForOrder = (request: QuoteRequestRecord, line: QuoteResponseLine) => {
+    if (!line.productId || line.unitPrice === undefined) return;
+    setCurrentOrder((previous) => ({
+      ...previous,
+      items: previous.items.map((item) => item.productId === line.productId
+        ? {
+            ...item,
+            supplierId: request.supplierId,
+            currentPrice: line.unitPrice,
+            desiredQuantity: line.quotedQuantity ?? item.desiredQuantity
+          }
+        : item)
+    }));
+    const newDb = {
+      ...db,
+      selectedQuoteLines: { ...db.selectedQuoteLines, [line.productId]: line.id }
+    };
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.success(`${line.productName}: proposta selecionada para o pedido.`);
   };
 
   // Registrar sugestão de produto; a aprovação definitiva ocorre no computador de compras.
@@ -1019,6 +1272,33 @@ export default function Home() {
     }, 0);
   }, [currentOrder.items]);
 
+  const quoteOffersByProduct = useMemo(() => {
+    const offers = new Map<string, Array<{ request: QuoteRequestRecord; line: QuoteResponseLine; supplier: Supplier }>>();
+    const currentProductIds = new Set(currentOrder.items.map((item) => item.productId));
+    db.quoteRequests.forEach((request) => {
+      const supplier = supplierMap.get(request.supplierId);
+      if (!supplier || !request.response) return;
+      request.response.lines.forEach((line) => {
+        if (!line.productId || !currentProductIds.has(line.productId) || line.unitPrice === undefined) return;
+        const current = offers.get(line.productId) || [];
+        current.push({ request, line, supplier });
+        offers.set(line.productId, current);
+      });
+    });
+    offers.forEach((items, productId) => {
+      offers.set(productId, items.sort((left, right) => (left.line.unitPrice || 0) - (right.line.unitPrice || 0)));
+    });
+    return offers;
+  }, [currentOrder.items, db.quoteRequests, supplierMap]);
+
+  const bestQuoteByProduct = useMemo(() => {
+    const best = new Map<string, { request: QuoteRequestRecord; line: QuoteResponseLine; supplier: Supplier }>();
+    quoteOffersByProduct.forEach((offers, productId) => {
+      if (offers[0]) best.set(productId, offers[0]);
+    });
+    return best;
+  }, [quoteOffersByProduct]);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Topo / Header da Aplicação */}
@@ -1509,6 +1789,10 @@ export default function Home() {
                       (acc, it) => acc + (it.desiredQuantity || 0) * (it.currentPrice || 0),
                       0
                     );
+                    const quoteRequest = [...db.quoteRequests].reverse().find((request) =>
+                      request.supplierId === supplier.id && request.orderDate === currentOrder.date
+                    );
+                    const quotedLines = quoteRequest?.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
 
                     return (
                       <Card key={supplier.id} className="border-slate-200 bg-white shadow-xs">
@@ -1522,9 +1806,17 @@ export default function Home() {
                                 Contato: {supplier.contactName || 'Vendas'} • Tel: {supplier.phone || 'Não cadastrado'}
                               </CardDescription>
                             </div>
-                            <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 text-xs">
-                              {items.length} item(s)
-                            </Badge>
+                            <div className="flex flex-col items-end gap-1">
+                              <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 text-xs">
+                                {items.length} item(s)
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] ${quoteRequest?.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : quoteRequest?.response ? 'border-blue-200 bg-blue-50 text-blue-700' : quoteRequest ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 text-slate-500'}`}
+                              >
+                                {quoteRequest?.status === 'converted' ? 'Pedido emitido' : quoteRequest?.response ? `Retorno: ${quotedLines}/${items.length}` : quoteRequest ? 'Aguardando retorno' : 'Não enviada'}
+                              </Badge>
+                            </div>
                           </div>
                         </CardHeader>
 
@@ -1556,12 +1848,22 @@ export default function Home() {
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                          <div className="rounded-md border border-blue-100 bg-blue-50/60 px-2.5 py-2 text-[11px] text-blue-800">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold">Retorno da cotação</span>
+                              <span className="text-blue-600">Texto, arquivo ou print</span>
+                            </div>
+                            <p className="mt-0.5 text-blue-700/80">
+                              O reconhecimento nunca emite o pedido sozinho: primeiro você confere os itens, preços e campos sem resposta.
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                             <Button
                               onClick={() => handleCopySupplierMessage(supplier, items)}
                               variant="outline"
                               size="sm"
-                              className="flex-1 text-xs gap-1.5 h-9 border-slate-300"
+                              className="flex-1 min-w-[145px] text-xs gap-1.5 h-9 border-slate-300"
                             >
                               <Copy className="w-3.5 h-3.5 text-slate-600" />
                               <span>Copiar Mensagem</span>
@@ -1570,10 +1872,21 @@ export default function Home() {
                             <Button
                               onClick={() => handleOpenWhatsAppForSupplier(supplier, items)}
                               size="sm"
-                              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-9"
+                              className="flex-1 min-w-[145px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-9"
                             >
                               <Send className="w-3.5 h-3.5" />
                               <span>Abrir WhatsApp</span>
+                            </Button>
+                            <Button
+                              onClick={() => quoteRequest && openQuoteResponseModal(quoteRequest.id)}
+                              disabled={!quoteRequest}
+                              variant="outline"
+                              size="sm"
+                              className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 text-xs gap-1.5 h-9"
+                              title={!quoteRequest ? 'Envie a cotação primeiro para registrar o retorno' : 'Carregar retorno por texto, arquivo ou print'}
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{quoteRequest?.response ? 'Revisar retorno' : 'Carregar retorno'}</span>
                             </Button>
                           </div>
                         </CardContent>
@@ -1581,6 +1894,66 @@ export default function Home() {
                     );
                   })}
                 </div>
+
+                {quoteOffersByProduct.size > 0 && (
+                  <Card className="border-amber-200 bg-amber-50/40 shadow-xs">
+                    <CardHeader className="pb-3 border-b border-amber-100">
+                      <CardTitle className="text-sm text-amber-950 flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-amber-600" />
+                        Comparar propostas recebidas
+                      </CardTitle>
+                      <CardDescription className="text-xs text-amber-900/75">
+                        A melhor proposta de cada item fica destacada. Você escolhe a oferta; só depois ela entra no pedido final.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3 pt-3">
+                      {Array.from(quoteOffersByProduct.entries()).map(([productId, offers]) => {
+                        const product = productMap.get(productId);
+                        const best = bestQuoteByProduct.get(productId);
+                        return (
+                          <div key={productId} className="rounded-lg border border-amber-100 bg-white p-3 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <div className="text-xs font-bold text-slate-900">{product?.name || offers[0]?.line.productName}</div>
+                                <div className="text-[11px] text-slate-500">{offers.length} proposta(s) com preço informado</div>
+                              </div>
+                              {best && <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] gap-1"><Trophy className="w-3 h-3" /> Melhor preço: R$ {best.line.unitPrice?.toFixed(2)}</Badge>}
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {offers.map((offer, offerIndex) => {
+                                const isBest = offerIndex === 0;
+                                const isSelected = db.selectedQuoteLines[productId] === offer.line.id;
+                                return (
+                                  <div key={`${offer.request.id}_${offer.line.id}`} className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 ${isBest ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 bg-slate-50/60'}`}>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        {isBest && <Trophy className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                                        <span className="text-[11px] font-semibold text-slate-800 truncate">{offer.supplier.name}</span>
+                                      </div>
+                                      <div className="text-[11px] text-slate-600 mt-0.5">
+                                        R$ <strong>{offer.line.unitPrice?.toFixed(2)}</strong> / {offer.line.unit}
+                                        {offer.line.quotedQuantity !== undefined && ` • ${offer.line.quotedQuantity} ${offer.line.unit}`}
+                                      </div>
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={isSelected ? 'default' : 'outline'}
+                                      onClick={() => handleUseQuoteForOrder(offer.request, offer.line)}
+                                      className={`h-7 text-[11px] shrink-0 ${isSelected ? 'bg-blue-600 hover:bg-blue-700 text-white' : isBest ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-100' : 'border-slate-300 text-slate-700'}`}
+                                    >
+                                      {isSelected ? 'Selecionada' : 'Usar proposta'}
+                                    </Button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             )}
           </div>
@@ -1978,7 +2351,7 @@ export default function Home() {
                             <div className="flex items-start justify-between gap-2">
                               <span className="font-semibold text-slate-800">{item.productName}</span>
                               <span className="whitespace-nowrap font-bold text-slate-700">
-                                {item.quantityBought} {item.unit} × R$ {item.pricePaid.toFixed(2)}
+                                {item.quantityBought} {item.unit} × {item.pricePaid !== undefined ? `R$ ${item.pricePaid.toFixed(2)}` : 'sem preço'}
                               </span>
                             </div>
                             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
@@ -2090,6 +2463,39 @@ export default function Home() {
                 Cada registro mantém o fornecedor que cotou, mesmo quando a compra foi feita com outro. Essa base definirá os destinatários das próximas cotações.
               </p>
             </div>
+            {db.quoteRequests.length > 0 && (
+              <Card className="border-blue-200 bg-blue-50/40 shadow-xs">
+                <CardHeader className="pb-3 border-b border-blue-100">
+                  <CardTitle className="text-sm text-blue-950 flex items-center gap-2"><Clock3 className="w-4 h-4 text-blue-600" /> Cotações enviadas e retornos</CardTitle>
+                  <CardDescription className="text-xs text-blue-800/75">Cada fornecedor tem um retorno separado. Itens sem preço continuam visíveis para completar depois.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 pt-3">
+                  {[...db.quoteRequests].reverse().map((request) => {
+                    const supplier = supplierMap.get(request.supplierId);
+                    const pricedLines = request.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
+                    return (
+                      <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-white px-3 py-2.5">
+                        <div>
+                          <div className="text-xs font-bold text-slate-900">{supplier?.name || request.supplierId}</div>
+                          <div className="text-[11px] text-slate-500">{request.orderDate} • {request.items.length} item(s) • {request.response ? `${pricedLines} preço(s) reconhecido(s)` : 'aguardando retorno'}</div>
+                          {request.response && (request.response.paymentCondition || request.response.deliveryDeadline) && (
+                            <div className="mt-1 text-[11px] text-slate-600">{request.response.paymentCondition || 'Condição não informada'} • {request.response.deliveryDeadline || 'Entrega não informada'}</div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className={request.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]' : request.response ? 'border-blue-200 bg-blue-50 text-blue-700 text-[10px]' : 'border-amber-200 bg-amber-50 text-amber-700 text-[10px]'}>
+                            {request.status === 'converted' ? 'Pedido emitido' : request.response ? 'Respondida' : 'Aguardando'}
+                          </Badge>
+                          <Button type="button" size="sm" variant="outline" onClick={() => openQuoteResponseModal(request.id)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-blue-50">
+                            {request.response ? 'Revisar retorno' : 'Carregar retorno'}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
             {db.quoteHistory.length === 0 ? (
               <Card className="p-10 text-center border-dashed border-amber-300 bg-amber-50/40">
                 <MessageSquare className="w-8 h-8 mx-auto text-amber-600 mb-3" />
@@ -2209,6 +2615,202 @@ Ou simplesmente cole tudo o que ela enviou!"
               <span>Carregar Pedido da Mensagem</span>
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: RETORNO DE COTAÇÃO - TEXTO, ARQUIVO OU OCR */}
+      <Dialog open={isQuoteResponseModalOpen} onOpenChange={setIsQuoteResponseModalOpen}>
+        <DialogContent className="sm:max-w-[980px] max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
+              <ScanText className="w-5 h-5 text-blue-600" />
+              Conferir retorno da cotação
+            </DialogTitle>
+          </DialogHeader>
+
+          {activeQuoteRequestId && (() => {
+            const request = db.quoteRequests.find((quote) => quote.id === activeQuoteRequestId);
+            const supplier = request ? supplierMap.get(request.supplierId) : undefined;
+            if (!request) return null;
+
+            return (
+              <div className="space-y-4 pt-1">
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2.5">
+                  <div>
+                    <div className="text-sm font-bold text-blue-950">{supplier?.name || 'Fornecedor'}</div>
+                    <div className="text-xs text-blue-800/80">Cotação de {request.orderDate} • {request.items.length} item(s) solicitados</div>
+                  </div>
+                  <div className="text-right text-[11px] text-blue-700">
+                    <div>Fonte: {quoteSource === 'image-ocr' ? 'print / OCR' : quoteSource.toUpperCase()}</div>
+                    {quoteResponseFileName && <div className="max-w-[220px] truncate">{quoteResponseFileName}</div>}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-3">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-slate-700">Cole ou digite a resposta do fornecedor</label>
+                    <Textarea
+                      value={quoteRawText}
+                      onChange={(event) => setQuoteRawText(event.target.value)}
+                      rows={7}
+                      placeholder={'Exemplo:\nAçúcar cristal 30 kg - R$ 6,80/kg\nChocolate meio amargo 5 kg - 28,50\nEntrega: toda terça\nPagamento: boleto 28 ddl'}
+                      className="font-mono text-xs bg-slate-50 border-slate-300 resize-y"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={quoteResponseFileInputRef}
+                        type="file"
+                        accept=".txt,.csv,.json,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,.heic,.bmp,text/plain,text/csv,application/json,application/pdf,image/*"
+                        className="hidden"
+                        onChange={handleQuoteResponseFile}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isRecognizingQuote}
+                        onClick={() => quoteResponseFileInputRef.current?.click()}
+                        className="h-8 text-xs gap-1.5 border-slate-300"
+                      >
+                        {isRecognizingQuote ? <ScanText className="w-3.5 h-3.5 animate-pulse" /> : <Upload className="w-3.5 h-3.5" />}
+                        {isRecognizingQuote ? 'Lendo retorno...' : 'Carregar arquivo ou print'}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleRecognizeQuoteText}
+                        className="h-8 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+                      >
+                        <ScanText className="w-3.5 h-3.5" />
+                        Reconhecer texto
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Aceita WhatsApp, texto livre, CSV, Excel, JSON, PDF e prints. O OCR é apenas uma sugestão: confira tudo antes de salvar.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                    <div className="text-xs font-semibold text-slate-700">Condições informadas</div>
+                    <Input value={quotePaymentCondition} onChange={(event) => setQuotePaymentCondition(event.target.value)} placeholder="Condição: 28 DDL" className="h-8 text-xs" />
+                    <Input value={quotePaymentMethod} onChange={(event) => setQuotePaymentMethod(event.target.value)} placeholder="Forma: boleto / PIX" className="h-8 text-xs" />
+                    <Input value={quoteDeliveryDeadline} onChange={(event) => setQuoteDeliveryDeadline(event.target.value)} placeholder="Entrega: toda terça" className="h-8 text-xs" />
+                    <Textarea value={quoteResponseNotes} onChange={(event) => setQuoteResponseNotes(event.target.value)} placeholder="Observações da negociação" rows={3} className="text-xs resize-y" />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 border-b border-slate-200">
+                    <div>
+                      <div className="text-xs font-bold text-slate-800">Itens reconhecidos e conferência</div>
+                      <div className="text-[11px] text-slate-500">Itens sem preço permanecem no pedido e podem ser completados depois.</div>
+                    </div>
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      {quoteDraftLines.filter((line) => line.unitPrice !== undefined).length}/{quoteDraftLines.length} com preço
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto max-h-[36vh] overflow-y-auto">
+                    <table className="w-full min-w-[850px] text-xs text-left">
+                      <thead className="sticky top-0 z-10 bg-white text-[10px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="px-3 py-2 min-w-[210px]">Produto reconhecido</th>
+                          <th className="px-2 py-2 text-center">Solicitado</th>
+                          <th className="px-2 py-2 text-center">Qtd. cotada</th>
+                          <th className="px-2 py-2 text-center">Preço unitário</th>
+                          <th className="px-2 py-2 text-center">Total</th>
+                          <th className="px-2 py-2">Situação</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {quoteDraftLines.map((line) => {
+                          const confidenceLabel = line.matchStatus === 'matched' ? 'Reconhecido' : line.matchStatus === 'ambiguous' ? 'Conferir produto' : 'Não encontrado';
+                          const confidenceClass = line.matchStatus === 'matched' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : line.matchStatus === 'ambiguous' ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-rose-700 bg-rose-50 border-rose-200';
+                          return (
+                            <tr key={line.id} className="align-top hover:bg-slate-50/70">
+                              <td className="px-3 py-2">
+                                <Input
+                                  value={line.productName}
+                                  onChange={(event) => updateQuoteDraftLine(line.id, { productName: event.target.value, matchStatus: 'unmatched', productId: undefined, confidence: 0 })}
+                                  className="h-8 text-xs font-medium"
+                                />
+                                <select
+                                  value={line.productId || ''}
+                                  onChange={(event) => {
+                                    const product = productMap.get(event.target.value);
+                                    updateQuoteDraftLine(line.id, product
+                                      ? { productId: product.id, productName: product.name, unit: product.unit, matchStatus: 'matched', confidence: 1 }
+                                      : { productId: undefined, matchStatus: 'unmatched', confidence: 0 });
+                                  }}
+                                  className="mt-1 w-full h-7 text-[11px] rounded border border-slate-200 bg-white px-1.5 text-slate-600"
+                                >
+                                  <option value="">Vincular manualmente...</option>
+                                  {db.products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+                                </select>
+                              </td>
+                              <td className="px-2 py-2 text-center text-slate-600 whitespace-nowrap">
+                                {line.requestedQuantity !== undefined ? `${line.requestedQuantity} ${line.unit}` : '—'}
+                              </td>
+                              <td className="px-2 py-2">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={line.quotedQuantity ?? ''}
+                                  onChange={(event) => updateQuoteDraftLine(line.id, { quotedQuantity: event.target.value === '' ? undefined : parseBrazilianNumber(event.target.value), quoted: true })}
+                                  className="h-8 w-24 text-xs text-center mx-auto"
+                                  placeholder="—"
+                                />
+                              </td>
+                              <td className="px-2 py-2">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-slate-400">R$</span>
+                                  <Input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={line.unitPrice ?? ''}
+                                    onChange={(event) => updateQuoteDraftLine(line.id, { unitPrice: event.target.value === '' ? undefined : parseBrazilianNumber(event.target.value), quoted: event.target.value !== '' })}
+                                    className="h-8 w-24 text-xs text-right font-semibold"
+                                    placeholder="sem preço"
+                                  />
+                                </div>
+                              </td>
+                              <td className="px-2 py-2">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-slate-400">R$</span>
+                                  <Input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={line.totalPrice ?? ''}
+                                    onChange={(event) => updateQuoteDraftLine(line.id, { totalPrice: event.target.value === '' ? undefined : parseBrazilianNumber(event.target.value) })}
+                                    className="h-8 w-24 text-xs text-right"
+                                    placeholder="—"
+                                  />
+                                </div>
+                              </td>
+                              <td className="px-2 py-2">
+                                <Badge variant="outline" className={`text-[10px] whitespace-nowrap ${confidenceClass}`}>
+                                  {line.matchStatus === 'matched' ? <CheckCircle2 className="w-3 h-3 mr-1" /> : line.matchStatus === 'ambiguous' ? <AlertTriangle className="w-3 h-3 mr-1" /> : <XCircle className="w-3 h-3 mr-1" />}
+                                  {confidenceLabel}
+                                </Badge>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <DialogFooter className="pt-2 sticky bottom-0 bg-background">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setIsQuoteResponseModalOpen(false)} className="text-xs h-9">Cancelar</Button>
+                  <Button type="button" size="sm" onClick={saveQuoteResponseDraft} className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5">
+                    <CheckCircle className="w-4 h-4" />
+                    Salvar retorno para conferência
+                  </Button>
+                </DialogFooter>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

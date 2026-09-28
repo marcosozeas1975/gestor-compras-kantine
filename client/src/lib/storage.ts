@@ -5,6 +5,8 @@ import {
   ProductSuggestionExport,
   PurchaseOrderRecord,
   QuoteHistoryEntry,
+  QuoteRequestRecord,
+  QuoteResponseRecord,
   Supplier,
   SupplierProductLink,
   WeeklyOrderExport,
@@ -163,6 +165,14 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     pendingProductSuggestions: input.pendingProductSuggestions || [],
     supplierProductLinks,
     quoteHistory: input.quoteHistory || [],
+    quoteRequests: (input.quoteRequests || []).map((request) => ({
+      ...request,
+      items: request.items || [],
+      response: request.response
+        ? { ...request.response, lines: request.response.lines || [] }
+        : undefined
+    })),
+    selectedQuoteLines: input.selectedQuoteLines || {},
     purchaseOrders: input.purchaseOrders || []
   };
 }
@@ -229,6 +239,39 @@ export function saveDatabase(db: AppDatabase): void {
   }
 }
 
+export function createQuoteRequest(
+  db: AppDatabase,
+  input: Omit<QuoteRequestRecord, 'id' | 'createdAt' | 'sentAt' | 'status'> & { sentAt?: string }
+): { db: AppDatabase; quoteRequest: QuoteRequestRecord } {
+  const now = new Date().toISOString();
+  const quoteRequest: QuoteRequestRecord = {
+    ...input,
+    id: `quote_request_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: now,
+    sentAt: input.sentAt || now,
+    status: 'sent'
+  };
+  return {
+    db: { ...db, quoteRequests: [...db.quoteRequests, quoteRequest] },
+    quoteRequest
+  };
+}
+
+export function saveQuoteResponse(
+  db: AppDatabase,
+  quoteRequestId: string,
+  response: QuoteResponseRecord
+): AppDatabase {
+  return {
+    ...db,
+    quoteRequests: db.quoteRequests.map((request) =>
+      request.id === quoteRequestId
+        ? { ...request, status: 'responded' as const, response }
+        : request
+    )
+  };
+}
+
 export function getLastPurchase(product: Product) {
   if (!product.history || product.history.length === 0) return null;
   const validHistory = product.history.filter((entry) =>
@@ -284,12 +327,10 @@ export function recordFinalPurchase(
     (item) =>
       !item.supplierId ||
       item.desiredQuantity === undefined ||
-      item.desiredQuantity <= 0 ||
-      item.currentPrice === undefined ||
-      item.currentPrice < 0
+      item.desiredQuantity <= 0
   );
   if (invalidItem) {
-    throw new Error(`Informe fornecedor, quantidade final e preço negociado para ${invalidItem.productName}.`);
+    throw new Error(`Informe fornecedor e quantidade final para ${invalidItem.productName}.`);
   }
 
   const missingProduct = order.items.find((item) => !db.products.some((product) => product.id === item.productId));
@@ -308,7 +349,7 @@ export function recordFinalPurchase(
     unit: item.unit,
     quantityRequested: item.requestedQuantity ?? item.desiredQuantity,
     quantityBought: item.desiredQuantity as number,
-    pricePaid: item.currentPrice as number,
+    pricePaid: item.currentPrice,
     supplierId: item.supplierId as string,
     notes: item.notes
   }));
@@ -357,7 +398,7 @@ export function recordFinalPurchase(
     quantity: item.quantityBought,
     price: item.pricePaid,
     notes: [
-      'Compra finalizada após negociação',
+      item.pricePaid === undefined ? 'Compra finalizada sem preço informado' : 'Compra finalizada após negociação',
       item.notes?.trim()
     ].filter(Boolean).join(' | '),
     source: 'manual'
@@ -368,7 +409,7 @@ export function recordFinalPurchase(
     orderDate,
     recordedAt,
     weekLabel,
-    totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * item.pricePaid, 0),
+    totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * (item.pricePaid || 0), 0),
     items: purchaseItems
   };
 

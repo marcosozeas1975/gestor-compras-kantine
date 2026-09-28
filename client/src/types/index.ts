@@ -72,6 +72,58 @@ export interface QuoteHistoryEntry {
   source: 'manual' | 'imported';
 }
 
+export type QuoteRequestStatus = 'sent' | 'awaiting_response' | 'responded' | 'converted';
+export type QuoteResponseSource = 'manual' | 'text' | 'csv' | 'xlsx' | 'json' | 'pdf' | 'image-ocr';
+export type QuoteLineMatchStatus = 'matched' | 'ambiguous' | 'unmatched';
+
+export interface QuoteRequestItem {
+  productId: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  quantity: number;
+  notes?: string;
+}
+
+export interface QuoteResponseLine {
+  id: string;
+  productId?: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  requestedQuantity?: number;
+  quotedQuantity?: number;
+  unitPrice?: number;
+  totalPrice?: number;
+  notes?: string;
+  quoted: boolean;
+  matchStatus: QuoteLineMatchStatus;
+  confidence: number;
+}
+
+export interface QuoteResponseRecord {
+  id: string;
+  receivedAt: string;
+  source: QuoteResponseSource;
+  sourceFileName?: string;
+  rawText: string;
+  paymentCondition?: string;
+  paymentMethod?: string;
+  deliveryDeadline?: string;
+  notes?: string;
+  lines: QuoteResponseLine[];
+}
+
+export interface QuoteRequestRecord {
+  id: string;
+  supplierId: string;
+  orderDate: string;
+  createdAt: string;
+  sentAt?: string;
+  status: QuoteRequestStatus;
+  message: string;
+  items: QuoteRequestItem[];
+  response?: QuoteResponseRecord;
+}
+
 /** Registro imutável do pedido efetivamente realizado após negociação. */
 export interface PurchaseOrderRecord {
   id: string;
@@ -85,7 +137,7 @@ export interface PurchaseOrderRecord {
     unit: UnitOfMeasure;
     quantityRequested?: number;
     quantityBought: number;
-    pricePaid: number;
+    pricePaid?: number;
     supplierId: string;
     notes?: string;
   }>;
@@ -139,5 +191,8 @@ export interface AppDatabase {
   pendingProductSuggestions: PendingProductSuggestion[];
   supplierProductLinks: SupplierProductLink[];
   quoteHistory: QuoteHistoryEntry[];
+  quoteRequests: QuoteRequestRecord[];
+  /** Escolha atual do usuário: productId -> quote response line id. */
+  selectedQuoteLines: Record<string, string>;
   purchaseOrders: PurchaseOrderRecord[];
 }
