@@ -409,7 +409,7 @@ export function generateManagerCatalog(products: Product[]): WeeklyOrderExport {
   };
 }
 
-// Formata texto pronto para WhatsApp com a lista legível E o código compacto integrado
+// Formata texto linear pronto para WhatsApp, com a categoria em uma coluna própria.
 export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): string {
   const selectedItems = exportData.items.filter(
     (item) => (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || (item.notes && item.notes.trim().length > 0)
@@ -419,7 +419,7 @@ export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): st
     return `*Lista de Compras da Semana (${exportData.orderDate})*\nNenhum item marcado com quantidade.`;
   }
 
-  // Agrupa por categoria para leitura humana
+  // Agrupa por categoria, mas mantém todos os itens em linhas consecutivas.
   const groups: Record<string, typeof selectedItems> = {};
   selectedItems.forEach((item) => {
     if (!groups[item.category]) groups[item.category] = [];
@@ -428,21 +428,19 @@ export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): st
 
   let message = `🛒 *PEDIDO DA SEMANA - ${exportData.orderDate}*\n`;
   message += `Total de itens solicitados: ${selectedItems.length}\n\n`;
+  message += `*Categoria* | *Produto* | *Quantidade* | *Última compra* | *Observação*\n`;
 
   for (const [category, items] of Object.entries(groups)) {
-    message += `📂 *${category.toUpperCase()}*\n`;
     items.forEach((it) => {
       const qtdStr = it.desiredQuantity !== undefined ? `${it.desiredQuantity} ${it.unit}` : `(Verificar)`;
-      const lastQtd = it.lastPurchasedQuantity !== undefined ? ` [Última: ${it.lastPurchasedQuantity} ${it.unit}]` : '';
-      const notes = it.notes ? ` - Obs: ${it.notes}` : '';
-      message += `• *${it.productName}*: ${qtdStr}${lastQtd}${notes}\n`;
+      const lastQtd = it.lastPurchasedQuantity !== undefined ? `${it.lastPurchasedQuantity} ${it.unit}` : '—';
+      const notes = it.notes?.trim() || '—';
+      message += `• ${category} | ${it.productName} | ${qtdStr} | ${lastQtd} | ${notes}\n`;
     });
-    message += '\n';
   }
 
-  // Mantém a mensagem curta para que o botão "Enviar WhatsApp" funcione
-  // também no celular. O comprador pode colar este texto no app e o parser
-  // reconhece as linhas com "• Produto: quantidade unidade".
+  // O comprador pode colar este texto no app e o parser reconhece as linhas
+  // lineares com "• Categoria | Produto | quantidade unidade | ...".
   message += `_Enviado via App Lista de Compras_`;
 
   return message;
@@ -558,6 +556,48 @@ export function parsePastedOrderText(
     // Detecta linhas de produto com marcador "•" ou "-"
     if (l.startsWith('•') || l.startsWith('-') || l.startsWith('*•')) {
       const cleanLine = l.replace(/^[•\-\*]+\s*/, '').replace(/\*+/g, '');
+
+      // Formato linear novo: "Categoria | Produto | 25 KG | 20 KG | observação".
+      // A categoria vem em todas as linhas para que a mensagem permaneça tabular
+      // no WhatsApp, sem criar blocos separados por cabeçalho.
+      const linearParts = cleanLine.split('|').map((part) => part.trim());
+      if (linearParts.length >= 3) {
+        const [rawCategory, rawName, quantityCell, lastCell = '—', ...noteParts] = linearParts;
+        if (rawCategory && rawName && quantityCell) {
+          const qtdMatch = quantityCell.match(/^([\d.,]+)\s*([A-Za-zÇç]+)?/);
+          let desiredQuantity: number | undefined;
+          let unit = 'UN';
+
+          if (qtdMatch) {
+            const val = parseFloat(qtdMatch[1].replace(',', '.'));
+            if (!isNaN(val)) desiredQuantity = val;
+            if (qtdMatch[2]) unit = qtdMatch[2].toUpperCase();
+          }
+
+          const lastQtdMatch = lastCell.match(/^([\d.,]+)\s*([A-Za-zÇç]+)?/);
+          const parsedLastQuantity = lastQtdMatch
+            ? parseFloat(lastQtdMatch[1].replace(',', '.'))
+            : undefined;
+          const notes = noteParts.join(' | ').replace(/^—$/, '').trim();
+          const matchedProduct = existingProducts.find(
+            (p) => p.name.toLowerCase().trim() === rawName.toLowerCase().trim()
+          ) || existingProducts.find(
+            (p) => p.name.toLowerCase().includes(rawName.toLowerCase()) || rawName.toLowerCase().includes(p.name.toLowerCase())
+          );
+
+          items.push({
+            productId: matchedProduct?.id || `prod_text_${Date.now()}_${items.length}`,
+            productName: matchedProduct?.name || rawName,
+            category: matchedProduct?.category || rawCategory,
+            unit: (matchedProduct?.unit || unit) as any,
+            desiredQuantity,
+            lastPurchasedQuantity: parsedLastQuantity ?? (matchedProduct ? getLastPurchase(matchedProduct)?.quantityBought : undefined),
+            notes
+          });
+          continue;
+        }
+      }
+
       // Exemplo de formato: "Tomate Italiano: 25 KG [Última: 20 KG] - Obs: bem maduro"
       const colonIdx = cleanLine.indexOf(':');
       if (colonIdx > 0) {

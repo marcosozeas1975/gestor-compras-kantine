@@ -2151,8 +2151,9 @@ export default function Home() {
                 rows={6}
                 placeholder="Exemplo de texto enviado pela gerente:
 🛒 PEDIDO DA SEMANA - 2026-09-27
-• Tomate Italiano: 25 KG [Última: 20 KG] - Obs: bem maduro
-• Detergente Neutro 5L: 4 FD
+Categoria | Produto | Quantidade | Última compra | Observação
+• Hortifrúti | Tomate Italiano | 25 KG | 20 KG | bem maduro
+• Limpeza | Detergente Neutro 5L | 4 FD | — | —
 ...
 Ou simplesmente cole tudo o que ela enviou!"
                 value={pastedContent}

@@ -661,6 +661,9 @@ export default function ManagerChecklist() {
             <div className="text-base font-bold text-slate-900">
               {selectedCount} item(s) selecionados
             </div>
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              WhatsApp: Categoria | Produto | Quantidade | Última compra | Observação
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
