@@ -24,6 +24,7 @@ import {
   generateManagerCatalog,
   recordFinalPurchase,
   formatSupplierOrderForWhatsApp,
+  formatPurchaseConfirmationForWhatsApp,
   parsePastedOrderText,
   DEFAULT_CATEGORIES,
   getSupplierIdsForProduct,
@@ -629,6 +630,7 @@ export default function Home() {
     if (!purchaseConfirmation) return;
     try {
       const { db: purchaseDb, purchaseOrder } = recordFinalPurchase(db, purchaseConfirmation);
+      const supplier = supplierMap.get(purchaseConfirmation.supplierId);
       const purchasedKeys = new Set(
         purchaseConfirmation.items.map((item) => `${item.productId}:${item.supplierId}`)
       );
@@ -658,9 +660,18 @@ export default function Home() {
         setIsManualPurchaseModalOpen(false);
       }
       setPurchaseConfirmation(null);
-      toast.success(
-        `Compra de ${supplierMap.get(purchaseConfirmation.supplierId)?.name || 'fornecedor'} registrada com ${purchaseOrder.items.length} item(s).`
-      );
+
+      if (supplier) {
+        const message = formatPurchaseConfirmationForWhatsApp(supplier, purchaseOrder);
+        const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
+        const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
+        const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
+        const url = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
+        window.open(url, '_blank');
+        toast.success('Compra registrada e confirmação preparada no WhatsApp.');
+      } else {
+        toast.success('Compra registrada. Fornecedor não encontrado para abrir o WhatsApp.');
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a compra.');
     }
@@ -3339,7 +3350,7 @@ export default function Home() {
                 <div className="font-bold text-emerald-950">{supplierMap.get(purchaseConfirmation.supplierId)?.name || 'Fornecedor'}</div>
                 <div className="text-emerald-900/75">{purchaseConfirmation.source === 'manual' ? 'Compra manual' : 'Compra da semana'} • {purchaseConfirmation.date} • {purchaseConfirmation.items.length} item(s)</div>
               </div>
-              <p className="text-slate-600">Esta ação abastece o histórico de compras, o histórico de preços e marca a cotação correspondente como pedido emitido.</p>
+              <p className="text-slate-600">Esta ação abastece os históricos, marca a cotação como pedido emitido e abre uma confirmação com as quantidades e valores negociados no WhatsApp do fornecedor.</p>
               <div className="rounded-md border border-slate-200 divide-y divide-slate-100">
                 {purchaseConfirmation.items.map((item) => (
                   <div key={item.productId} className="flex items-center justify-between gap-2 px-3 py-2">
@@ -3355,7 +3366,7 @@ export default function Home() {
           )}
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={handleCancelPurchaseConfirmation} className="text-xs h-9">Voltar e ajustar</Button>
-            <Button type="button" size="sm" onClick={handleConfirmPurchase} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><CheckCircle className="w-4 h-4" /> Confirmar e registrar</Button>
+            <Button type="button" size="sm" onClick={handleConfirmPurchase} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><CheckCircle className="w-4 h-4" /> Confirmar, registrar e abrir WhatsApp</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

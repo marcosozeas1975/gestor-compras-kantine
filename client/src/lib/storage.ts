@@ -796,6 +796,44 @@ export function formatSupplierOrderForWhatsApp(
   return msg;
 }
 
+/** Formata a confirmação do pedido final negociado para o WhatsApp do fornecedor. */
+export function formatPurchaseConfirmationForWhatsApp(
+  supplier: Supplier,
+  purchaseOrder: PurchaseOrderRecord
+): string {
+  const contactName = supplier.contactName ? cleanWhatsAppValue(supplier.contactName) : '';
+  const orderDate = purchaseOrder.orderDate.split('-').reverse().join('/');
+  const purchaseLabel = purchaseOrder.source === 'manual' ? 'compra manual' : 'pedido da semana';
+  const currency = (value: number) => value.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  let msg = contactName
+    ? `Olá ${contactName}, tudo bem?\n\n`
+    : 'Olá, tudo bem?\n\n';
+  msg += 'CONFIRMAÇÃO DE PEDIDO DE COMPRAS\n\n';
+  msg += `Conforme negociação, confirmamos o ${purchaseLabel} de ${orderDate}:\n\n`;
+
+  purchaseOrder.items.forEach((item) => {
+    const productName = cleanWhatsAppValue(item.productName);
+    const quantity = item.quantityBought.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+    if (item.pricePaid !== undefined) {
+      const lineTotal = item.quantityBought * item.pricePaid;
+      msg += `- ${productName}: ${quantity} ${item.unit} × R$ ${currency(item.pricePaid)} / ${item.unit} = R$ ${currency(lineTotal)}\n`;
+    } else {
+      msg += `- ${productName}: ${quantity} ${item.unit} — valor não informado\n`;
+    }
+  });
+
+  msg += `\nTotal do pedido: R$ ${currency(purchaseOrder.totalAmount)}\n`;
+  if (purchaseOrder.items.some((item) => item.pricePaid === undefined)) {
+    msg += 'Há item(ns) sem valor informado; favor confirmar esses valores.\n';
+  }
+  msg += '\nFavor confirmar o recebimento, a previsão de entrega e a condição de pagamento. Obrigado!';
+  return msg;
+}
+
 export function getSupplierIdsForProduct(db: AppDatabase, productId: string): string[] {
   const product = db.products.find((item) => item.id === productId);
   const linked = db.supplierProductLinks
