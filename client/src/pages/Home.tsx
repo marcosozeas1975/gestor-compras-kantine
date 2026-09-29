@@ -76,7 +76,8 @@ import {
   Trophy,
   Clock3,
   CheckCircle2,
-  XCircle
+  XCircle,
+  RotateCcw
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -193,6 +194,7 @@ export default function Home() {
   const [manualPurchaseNotes, setManualPurchaseNotes] = useState('');
   const [manualPurchaseItems, setManualPurchaseItems] = useState<WeeklyOrderSelectionItem[]>([]);
   const [deletePurchaseTarget, setDeletePurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
+  const [reopenPurchaseTarget, setReopenPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
 
   // Modal de inclusão rápida de um produto em um fornecedor específico da semana.
   const [isWeeklyItemModalOpen, setIsWeeklyItemModalOpen] = useState(false);
@@ -708,6 +710,67 @@ export default function Home() {
     }
     setDeletePurchaseTarget(null);
     toast.success('Compra excluída e históricos gerados por ela revertidos.');
+  };
+
+  const handleReopenPurchase = () => {
+    if (!reopenPurchaseTarget) return;
+
+    const result = deletePurchaseOrder(db, reopenPurchaseTarget.id);
+    if (!result.purchaseOrder) {
+      toast.error('Não foi possível localizar este pedido para reabertura.');
+      setReopenPurchaseTarget(null);
+      return;
+    }
+
+    const reopenedOrder = result.purchaseOrder;
+    const newDb = result.db;
+    const productsAfterReopen = new Map(newDb.products.map((product) => [product.id, product]));
+    const reopenedItems: WeeklyOrderSelectionItem[] = reopenedOrder.items.map((item) => ({
+      productId: item.productId,
+      productName: item.productName,
+      category: productsAfterReopen.get(item.productId)?.category || 'Geral',
+      unit: item.unit,
+      selected: true,
+      requestedQuantity: item.quantityRequested,
+      desiredQuantity: item.quantityBought,
+      lastPurchasedQuantity: productsAfterReopen.get(item.productId)
+        ? getLastPurchase(productsAfterReopen.get(item.productId)!)?.quantityBought
+        : undefined,
+      currentPrice: item.pricePaid,
+      supplierId: item.supplierId,
+      notes: item.notes
+    }));
+
+    saveDatabase(newDb);
+    setDb(newDb);
+
+    if (reopenedOrder.source === 'manual') {
+      setManualPurchaseDate(reopenedOrder.orderDate);
+      setManualPurchaseSupplierId(reopenedOrder.supplierId || reopenedItems[0]?.supplierId || '');
+      setManualPurchaseProductSearch('');
+      setManualPurchaseProductId('');
+      setManualPurchaseQuantity('1');
+      setManualPurchasePrice('');
+      setManualPurchaseNotes('');
+      setManualPurchaseItems(reopenedItems);
+      setIsManualPurchaseModalOpen(true);
+      toast.info('Compra manual reaberta para edição. Ajuste os itens e feche novamente quando estiver pronta.');
+    } else {
+      if (currentOrder.items.length > 0 && currentOrder.date !== reopenedOrder.orderDate) {
+        toast.warning(`A lista ativa de ${currentOrder.date} foi substituída pela lista reaberta de ${reopenedOrder.orderDate}.`);
+      }
+      setCurrentOrder((previous) => {
+        const existingItems = previous.date === reopenedOrder.orderDate ? previous.items : [];
+        const existingKeys = new Set(existingItems.map((item) => `${item.productId}:${item.supplierId}`));
+        return {
+          date: reopenedOrder.orderDate,
+          items: [...existingItems, ...reopenedItems.filter((item) => !existingKeys.has(`${item.productId}:${item.supplierId}`))]
+        };
+      });
+      toast.info('Pedido da semana reaberto para edição. Ajuste os itens e feche novamente quando estiver pronto.');
+    }
+
+    setReopenPurchaseTarget(null);
   };
 
   const handleCancelPurchaseConfirmation = () => {
@@ -2974,6 +3037,15 @@ export default function Home() {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            onClick={() => setReopenPurchaseTarget(order)}
+                            className="h-8 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reabrir
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setDeletePurchaseTarget(order)}
                             className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50"
                           >
@@ -3367,6 +3439,32 @@ export default function Home() {
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={handleCancelPurchaseConfirmation} className="text-xs h-9">Voltar e ajustar</Button>
             <Button type="button" size="sm" onClick={handleConfirmPurchase} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><CheckCircle className="w-4 h-4" /> Confirmar, registrar e abrir WhatsApp</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: REABERTURA DE COMPRA */}
+      <Dialog open={Boolean(reopenPurchaseTarget)} onOpenChange={(open) => !open && setReopenPurchaseTarget(null)}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-blue-900">
+              <RotateCcw className="w-5 h-5 text-blue-600" /> Reabrir pedido para corrigir
+            </DialogTitle>
+          </DialogHeader>
+          {reopenPurchaseTarget && (
+            <div className="space-y-3 text-xs text-slate-600">
+              <p>
+                Você está reabrindo <strong>{reopenPurchaseTarget.items.length} item(s)</strong> de <strong>{supplierMap.get(reopenPurchaseTarget.supplierId || reopenPurchaseTarget.items[0]?.supplierId)?.name || 'fornecedor'}</strong>, registrado(s) em {reopenPurchaseTarget.orderDate}.
+              </p>
+              <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2.5 text-blue-900">
+                O registro atual será retirado dos históricos e os itens voltarão para edição. Depois dos ajustes, você poderá fechar o pedido novamente sem duplicar os históricos.
+              </div>
+              <p className="text-slate-500">A confirmação não será enviada automaticamente nesta etapa; ela só será gerada quando você fechar o pedido novamente.</p>
+            </div>
+          )}
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setReopenPurchaseTarget(null)} className="text-xs h-9">Cancelar</Button>
+            <Button type="button" size="sm" onClick={handleReopenPurchase} className="bg-blue-700 hover:bg-blue-800 text-white text-xs h-9 gap-1.5"><RotateCcw className="w-4 h-4" /> Reabrir pedido</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
