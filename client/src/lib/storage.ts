@@ -754,7 +754,17 @@ export function parsePastedOrderText(
   };
 }
 
-// Disparo de pedido formatado por fornecedor para WhatsApp
+// Remove marcadores de formatação que podem ser reinterpretados pelo WhatsApp
+// ou por clientes que renderizam Markdown ao copiar a mensagem.
+function cleanWhatsAppValue(value: string): string {
+  return value
+    .replace(/[\*_~`]/g, '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Disparo de cotação por fornecedor para WhatsApp
 export function formatSupplierOrderForWhatsApp(
   supplier: Supplier,
   items: Array<{
@@ -766,16 +776,18 @@ export function formatSupplierOrderForWhatsApp(
   }>,
   orderDate: string
 ): string {
-  const contactName = supplier.contactName?.trim();
+  const contactName = supplier.contactName ? cleanWhatsAppValue(supplier.contactName) : '';
   let msg = contactName
     ? `Olá ${contactName}, tudo bem?\n`
     : 'Olá, tudo bem?\n';
   msg += 'Favor enviar sua melhor proposta para os itens a seguir:\n\n';
 
   items.forEach((item) => {
-    msg += `- *${item.productName}*: ${item.quantity} ${item.unit}`;
-    if (item.notes) {
-      msg += ` - _${item.notes}_`;
+    const productName = cleanWhatsAppValue(item.productName);
+    const notes = item.notes ? cleanWhatsAppValue(item.notes) : '';
+    msg += `- ${productName}: ${item.quantity} ${item.unit}`;
+    if (notes) {
+      msg += ` - ${notes}`;
     }
     msg += '\n';
   });
