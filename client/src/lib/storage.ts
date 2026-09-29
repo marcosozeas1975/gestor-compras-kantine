@@ -149,7 +149,7 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
       source: 'purchase' as const
     }))
   );
-  const suppliers = (input.suppliers || IMPORTED_SUPPLIERS).map((supplier) => ({
+  const normalizeSupplier = (supplier: Supplier): Supplier => ({
     ...supplier,
     contactName: supplier.contactName?.trim() || undefined,
     email: supplier.email?.trim() || undefined,
@@ -157,11 +157,17 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     paymentCondition: supplier.paymentCondition?.trim() || undefined,
     paymentMethod: supplier.paymentMethod?.trim() || undefined,
     deliveryDeadline: supplier.deliveryDeadline?.trim() || undefined
-  }));
+  });
+  const suppliers = (input.suppliers || IMPORTED_SUPPLIERS).map(normalizeSupplier);
+  const activeSupplierIds = new Set(suppliers.map((supplier) => supplier.id));
+  const archivedSuppliers = (input.archivedSuppliers || [])
+    .filter((supplier) => !activeSupplierIds.has(supplier.id))
+    .map(normalizeSupplier);
   return {
     dataVersion: input.dataVersion || IMPORTED_DATA_VERSION,
     products,
     suppliers,
+    archivedSuppliers,
     categories: input.categories || DEFAULT_CATEGORIES,
     pendingProductSuggestions: input.pendingProductSuggestions || [],
     supplierProductLinks,
@@ -238,6 +244,49 @@ export function saveDatabase(db: AppDatabase): void {
   } catch (err) {
     console.error('Erro ao salvar no localStorage', err);
   }
+}
+
+/** Remove um fornecedor do cadastro ativo sem apagar compras, cotações ou históricos antigos. */
+export function removeSupplierFromCatalog(
+  db: AppDatabase,
+  supplierId: string
+): { db: AppDatabase; supplier?: Supplier } {
+  const supplier = db.suppliers.find((item) => item.id === supplierId);
+  if (!supplier) return { db };
+
+  const archivedSuppliers = [
+    ...(db.archivedSuppliers || []).filter((item) => item.id !== supplierId),
+    supplier
+  ];
+  const selectedLineIds = new Set(
+    db.quoteRequests
+      .filter((request) => request.supplierId === supplierId)
+      .flatMap((request) => request.response?.lines.map((line) => line.id) || [])
+  );
+
+  const newDb: AppDatabase = {
+    ...db,
+    suppliers: db.suppliers.filter((item) => item.id !== supplierId),
+    archivedSuppliers,
+    products: db.products.map((product) => ({
+      ...product,
+      supplierIds: product.supplierIds.filter((id) => id !== supplierId),
+      defaultSupplierId: product.defaultSupplierId === supplierId ? undefined : product.defaultSupplierId
+    })),
+    pendingProductSuggestions: db.pendingProductSuggestions
+      .map((suggestion) => ({
+        ...suggestion,
+        supplierIds: suggestion.supplierIds.filter((id) => id !== supplierId)
+      }))
+      .filter((suggestion) => suggestion.supplierIds.length > 0),
+    supplierProductLinks: db.supplierProductLinks.filter((link) => link.supplierId !== supplierId),
+    // Cotacoes, compras e historicos permanecem para auditoria; apenas a selecao ativa e limpa.
+    selectedQuoteLines: Object.fromEntries(
+      Object.entries(db.selectedQuoteLines).filter(([, lineId]) => !selectedLineIds.has(lineId))
+    )
+  };
+
+  return { db: newDb, supplier };
 }
 
 export function createQuoteRequest(

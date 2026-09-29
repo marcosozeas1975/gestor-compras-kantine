@@ -193,6 +193,8 @@ export interface AppDatabase {
   dataVersion?: string;
   products: Product[];
   suppliers: Supplier[];
+  /** Fornecedores removidos do cadastro ativo, preservados apenas para identificar históricos antigos. */
+  archivedSuppliers: Supplier[];
   categories: string[];
   pendingProductSuggestions: PendingProductSuggestion[];
   supplierProductLinks: SupplierProductLink[];

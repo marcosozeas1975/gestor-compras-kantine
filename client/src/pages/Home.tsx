@@ -32,7 +32,8 @@ import {
   createSuggestionExport,
   createQuoteRequest,
   saveQuoteResponse,
-  deletePurchaseOrder
+  deletePurchaseOrder,
+  removeSupplierFromCatalog
 } from '../lib/storage';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
@@ -194,6 +195,7 @@ export default function Home() {
   const [manualPurchaseNotes, setManualPurchaseNotes] = useState('');
   const [manualPurchaseItems, setManualPurchaseItems] = useState<WeeklyOrderSelectionItem[]>([]);
   const [deletePurchaseTarget, setDeletePurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
+  const [deleteSupplierTarget, setDeleteSupplierTarget] = useState<Supplier | null>(null);
   const [reopenPurchaseTarget, setReopenPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
 
   // Modal de inclusão rápida de um produto em um fornecedor específico da semana.
@@ -274,9 +276,10 @@ export default function Home() {
   // Mapa de fornecedores para acesso rápido
   const supplierMap = useMemo(() => {
     const map = new Map<string, Supplier>();
+    (db.archivedSuppliers || []).forEach((supplier) => map.set(supplier.id, supplier));
     db.suppliers.forEach((s) => map.set(s.id, s));
     return map;
-  }, [db.suppliers]);
+  }, [db.archivedSuppliers, db.suppliers]);
 
   // Mapa de produtos para acesso rápido
   const productMap = useMemo(() => {
@@ -1634,27 +1637,29 @@ export default function Home() {
     }
   };
 
-  // Excluir fornecedor
+  // Abre a confirmação antes de remover um fornecedor do cadastro ativo.
   const handleDeleteSupplier = (supplierId: string) => {
-    if (!confirm('Deseja remover este fornecedor?')) return;
-    const newDb: AppDatabase = {
-      ...db,
-      suppliers: db.suppliers.filter((s) => s.id !== supplierId),
-      products: db.products.map((product) => ({
-        ...product,
-        supplierIds: product.supplierIds.filter((id) => id !== supplierId),
-        defaultSupplierId: product.defaultSupplierId === supplierId ? undefined : product.defaultSupplierId
-      })),
-      pendingProductSuggestions: db.pendingProductSuggestions.map((suggestion) => ({
-        ...suggestion,
-        supplierIds: suggestion.supplierIds.filter((id) => id !== supplierId)
-      })).filter((suggestion) => suggestion.supplierIds.length > 0),
-      supplierProductLinks: db.supplierProductLinks.filter((link) => link.supplierId !== supplierId),
-      quoteHistory: db.quoteHistory.filter((quote) => quote.supplierId !== supplierId)
-    };
-    saveDatabase(newDb);
-    setDb(newDb);
-    toast.info('Fornecedor removido.');
+    const supplier = db.suppliers.find((item) => item.id === supplierId);
+    if (supplier) setDeleteSupplierTarget(supplier);
+  };
+
+  const handleConfirmDeleteSupplier = () => {
+    if (!deleteSupplierTarget) return;
+    const result = removeSupplierFromCatalog(db, deleteSupplierTarget.id);
+    if (!result.supplier) {
+      toast.error('Não foi possível localizar este fornecedor.');
+      setDeleteSupplierTarget(null);
+      return;
+    }
+
+    saveDatabase(result.db);
+    setDb(result.db);
+    setCurrentOrder((previous) => ({
+      ...previous,
+      items: previous.items.map((item) => item.supplierId === deleteSupplierTarget.id ? { ...item, supplierId: '' } : item)
+    }));
+    setDeleteSupplierTarget(null);
+    toast.info(`Fornecedor "${result.supplier.name}" removido do cadastro. Históricos antigos foram preservados.`);
   };
 
   const handleExportPendingSuggestions = () => {
@@ -2979,10 +2984,10 @@ export default function Home() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDeleteSupplier(supplier.id)}
-                                className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                className="h-7 px-2 text-[11px] text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                                 title="Excluir fornecedor"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
                               </Button>
                             </div>
                           </td>
@@ -3484,6 +3489,40 @@ export default function Home() {
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setDeletePurchaseTarget(null)} className="text-xs h-9">Cancelar</Button>
             <Button type="button" size="sm" onClick={handleDeletePurchase} className="bg-rose-700 hover:bg-rose-800 text-white text-xs h-9 gap-1.5"><Trash2 className="w-4 h-4" /> Excluir e reverter histórico</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: EXCLUSÃO DE FORNECEDOR */}
+      <Dialog open={Boolean(deleteSupplierTarget)} onOpenChange={(open) => !open && setDeleteSupplierTarget(null)}>
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-rose-900">
+              <Trash2 className="w-5 h-5 text-rose-600" /> Remover fornecedor do cadastro?
+            </DialogTitle>
+          </DialogHeader>
+          {deleteSupplierTarget && (
+            <div className="space-y-3 text-xs text-slate-600">
+              <p>
+                Você está removendo <strong>{deleteSupplierTarget.name}</strong> da lista de fornecedores ativos.
+              </p>
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-950">
+                O cadastro e os vínculos atuais serão removidos das opções de uso. Compras, cotações e históricos antigos serão preservados e continuarão identificados pelo nome do fornecedor.
+              </div>
+              <div className="grid grid-cols-2 gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-[11px]">
+                <span>Produtos vinculados: <strong>{db.products.filter((product) => product.supplierIds.includes(deleteSupplierTarget.id)).length}</strong></span>
+                <span>Compras registradas: <strong>{db.purchaseOrders.filter((order) => order.supplierId === deleteSupplierTarget.id || order.items.some((item) => item.supplierId === deleteSupplierTarget.id)).length}</strong></span>
+                <span>Cotações históricas: <strong>{db.quoteHistory.filter((quote) => quote.supplierId === deleteSupplierTarget.id).length}</strong></span>
+                <span>Solicitações de cotação: <strong>{db.quoteRequests.filter((request) => request.supplierId === deleteSupplierTarget.id).length}</strong></span>
+              </div>
+              <p className="text-slate-500">Se for um duplicado, remova o cadastro que não deve mais aparecer nas novas listas. A operação não mescla automaticamente os dados entre fornecedores.</p>
+            </div>
+          )}
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setDeleteSupplierTarget(null)} className="text-xs h-9">Cancelar</Button>
+            <Button type="button" size="sm" onClick={handleConfirmDeleteSupplier} className="bg-rose-700 hover:bg-rose-800 text-white text-xs h-9 gap-1.5">
+              <Trash2 className="w-4 h-4" /> Remover do cadastro
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
