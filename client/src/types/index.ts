@@ -119,10 +119,14 @@ export interface QuoteRequestRecord {
   createdAt: string;
   sentAt?: string;
   status: QuoteRequestStatus;
+  /** Preenchido quando a resposta foi convertida em uma compra específica. */
+  convertedPurchaseOrderId?: string;
   message: string;
   items: QuoteRequestItem[];
   response?: QuoteResponseRecord;
 }
+
+export type PurchaseOrderSource = 'weekly' | 'manual';
 
 /** Registro imutável do pedido efetivamente realizado após negociação. */
 export interface PurchaseOrderRecord {
@@ -130,6 +134,8 @@ export interface PurchaseOrderRecord {
   orderDate: string;
   recordedAt: string;
   weekLabel: string;
+  supplierId?: string;
+  source?: PurchaseOrderSource;
   totalAmount: number;
   items: Array<{
     productId: string;

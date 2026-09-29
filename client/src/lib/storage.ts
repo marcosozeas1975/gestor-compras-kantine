@@ -4,6 +4,7 @@ import {
   Product,
   ProductSuggestionExport,
   PurchaseOrderRecord,
+  PurchaseOrderSource,
   QuoteHistoryEntry,
   QuoteRequestRecord,
   QuoteResponseRecord,
@@ -317,13 +318,22 @@ export function calculatePriceChange(currentPrice?: number, lastPrice?: number):
  */
 export function recordFinalPurchase(
   db: AppDatabase,
-  order: { date: string; items: WeeklyOrderSelectionItem[] }
+  order: { date: string; items: WeeklyOrderSelectionItem[]; supplierId?: string; source?: PurchaseOrderSource }
 ): { db: AppDatabase; purchaseOrder: PurchaseOrderRecord } {
+  if (!order.supplierId) {
+    throw new Error('Selecione um fornecedor para registrar esta compra.');
+  }
+
+  const supplierItems = order.items.filter((item) => item.supplierId === order.supplierId);
+  if (supplierItems.length === 0) {
+    throw new Error('A compra precisa ter ao menos um item deste fornecedor.');
+  }
+
   if (order.items.length === 0) {
     throw new Error('O pedido está vazio.');
   }
 
-  const invalidItem = order.items.find(
+  const invalidItem = supplierItems.find(
     (item) =>
       !item.supplierId ||
       item.desiredQuantity === undefined ||
@@ -333,17 +343,19 @@ export function recordFinalPurchase(
     throw new Error(`Informe fornecedor e quantidade final para ${invalidItem.productName}.`);
   }
 
-  const missingProduct = order.items.find((item) => !db.products.some((product) => product.id === item.productId));
+  const missingProduct = supplierItems.find((item) => !db.products.some((product) => product.id === item.productId));
   if (missingProduct) {
     throw new Error(`O produto ${missingProduct.productName} não existe mais no catálogo.`);
   }
 
   const orderDate = order.date || new Date().toISOString().split('T')[0];
-  const weekLabel = `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
+  const weekLabel = order.source === 'manual'
+    ? `Compra manual de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`
+    : `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
   const purchaseOrderId = `purchase_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const recordedAt = new Date().toISOString();
 
-  const purchaseItems = order.items.map((item) => ({
+  const purchaseItems = supplierItems.map((item) => ({
     productId: item.productId,
     productName: item.productName,
     unit: item.unit,
@@ -409,6 +421,8 @@ export function recordFinalPurchase(
     orderDate,
     recordedAt,
     weekLabel,
+    supplierId: order.supplierId,
+    source: order.source || 'weekly',
     totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * (item.pricePaid || 0), 0),
     items: purchaseItems
   };
@@ -419,6 +433,54 @@ export function recordFinalPurchase(
     supplierProductLinks: updatedLinks,
     quoteHistory: [...db.quoteHistory, ...purchaseQuotes],
     purchaseOrders: [...db.purchaseOrders, purchaseOrder]
+  };
+
+  return { db: newDb, purchaseOrder };
+}
+
+/** Remove uma compra registrada e desfaz apenas os históricos criados por ela. */
+export function deletePurchaseOrder(
+  db: AppDatabase,
+  purchaseOrderId: string
+): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord } {
+  const purchaseOrder = db.purchaseOrders.find((order) => order.id === purchaseOrderId);
+  if (!purchaseOrder) return { db };
+
+  const convertedRequestIds = new Set(
+    db.quoteRequests
+      .filter((request) => request.convertedPurchaseOrderId === purchaseOrderId)
+      .map((request) => request.id)
+  );
+  const convertedLineIds = new Set(
+    db.quoteRequests
+      .filter((request) => convertedRequestIds.has(request.id))
+      .flatMap((request) => request.response?.lines
+        .map((line) => line.id)
+        .filter((lineId) => Object.values(db.selectedQuoteLines).includes(lineId)) || [])
+  );
+
+  const newDb: AppDatabase = {
+    ...db,
+    products: db.products.map((product) => ({
+      ...product,
+      history: product.history.filter((entry) =>
+        entry.purchaseOrderId !== purchaseOrderId && !entry.id.startsWith(`${purchaseOrderId}_`)
+      )
+    })),
+    quoteHistory: db.quoteHistory.filter((quote) => !quote.id.startsWith(`${purchaseOrderId}_`)),
+    quoteRequests: db.quoteRequests.map((request) =>
+      request.convertedPurchaseOrderId === purchaseOrderId
+        ? {
+            ...request,
+            status: request.response ? 'responded' as const : 'sent' as const,
+            convertedPurchaseOrderId: undefined
+          }
+        : request
+    ),
+    selectedQuoteLines: Object.fromEntries(
+      Object.entries(db.selectedQuoteLines).filter(([, lineId]) => !convertedLineIds.has(lineId))
+    ),
+    purchaseOrders: db.purchaseOrders.filter((order) => order.id !== purchaseOrderId)
   };
 
   return { db: newDb, purchaseOrder };

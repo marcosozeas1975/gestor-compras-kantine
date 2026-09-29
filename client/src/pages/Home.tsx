@@ -10,6 +10,7 @@ import {
   QuoteResponseLine,
   QuoteResponseRecord,
   QuoteResponseSource,
+  PurchaseOrderRecord,
   WeeklyOrderExport,
   WeeklyOrderSelectionItem,
   UnitOfMeasure
@@ -29,7 +30,8 @@ import {
   normalizeDatabase,
   createSuggestionExport,
   createQuoteRequest,
-  saveQuoteResponse
+  saveQuoteResponse,
+  deletePurchaseOrder
 } from '../lib/storage';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
@@ -64,6 +66,8 @@ import {
   Trash2,
   FolderSync,
   ClipboardPaste,
+  CalendarPlus,
+  ListChecks,
   FileCode,
   Sparkles,
   ScanText,
@@ -167,6 +171,33 @@ export default function Home() {
   const [quoteDeliveryDeadline, setQuoteDeliveryDeadline] = useState('');
   const [quoteResponseNotes, setQuoteResponseNotes] = useState('');
   const [isRecognizingQuote, setIsRecognizingQuote] = useState(false);
+
+  // Fechamento por fornecedor e compras manuais independentes da gerente.
+  const [purchaseConfirmation, setPurchaseConfirmation] = useState<{
+    supplierId: string;
+    items: WeeklyOrderSelectionItem[];
+    date: string;
+    source: 'weekly' | 'manual';
+  } | null>(null);
+  const [isManualPurchaseModalOpen, setIsManualPurchaseModalOpen] = useState(false);
+  const [manualPurchaseDate, setManualPurchaseDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [manualPurchaseSupplierId, setManualPurchaseSupplierId] = useState('');
+  const [manualPurchaseProductSearch, setManualPurchaseProductSearch] = useState('');
+  const [manualPurchaseProductId, setManualPurchaseProductId] = useState('');
+  const [manualPurchaseQuantity, setManualPurchaseQuantity] = useState('1');
+  const [manualPurchasePrice, setManualPurchasePrice] = useState('');
+  const [manualPurchaseNotes, setManualPurchaseNotes] = useState('');
+  const [manualPurchaseItems, setManualPurchaseItems] = useState<WeeklyOrderSelectionItem[]>([]);
+  const [deletePurchaseTarget, setDeletePurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
+
+  // Modal de inclusão rápida de um produto em um fornecedor específico da semana.
+  const [isWeeklyItemModalOpen, setIsWeeklyItemModalOpen] = useState(false);
+  const [weeklyItemSupplierId, setWeeklyItemSupplierId] = useState('');
+  const [weeklyItemProductSearch, setWeeklyItemProductSearch] = useState('');
+  const [weeklyItemProductId, setWeeklyItemProductId] = useState('');
+  const [weeklyItemQuantity, setWeeklyItemQuantity] = useState('1');
+  const [weeklyItemPrice, setWeeklyItemPrice] = useState('');
+  const [weeklyItemNotes, setWeeklyItemNotes] = useState('');
 
   // Estado do Pedido da Semana ativo
   const [currentOrder, setCurrentOrder] = useState<{
@@ -467,18 +498,129 @@ export default function Home() {
     toast.success(`${product.name} adicionado ao pedido!`);
   };
 
-  // Gravar a compra da semana no histórico permanente do app local
-  const handleCommitWeeklyPurchase = () => {
-    if (currentOrder.items.length === 0) {
-      toast.warning('O pedido está vazio.');
+  const openWeeklyItemModal = (supplierId = '') => {
+    setWeeklyItemSupplierId(supplierId);
+    setWeeklyItemProductSearch('');
+    setWeeklyItemProductId('');
+    setWeeklyItemQuantity('1');
+    setWeeklyItemPrice('');
+    setWeeklyItemNotes('');
+    setIsWeeklyItemModalOpen(true);
+  };
+
+  const addItemToWeeklyOrder = () => {
+    const product = productMap.get(weeklyItemProductId);
+    const quantity = parseFloat(weeklyItemQuantity.replace(',', '.'));
+    if (!weeklyItemSupplierId) {
+      toast.error('Selecione o fornecedor que receberá este item.');
       return;
     }
+    if (!product) {
+      toast.error('Selecione um produto do catálogo.');
+      return;
+    }
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      toast.error('Informe uma quantidade maior que zero.');
+      return;
+    }
+    if (currentOrder.items.some((item) => item.productId === product.id)) {
+      toast.warning('Este produto já está na compra da semana. Edite a linha existente para trocar fornecedor ou quantidade.');
+      return;
+    }
+    const last = getLastPurchase(product);
+    const price = weeklyItemPrice.trim() ? parseBrazilianNumber(weeklyItemPrice) : last?.pricePaid;
+    const newItem: WeeklyOrderSelectionItem = {
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+      unit: product.unit,
+      selected: true,
+      requestedQuantity: quantity,
+      desiredQuantity: quantity,
+      lastPurchasedQuantity: last?.quantityBought,
+      currentPrice: price,
+      supplierId: weeklyItemSupplierId,
+      notes: weeklyItemNotes.trim()
+    };
+    setCurrentOrder((previous) => ({ ...previous, items: [...previous.items, newItem] }));
+    setIsWeeklyItemModalOpen(false);
+    toast.success(`${product.name} adicionado à compra da semana.`);
+  };
+
+  const openManualPurchaseModal = () => {
+    setManualPurchaseDate(new Date().toISOString().split('T')[0]);
+    setManualPurchaseSupplierId('');
+    setManualPurchaseProductSearch('');
+    setManualPurchaseProductId('');
+    setManualPurchaseQuantity('1');
+    setManualPurchasePrice('');
+    setManualPurchaseNotes('');
+    setManualPurchaseItems([]);
+    setIsManualPurchaseModalOpen(true);
+  };
+
+  const addItemToManualPurchase = () => {
+    const product = productMap.get(manualPurchaseProductId);
+    const quantity = parseFloat(manualPurchaseQuantity.replace(',', '.'));
+    if (!manualPurchaseSupplierId) {
+      toast.error('Selecione o fornecedor da compra manual.');
+      return;
+    }
+    if (!product) {
+      toast.error('Selecione um produto do catálogo.');
+      return;
+    }
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      toast.error('Informe uma quantidade maior que zero.');
+      return;
+    }
+    const last = getLastPurchase(product);
+    const price = manualPurchasePrice.trim() ? parseBrazilianNumber(manualPurchasePrice) : undefined;
+    const newItem: WeeklyOrderSelectionItem = {
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+      unit: product.unit,
+      selected: true,
+      requestedQuantity: quantity,
+      desiredQuantity: quantity,
+      lastPurchasedQuantity: last?.quantityBought,
+      currentPrice: price,
+      supplierId: manualPurchaseSupplierId,
+      notes: manualPurchaseNotes.trim()
+    };
+    setManualPurchaseItems((previous) => {
+      const existing = previous.some((item) => item.productId === product.id);
+      return existing
+        ? previous.map((item) => item.productId === product.id ? newItem : item)
+        : [...previous, newItem];
+    });
+    setManualPurchaseProductId('');
+    setManualPurchaseProductSearch('');
+    setManualPurchaseQuantity('1');
+    setManualPurchasePrice('');
+    setManualPurchaseNotes('');
+  };
+
+  const requestPurchaseConfirmation = (
+    supplierId: string,
+    items: WeeklyOrderSelectionItem[],
+    date: string,
+    source: 'weekly' | 'manual'
+  ) => {
+    if (!supplierId || items.length === 0) {
+      toast.warning('Selecione um fornecedor com pelo menos um item.');
+      return;
+    }
+    setPurchaseConfirmation({ supplierId, items, date, source });
+  };
+
+  const handleConfirmPurchase = () => {
+    if (!purchaseConfirmation) return;
     try {
-      const { db: purchaseDb, purchaseOrder } = recordFinalPurchase(db, currentOrder);
-      const selectedProducts = new Set(
-        currentOrder.items
-          .filter((item) => item.supplierId)
-          .map((item) => `${item.productId}:${item.supplierId}`)
+      const { db: purchaseDb, purchaseOrder } = recordFinalPurchase(db, purchaseConfirmation);
+      const purchasedKeys = new Set(
+        purchaseConfirmation.items.map((item) => `${item.productId}:${item.supplierId}`)
       );
       const newDb = {
         ...purchaseDb,
@@ -486,23 +628,102 @@ export default function Home() {
           const wasConverted = request.response?.lines.some((line) =>
             line.productId &&
             db.selectedQuoteLines[line.productId] === line.id &&
-            selectedProducts.has(`${line.productId}:${request.supplierId}`)
+            purchasedKeys.has(`${line.productId}:${request.supplierId}`)
           );
-          return wasConverted ? { ...request, status: 'converted' as const } : request;
+          return wasConverted
+            ? { ...request, status: 'converted' as const, convertedPurchaseOrderId: purchaseOrder.id }
+            : request;
         })
       };
       saveDatabase(newDb);
       setDb(newDb);
-      setCurrentOrder({
-        date: new Date().toISOString().split('T')[0],
-        items: []
-      });
+
+      if (purchaseConfirmation.source === 'weekly') {
+        setCurrentOrder((previous) => ({
+          ...previous,
+          items: previous.items.filter((item) => !purchasedKeys.has(`${item.productId}:${item.supplierId}`))
+        }));
+      } else {
+        setManualPurchaseItems([]);
+        setIsManualPurchaseModalOpen(false);
+      }
+      setPurchaseConfirmation(null);
       toast.success(
-        `Compra registrada: ${purchaseOrder.items.length} item(s), total de R$ ${purchaseOrder.totalAmount.toFixed(2)}. Históricos abastecidos.`
+        `Compra de ${supplierMap.get(purchaseConfirmation.supplierId)?.name || 'fornecedor'} registrada com ${purchaseOrder.items.length} item(s).`
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a compra final.');
+      toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a compra.');
     }
+  };
+
+  const handleDeletePurchase = () => {
+    if (!deletePurchaseTarget) return;
+    const result = deletePurchaseOrder(db, deletePurchaseTarget.id);
+    const newDb = result.db;
+    saveDatabase(newDb);
+    setDb(newDb);
+    if (result.purchaseOrder?.source !== 'manual' && result.purchaseOrder?.orderDate === currentOrder.date) {
+      const currentIds = new Set(currentOrder.items.map((item) => item.productId));
+      const productsAfterDelete = new Map(newDb.products.map((product) => [product.id, product]));
+      const restoredItems: WeeklyOrderSelectionItem[] = result.purchaseOrder.items
+        .filter((item) => !currentIds.has(item.productId))
+        .map((item) => ({
+          productId: item.productId,
+          productName: item.productName,
+          category: productsAfterDelete.get(item.productId)?.category || 'Geral',
+          unit: item.unit,
+          selected: true,
+          requestedQuantity: item.quantityRequested,
+          desiredQuantity: item.quantityBought,
+          lastPurchasedQuantity: productsAfterDelete.get(item.productId) ? getLastPurchase(productsAfterDelete.get(item.productId)!)?.quantityBought : undefined,
+          currentPrice: item.pricePaid,
+          supplierId: item.supplierId,
+          notes: item.notes
+        }));
+      if (restoredItems.length > 0) {
+        setCurrentOrder((previous) => ({ ...previous, items: [...previous.items, ...restoredItems] }));
+        toast.info('Os itens da compra semanal voltaram para a lista de pendências.');
+      }
+    }
+    setDeletePurchaseTarget(null);
+    toast.success('Compra excluída e históricos gerados por ela revertidos.');
+  };
+
+  const handleCancelPurchaseConfirmation = () => {
+    const source = purchaseConfirmation?.source;
+    setPurchaseConfirmation(null);
+    if (source === 'manual') setIsManualPurchaseModalOpen(true);
+  };
+
+  const buildPendingWeeklyListText = () => {
+    const lines = pendingWeeklyItems
+      .filter((item) => item.desiredQuantity !== undefined && item.desiredQuantity > 0)
+      .map((item) => `• ${item.category} | ${item.productName} | ${item.desiredQuantity} ${item.unit}`);
+    return [
+      `🛒 *PENDÊNCIAS DE COMPRA - ${currentOrder.date}*`,
+      'Categoria | Produto | Quantidade',
+      ...lines,
+      '',
+      '_Itens ainda não fechados por fornecedor via Lista de Compras_'
+    ].join('\n');
+  };
+
+  const handleCopyPendingWeeklyList = async () => {
+    if (pendingWeeklyItems.length === 0) return;
+    await navigator.clipboard.writeText(buildPendingWeeklyListText());
+    toast.success('Lista de pendências copiada.');
+  };
+
+  const handleDownloadPendingWeeklyList = () => {
+    if (pendingWeeklyItems.length === 0) return;
+    const blob = new Blob([buildPendingWeeklyListText()], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `pendencias_compras_${currentOrder.date}.txt`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success('Lista de pendências baixada.');
   };
 
   // Agrupamento do pedido atual por fornecedor para disparo de WhatsApp
@@ -530,6 +751,47 @@ export default function Home() {
       };
     });
   }, [currentOrder.items, db, supplierMap]);
+
+  // Para o fechamento, cada item pertence a um único fornecedor escolhido.
+  // Isso é separado de ordersBySupplier, que continua enviando cotações a todos
+  // os fornecedores históricos vinculados ao produto.
+  const purchaseGroupsBySupplier = useMemo(() => {
+    const grouped = new Map<string, WeeklyOrderSelectionItem[]>();
+    currentOrder.items.forEach((item) => {
+      if (!item.supplierId) return;
+      const items = grouped.get(item.supplierId) || [];
+      items.push(item);
+      grouped.set(item.supplierId, items);
+    });
+    return Array.from(grouped.entries()).map(([supplierId, items]) => ({
+      supplier: supplierMap.get(supplierId),
+      supplierId,
+      items
+    })).filter((group) => group.supplier);
+  }, [currentOrder.items, supplierMap]);
+
+  const pendingWeeklyItems = useMemo(
+    () => currentOrder.items,
+    [currentOrder.items]
+  );
+
+  const manualPurchaseProductOptions = useMemo(() => {
+    const query = manualPurchaseProductSearch.trim().toLowerCase();
+    if (!query) return db.products.slice(0, 80);
+    return db.products.filter((product) =>
+      `${product.name} ${product.category}`.toLowerCase().includes(query)
+    ).slice(0, 80);
+  }, [db.products, manualPurchaseProductSearch]);
+
+  const weeklyItemProductOptions = useMemo(() => {
+    const query = weeklyItemProductSearch.trim().toLowerCase();
+    const alreadyAdded = new Set(currentOrder.items.map((item) => item.productId));
+    const products = db.products.filter((product) => !alreadyAdded.has(product.id));
+    if (!query) return products.slice(0, 80);
+    return products.filter((product) =>
+      `${product.name} ${product.category}`.toLowerCase().includes(query)
+    ).slice(0, 80);
+  }, [currentOrder.items, db.products, weeklyItemProductSearch]);
 
   const upsertQuoteRequest = (supplier: Supplier, items: WeeklyOrderSelectionItem[], message: string): QuoteRequestRecord | null => {
     if (supplier.id === 'sem_fornecedor') {
@@ -1562,26 +1824,25 @@ export default function Home() {
                     </Badge>
                   </div>
                   <CardDescription className="text-xs text-slate-500 mt-0.5">
-                    Data de referência: <strong>{currentOrder.date}</strong> • Ajuste quantidade, fornecedor e preço após negociar; depois registre a compra final.
+                    Data de referência: <strong>{currentOrder.date}</strong> • Feche cada fornecedor separadamente; itens não fechados permanecem como pendência.
                   </CardDescription>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="text-right mr-2">
-                    <span className="text-[11px] text-slate-500 block">Total Final</span>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="text-right mr-1">
+                    <span className="text-[11px] text-slate-500 block">Total estimado pendente</span>
                     <span className="text-base font-bold text-slate-900">
                       R$ {totalOrderEstimated.toFixed(2)}
                     </span>
                   </div>
-
                   <Button
-                    onClick={handleCommitWeeklyPurchase}
-                    disabled={currentOrder.items.length === 0}
+                    type="button"
+                    onClick={openManualPurchaseModal}
                     size="sm"
-                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 h-9 shadow-xs"
+                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs gap-1.5 h-9 shadow-xs"
                   >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Registrar Compra Final</span>
+                    <CalendarPlus className="w-4 h-4" />
+                    <span>Nova compra manual</span>
                   </Button>
                 </div>
               </CardHeader>
@@ -1768,7 +2029,138 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            {/* Bloco 3: Disparo de Pedidos por Fornecedor (WhatsApp) */}
+            {/* Bloco 3: fechamento individual por fornecedor */}
+            {currentOrder.items.length > 0 && (
+              <div className="space-y-4">
+                <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs">
+                  <CardHeader className="pb-3 border-b border-emerald-100">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-base text-emerald-950 flex items-center gap-2">
+                          <CheckCircle className="w-5 h-5 text-emerald-700" />
+                          Fechar compras por fornecedor
+                        </CardTitle>
+                        <CardDescription className="text-xs text-emerald-900/75 mt-1">
+                          Cada fornecedor tem sua própria negociação e seu próprio desfecho. Ao fechar, os itens saem desta lista e entram no histórico.
+                        </CardDescription>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => openWeeklyItemModal()}
+                        className="h-9 text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Adicionar item à semana
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-3 space-y-3">
+                    {purchaseGroupsBySupplier.length === 0 && (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-xs text-amber-900">
+                        Selecione um fornecedor nas linhas acima para liberar o fechamento desta compra.
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      {purchaseGroupsBySupplier.map(({ supplierId, supplier, items }) => {
+                        const groupTotal = items.reduce((total, item) => total + (item.desiredQuantity || 0) * (item.currentPrice || 0), 0);
+                        return (
+                          <div key={supplierId} className="rounded-lg border border-emerald-200 bg-white p-3 space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="text-sm font-bold text-slate-900">{supplier?.name}</div>
+                                <div className="text-[11px] text-slate-500">{items.length} item(s) • negociação independente</div>
+                              </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => requestPurchaseConfirmation(supplierId, items, currentOrder.date, 'weekly')}
+                                className="h-8 text-[11px] gap-1 bg-emerald-700 hover:bg-emerald-800 text-white"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Fechar compra
+                              </Button>
+                            </div>
+                            <div className="divide-y divide-slate-100 rounded-md border border-slate-100">
+                              {items.map((item) => (
+                                <div key={item.productId} className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-slate-800 truncate">{item.productName}</div>
+                                    <div className="text-[11px] text-slate-500">{item.desiredQuantity} {item.unit}{item.currentPrice !== undefined ? ` • R$ ${item.currentPrice.toFixed(2)}` : ' • sem preço'}</div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleRemoveOrderItem(item.productId)}
+                                    className="h-7 w-7 p-0 shrink-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                    title="Remover item da compra semanal"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500">
+                              <span>Total informado</span>
+                              <strong className="text-slate-800">R$ {groupTotal.toFixed(2)}</strong>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-slate-200 bg-white shadow-xs">
+                  <CardHeader className="pb-3 border-b border-slate-100">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-sm text-slate-900 flex items-center gap-2">
+                          <ListChecks className="w-4 h-4 text-blue-600" />
+                          Pendências de compra
+                        </CardTitle>
+                        <CardDescription className="text-xs mt-1">
+                          Lista sem fornecedor ou sugestão, no mesmo formato da demanda da gerente. Ela diminui conforme cada compra é fechada.
+                        </CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={handleCopyPendingWeeklyList} className="h-8 text-[11px] gap-1.5">
+                          <Copy className="w-3.5 h-3.5" /> Copiar lista
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" onClick={handleDownloadPendingWeeklyList} className="h-8 text-[11px] gap-1.5">
+                          <Download className="w-3.5 h-3.5" /> Baixar TXT
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-2.5">Categoria</th>
+                            <th className="px-4 py-2.5">Produto</th>
+                            <th className="px-4 py-2.5 text-right">Quantidade</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {pendingWeeklyItems.map((item) => (
+                            <tr key={item.productId} className="hover:bg-slate-50">
+                              <td className="px-4 py-2 text-slate-600">{item.category}</td>
+                              <td className="px-4 py-2 font-semibold text-slate-800">{item.productName}</td>
+                              <td className="px-4 py-2 text-right font-bold text-slate-800">{item.desiredQuantity || '—'} {item.desiredQuantity ? item.unit : ''}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Bloco 4: Disparo de Pedidos por Fornecedor (WhatsApp) */}
             {currentOrder.items.length > 0 && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -2340,10 +2732,21 @@ export default function Home() {
                             {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            {order.items.length} item(s) • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
+                            {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : 'compra da semana'} • {supplierMap.get(order.supplierId || order.items[0]?.supplierId)?.name || 'fornecedor não informado'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
                           </p>
                         </div>
-                        <p className="text-sm font-bold text-emerald-800">R$ {order.totalAmount.toFixed(2)}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-emerald-800">R$ {order.totalAmount.toFixed(2)}</p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeletePurchaseTarget(order)}
+                            className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
+                          </Button>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {order.items.map((item) => (
@@ -2537,6 +2940,222 @@ export default function Home() {
           </div>
         )}
       </main>
+
+      {/* MODAL: INCLUIR ITEM NA COMPRA DA SEMANA */}
+      <Dialog open={isWeeklyItemModalOpen} onOpenChange={setIsWeeklyItemModalOpen}>
+        <DialogContent className="sm:max-w-[520px] max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
+              <Plus className="w-5 h-5 text-emerald-700" />
+              Adicionar item à compra da semana
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-1">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedor da compra</label>
+              <select
+                value={weeklyItemSupplierId}
+                onChange={(event) => setWeeklyItemSupplierId(event.target.value)}
+                className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800"
+              >
+                <option value="">Selecione o fornecedor</option>
+                {db.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Buscar produto</label>
+              <Input value={weeklyItemProductSearch} onChange={(event) => setWeeklyItemProductSearch(event.target.value)} placeholder="Digite nome ou categoria..." className="h-9 text-xs" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Produto</label>
+              <select
+                value={weeklyItemProductId}
+                onChange={(event) => setWeeklyItemProductId(event.target.value)}
+                className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800"
+              >
+                <option value="">Selecione o produto</option>
+                {weeklyItemProductOptions.map((product) => <option key={product.id} value={product.id}>{product.name} • {product.category}</option>)}
+              </select>
+              <p className="text-[10px] text-slate-500 mt-1">A lista mostra até 80 resultados; use a busca para localizar rapidamente um item.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Quantidade</label>
+                <Input type="number" min="0.01" step="any" value={weeklyItemQuantity} onChange={(event) => setWeeklyItemQuantity(event.target.value)} className="h-9 text-xs" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Preço negociado (opcional)</label>
+                <Input inputMode="decimal" value={weeklyItemPrice} onChange={(event) => setWeeklyItemPrice(event.target.value)} placeholder="0,00" className="h-9 text-xs" />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Observação (opcional)</label>
+              <Input value={weeklyItemNotes} onChange={(event) => setWeeklyItemNotes(event.target.value)} placeholder="Ex.: substituir item anterior" className="h-9 text-xs" />
+            </div>
+          </div>
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsWeeklyItemModalOpen(false)} className="text-xs h-9">Cancelar</Button>
+            <Button type="button" size="sm" onClick={addItemToWeeklyOrder} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5">
+              <Plus className="w-4 h-4" /> Adicionar à semana
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: NOVA COMPRA MANUAL */}
+      <Dialog open={isManualPurchaseModalOpen} onOpenChange={setIsManualPurchaseModalOpen}>
+        <DialogContent className="sm:max-w-[720px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
+              <CalendarPlus className="w-5 h-5 text-slate-800" />
+              Abrir compra manual
+            </DialogTitle>
+            <p className="text-xs text-slate-500">Use para qualquer compra fora da demanda da gerente. Você pode abrir quantas compras quiser na mesma semana.</p>
+          </DialogHeader>
+          <div className="space-y-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedor</label>
+                <select
+                  value={manualPurchaseSupplierId}
+                  onChange={(event) => {
+                    const supplierId = event.target.value;
+                    setManualPurchaseSupplierId(supplierId);
+                    setManualPurchaseItems((items) => items.map((item) => ({ ...item, supplierId })));
+                  }}
+                  className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800"
+                >
+                  <option value="">Selecione o fornecedor</option>
+                  {db.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Data da compra</label>
+                <Input type="date" value={manualPurchaseDate} onChange={(event) => setManualPurchaseDate(event.target.value)} className="h-9 text-xs" />
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+              <div className="text-xs font-semibold text-slate-800">Adicionar item</div>
+              <Input value={manualPurchaseProductSearch} onChange={(event) => setManualPurchaseProductSearch(event.target.value)} placeholder="Buscar produto por nome ou categoria..." className="h-9 text-xs bg-white" />
+              <select
+                value={manualPurchaseProductId}
+                onChange={(event) => setManualPurchaseProductId(event.target.value)}
+                className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800"
+              >
+                <option value="">Selecione o produto</option>
+                {manualPurchaseProductOptions.map((product) => <option key={product.id} value={product.id}>{product.name} • {product.category}</option>)}
+              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-end">
+                <div>
+                  <label className="text-[11px] text-slate-600 block mb-1">Quantidade</label>
+                  <Input type="number" min="0.01" step="any" value={manualPurchaseQuantity} onChange={(event) => setManualPurchaseQuantity(event.target.value)} className="h-8 text-xs bg-white" />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-600 block mb-1">Preço (opcional)</label>
+                  <Input inputMode="decimal" value={manualPurchasePrice} onChange={(event) => setManualPurchasePrice(event.target.value)} placeholder="0,00" className="h-8 text-xs bg-white" />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-600 block mb-1">Observação</label>
+                  <Input value={manualPurchaseNotes} onChange={(event) => setManualPurchaseNotes(event.target.value)} placeholder="Opcional" className="h-8 text-xs bg-white" />
+                </div>
+                <Button type="button" size="sm" onClick={addItemToManualPurchase} className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white">Adicionar</Button>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 overflow-hidden">
+              <div className="bg-white px-3 py-2 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-800">Itens desta compra ({manualPurchaseItems.length})</span>
+                <span className="text-[11px] text-slate-500">Fornecedor: {supplierMap.get(manualPurchaseSupplierId)?.name || 'não selecionado'}</span>
+              </div>
+              {manualPurchaseItems.length === 0 ? (
+                <div className="px-3 py-7 text-center text-xs text-slate-500">Adicione um ou mais itens acima.</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {manualPurchaseItems.map((item) => (
+                    <div key={item.productId} className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-center px-3 py-2">
+                      <div className="min-w-0"><div className="text-xs font-semibold text-slate-800 truncate">{item.productName}</div><div className="text-[10px] text-slate-500">{item.unit} • {item.category}</div></div>
+                      <Input type="number" min="0.01" step="any" value={item.desiredQuantity ?? ''} onChange={(event) => setManualPurchaseItems((items) => items.map((current) => current.productId === item.productId ? { ...current, desiredQuantity: parseFloat(event.target.value) || undefined } : current))} className="h-8 w-20 text-xs text-center" />
+                      <Input inputMode="decimal" value={item.currentPrice ?? ''} onChange={(event) => setManualPurchaseItems((items) => items.map((current) => current.productId === item.productId ? { ...current, currentPrice: event.target.value ? parseBrazilianNumber(event.target.value) : undefined } : current))} placeholder="sem preço" className="h-8 w-24 text-xs text-right" />
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setManualPurchaseItems((items) => items.filter((current) => current.productId !== item.productId))} className="h-7 w-7 p-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="w-3.5 h-3.5" /></Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsManualPurchaseModalOpen(false)} className="text-xs h-9">Cancelar</Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!manualPurchaseSupplierId || manualPurchaseItems.length === 0}
+              onClick={() => {
+                setIsManualPurchaseModalOpen(false);
+                requestPurchaseConfirmation(manualPurchaseSupplierId, manualPurchaseItems, manualPurchaseDate, 'manual');
+              }}
+              className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-9 gap-1.5"
+            >
+              <CheckCircle className="w-4 h-4" /> Revisar e registrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: CONFIRMAÇÃO DO FECHAMENTO */}
+      <Dialog open={Boolean(purchaseConfirmation)} onOpenChange={(open) => !open && handleCancelPurchaseConfirmation()}>
+        <DialogContent className="sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
+              <CheckCircle className="w-5 h-5 text-emerald-700" />
+              Confirmar registro da compra
+            </DialogTitle>
+          </DialogHeader>
+          {purchaseConfirmation && (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+                <div className="font-bold text-emerald-950">{supplierMap.get(purchaseConfirmation.supplierId)?.name || 'Fornecedor'}</div>
+                <div className="text-emerald-900/75">{purchaseConfirmation.source === 'manual' ? 'Compra manual' : 'Compra da semana'} • {purchaseConfirmation.date} • {purchaseConfirmation.items.length} item(s)</div>
+              </div>
+              <p className="text-slate-600">Esta ação abastece o histórico de compras, o histórico de preços e marca a cotação correspondente como pedido emitido.</p>
+              <div className="rounded-md border border-slate-200 divide-y divide-slate-100">
+                {purchaseConfirmation.items.map((item) => (
+                  <div key={item.productId} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <span className="font-semibold text-slate-800">{item.productName}</span>
+                    <span className="whitespace-nowrap text-slate-600">{item.desiredQuantity} {item.unit} • {item.currentPrice !== undefined ? `R$ ${item.currentPrice.toFixed(2)}` : 'sem preço'}</span>
+                  </div>
+                ))}
+              </div>
+              {purchaseConfirmation.items.some((item) => item.currentPrice === undefined) && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">Há item(ns) sem preço. Eles serão registrados como “sem preço” e poderão ser corrigidos em um novo lançamento.</div>
+              )}
+            </div>
+          )}
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={handleCancelPurchaseConfirmation} className="text-xs h-9">Voltar e ajustar</Button>
+            <Button type="button" size="sm" onClick={handleConfirmPurchase} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><CheckCircle className="w-4 h-4" /> Confirmar e registrar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: EXCLUSÃO DE COMPRA */}
+      <Dialog open={Boolean(deletePurchaseTarget)} onOpenChange={(open) => !open && setDeletePurchaseTarget(null)}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-rose-900"><Trash2 className="w-5 h-5 text-rose-600" /> Excluir compra registrada?</DialogTitle>
+          </DialogHeader>
+          {deletePurchaseTarget && (
+            <div className="space-y-3 text-xs text-slate-600">
+              <p>Você está prestes a excluir <strong>{deletePurchaseTarget.items.length} item(s)</strong> de <strong>{supplierMap.get(deletePurchaseTarget.supplierId || deletePurchaseTarget.items[0]?.supplierId)?.name || 'fornecedor'}</strong>, registrado(s) em {deletePurchaseTarget.orderDate}.</p>
+              <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">Os históricos de preço e quantidade criados por este registro também serão removidos. Outros registros permanecerão intactos.</div>
+            </div>
+          )}
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setDeletePurchaseTarget(null)} className="text-xs h-9">Cancelar</Button>
+            <Button type="button" size="sm" onClick={handleDeletePurchase} className="bg-rose-700 hover:bg-rose-800 text-white text-xs h-9 gap-1.5"><Trash2 className="w-4 h-4" /> Excluir e reverter histórico</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL: COLAR DO WHATSAPP / TEXTO (CTRL+C & CTRL+V) */}
       <Dialog open={isPasteModalOpen} onOpenChange={setIsPasteModalOpen}>
