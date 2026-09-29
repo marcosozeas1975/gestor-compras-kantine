@@ -1859,7 +1859,7 @@ export default function Home() {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Topo / Header da Aplicação */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="bg-blue-600 text-white p-2 rounded-xl shadow-xs">
               <ShoppingCart className="w-5 h-5" />
@@ -1927,7 +1927,7 @@ export default function Home() {
         </div>
 
         {/* Barra de Navegação por Abas */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-2 border-t border-slate-100 overflow-x-auto whitespace-nowrap py-1">
+        <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 flex items-center gap-2 border-t border-slate-100 overflow-x-auto whitespace-nowrap py-1">
           <button
             onClick={() => setActiveTab('order')}
             className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
@@ -1996,7 +1996,7 @@ export default function Home() {
       </header>
 
       {/* Área Central */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+      <main className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
         {/* ======================================================== */}
         {/* ABA 1: PEDIDO DA SEMANA (FLUXO PRINCIPAL VOCÊ ⇄ GERENTE) */}
         {/* ======================================================== */}
@@ -2947,9 +2947,9 @@ export default function Home() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1120px] text-xs text-left">
-                    <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
-                      <tr>
+                    <table className="w-full min-w-[1120px] text-xs text-left">
+                      <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                        <tr>
                         <th className="px-4 py-3 min-w-[220px]">Fornecedor</th>
                         <th className="px-3 py-3 min-w-[150px]">Contato</th>
                         <th className="px-3 py-3 min-w-[145px]">WhatsApp / Telefone</th>
@@ -2957,12 +2957,12 @@ export default function Home() {
                         <th className="px-3 py-3 min-w-[170px]">Condição de pagamento</th>
                         <th className="px-3 py-3 min-w-[170px]">Forma de pagamento</th>
                         <th className="px-3 py-3 min-w-[190px]">Prazo de entrega</th>
-                        <th className="px-3 py-3 text-center w-[140px]">Ações</th>
+                        <th className="sticky right-0 z-20 w-[160px] min-w-[160px] px-3 py-3 text-center bg-slate-50 shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">Ações</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {filteredSuppliers.map((supplier) => (
-                        <tr key={supplier.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr key={supplier.id} className="group hover:bg-slate-50/80 transition-colors">
                           {renderSupplierEditableCell(supplier, 'name', '!px-4 font-semibold text-slate-900')}
                           {renderSupplierEditableCell(supplier, 'contactName')}
                           {renderSupplierEditableCell(supplier, 'phone', 'font-mono')}
@@ -2970,7 +2970,7 @@ export default function Home() {
                           {renderSupplierEditableCell(supplier, 'paymentCondition')}
                           {renderSupplierEditableCell(supplier, 'paymentMethod')}
                           {renderSupplierEditableCell(supplier, 'deliveryDeadline')}
-                          <td className="px-3 py-3">
+                          <td className="sticky right-0 z-10 w-[160px] min-w-[160px] px-3 py-3 bg-white group-hover:bg-slate-50 shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">
                             <div className="flex items-center justify-center gap-1">
                               <Button
                                 variant="ghost"
