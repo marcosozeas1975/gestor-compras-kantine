@@ -92,6 +92,9 @@ const SUPPLIER_CSV_COLUMNS = [
 
 type SupplierCsvKey = (typeof SUPPLIER_CSV_COLUMNS)[number]['key'];
 type SupplierEditableField = Exclude<SupplierCsvKey, 'id'>;
+type ProductEditableField = 'name' | 'category' | 'unit' | 'suppliers';
+
+const PRODUCT_UNIT_OPTIONS: UnitOfMeasure[] = ['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'];
 
 function escapeCsvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
@@ -257,6 +260,13 @@ export default function Home() {
     field: SupplierEditableField;
     value: string;
   } | null>(null);
+  const [inlineProductEdit, setInlineProductEdit] = useState<{
+    productId: string;
+    field: ProductEditableField;
+    value: string;
+    supplierIds: string[];
+  } | null>(null);
+  const [inlineProductSupplierSearch, setInlineProductSupplierSearch] = useState('');
 
   // Mapa de fornecedores para acesso rápido
   const supplierMap = useMemo(() => {
@@ -1195,6 +1205,211 @@ export default function Home() {
           <span className="block min-h-5 cursor-text">
             {displayValue || '—'}
           </span>
+        )}
+      </td>
+    );
+  };
+
+  const beginProductInlineEdit = (product: Product, field: ProductEditableField) => {
+    setInlineProductEdit({
+      productId: product.id,
+      field,
+      value: field === 'name' ? product.name : field === 'category' ? product.category : product.unit,
+      supplierIds: getSupplierIdsForProduct(db, product.id)
+    });
+    setInlineProductSupplierSearch('');
+  };
+
+  const cancelProductInlineEdit = () => {
+    setInlineProductEdit(null);
+    setInlineProductSupplierSearch('');
+  };
+
+  const saveProductInlineEdit = () => {
+    if (!inlineProductEdit) return;
+
+    const currentProduct = db.products.find((product) => product.id === inlineProductEdit.productId);
+    if (!currentProduct) {
+      cancelProductInlineEdit();
+      return;
+    }
+
+    const value = inlineProductEdit.value.trim();
+    if (inlineProductEdit.field === 'name' && !value) {
+      toast.error('O nome do produto não pode ficar vazio.');
+      cancelProductInlineEdit();
+      return;
+    }
+
+    if (inlineProductEdit.field === 'name' && db.products.some((product) =>
+      product.id !== currentProduct.id && product.name.trim().toLowerCase() === value.toLowerCase()
+    )) {
+      toast.error('Já existe outro produto com este nome.');
+      cancelProductInlineEdit();
+      return;
+    }
+
+    if (inlineProductEdit.field === 'suppliers' && inlineProductEdit.supplierIds.length === 0) {
+      toast.error('Mantenha ao menos um fornecedor vinculado ao produto.');
+      return;
+    }
+
+    const updatedProduct: Product = inlineProductEdit.field === 'suppliers'
+      ? { ...currentProduct, supplierIds: inlineProductEdit.supplierIds }
+      : { ...currentProduct, [inlineProductEdit.field]: value } as Product;
+
+    const nextLinks = inlineProductEdit.field === 'suppliers'
+      ? [
+          ...db.supplierProductLinks.filter((link) => link.productId !== currentProduct.id),
+          ...inlineProductEdit.supplierIds.map((supplierId) => {
+            const existing = db.supplierProductLinks.find((link) =>
+              link.productId === currentProduct.id && link.supplierId === supplierId
+            );
+            return existing || {
+              id: `link_${currentProduct.id}_${supplierId}`,
+              productId: currentProduct.id,
+              supplierId,
+              linkedAt: new Date().toISOString(),
+              source: 'manual' as const
+            };
+          })
+        ]
+      : db.supplierProductLinks;
+
+    const newDb: AppDatabase = {
+      ...db,
+      products: db.products.map((product) => product.id === updatedProduct.id ? updatedProduct : product),
+      supplierProductLinks: nextLinks
+    };
+
+    saveDatabase(newDb);
+    setDb(newDb);
+    if (inlineProductEdit.field !== 'suppliers') {
+      setCurrentOrder((previous) => ({
+        ...previous,
+        items: previous.items.map((item) => item.productId === updatedProduct.id
+          ? {
+              ...item,
+              productName: updatedProduct.name,
+              category: updatedProduct.category,
+              unit: updatedProduct.unit
+            }
+          : item)
+      }));
+    }
+    cancelProductInlineEdit();
+    toast.success(`Produto "${updatedProduct.name}" atualizado.`);
+  };
+
+  const handleProductInlineKeyDown = (event: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      saveProductInlineEdit();
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelProductInlineEdit();
+    }
+  };
+
+  const renderProductEditableCell = (
+    product: Product,
+    field: ProductEditableField,
+    display: React.ReactNode,
+    className = ''
+  ) => {
+    const isEditing = inlineProductEdit?.productId === product.id && inlineProductEdit.field === field;
+
+    if (field === 'suppliers' && isEditing && inlineProductEdit) {
+      const query = inlineProductSupplierSearch.trim().toLowerCase();
+      const options = db.suppliers.filter((supplier) => !query || [supplier.name, supplier.contactName, supplier.email]
+        .some((value) => value?.toLowerCase().includes(query)));
+      return (
+        <td className={`px-3 py-2 align-top ${className}`} title="Selecione os fornecedores e salve">
+          <div className="min-w-[270px] rounded-lg border border-blue-200 bg-blue-50/60 p-2 shadow-sm">
+            <Input
+              autoFocus
+              value={inlineProductSupplierSearch}
+              onChange={(event) => setInlineProductSupplierSearch(event.target.value)}
+              placeholder="Buscar fornecedor..."
+              className="h-7 bg-white text-[11px]"
+            />
+            <div className="mt-2 max-h-32 space-y-1 overflow-y-auto rounded border border-slate-200 bg-white p-1">
+              {options.map((supplier) => {
+                const checked = inlineProductEdit.supplierIds.includes(supplier.id);
+                return (
+                  <label key={supplier.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-[11px] hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => setInlineProductEdit((current) => current ? {
+                        ...current,
+                        supplierIds: checked
+                          ? current.supplierIds.filter((id) => id !== supplier.id)
+                          : [...current.supplierIds, supplier.id]
+                      } : current)}
+                    />
+                    <span className="truncate">{supplier.name}</span>
+                  </label>
+                );
+              })}
+              {options.length === 0 && <p className="px-1.5 py-2 text-[11px] text-slate-500">Nenhum fornecedor encontrado.</p>}
+            </div>
+            <div className="mt-2 flex items-center justify-end gap-1.5">
+              <Button type="button" variant="ghost" size="sm" onClick={cancelProductInlineEdit} className="h-7 px-2 text-[11px]">Cancelar</Button>
+              <Button type="button" size="sm" onClick={saveProductInlineEdit} className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700">Salvar</Button>
+            </div>
+          </div>
+        </td>
+      );
+    }
+
+    return (
+      <td
+        className={`px-3 py-3 text-slate-700 ${className}`}
+        onDoubleClick={() => {
+          if (!isEditing) beginProductInlineEdit(product, field);
+        }}
+        title={isEditing ? undefined : 'Duplo clique para editar'}
+      >
+        {isEditing && inlineProductEdit ? (
+          field === 'category' ? (
+            <select
+              autoFocus
+              value={inlineProductEdit.value}
+              onChange={(event) => setInlineProductEdit((current) => current ? { ...current, value: event.target.value } : current)}
+              onBlur={saveProductInlineEdit}
+              onKeyDown={handleProductInlineKeyDown}
+              className="h-8 w-full min-w-[150px] rounded border border-blue-300 bg-white px-2 text-xs ring-2 ring-blue-100"
+              aria-label="Editar categoria do produto"
+            >
+              {DEFAULT_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+            </select>
+          ) : field === 'unit' ? (
+            <select
+              autoFocus
+              value={inlineProductEdit.value}
+              onChange={(event) => setInlineProductEdit((current) => current ? { ...current, value: event.target.value } : current)}
+              onBlur={saveProductInlineEdit}
+              onKeyDown={handleProductInlineKeyDown}
+              className="h-8 min-w-[90px] rounded border border-blue-300 bg-white px-2 text-xs ring-2 ring-blue-100"
+              aria-label="Editar unidade do produto"
+            >
+              {PRODUCT_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+            </select>
+          ) : (
+            <Input
+              autoFocus
+              value={inlineProductEdit.value}
+              onChange={(event) => setInlineProductEdit((current) => current ? { ...current, value: event.target.value } : current)}
+              onBlur={saveProductInlineEdit}
+              onKeyDown={handleProductInlineKeyDown}
+              className="h-8 min-w-[190px] bg-white text-xs ring-2 ring-blue-200"
+              aria-label="Editar nome do produto"
+            />
+          )
+        ) : (
+          <span className="block min-h-5 cursor-text">{display}</span>
         )}
       </td>
     );
@@ -2360,7 +2575,7 @@ export default function Home() {
               <div>
                 <h2 className="text-base font-bold text-slate-900">Catálogo de Produtos</h2>
                 <p className="text-xs text-slate-500">
-                  Produtos aprovados entram no catálogo; novos cadastros ficam pendentes até sua revisão.
+                  Produtos aprovados entram no catálogo; novos cadastros ficam pendentes até sua revisão. Dê duplo clique em nome, categoria, unidade ou fornecedores para editar direto na tabela.
                 </p>
               </div>
 
@@ -2488,24 +2703,30 @@ export default function Home() {
 
                       return (
                         <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="px-4 py-3 font-semibold text-slate-900 text-sm">
-                            {p.name}
-                          </td>
+                          {renderProductEditableCell(
+                            p,
+                            'name',
+                            p.name,
+                            'px-4 font-semibold text-slate-900 text-sm'
+                          )}
 
-                          <td className="px-3 py-3">
-                            <Badge variant="outline" className="text-[11px] font-normal text-slate-700 bg-slate-50">
-                              {p.category}
-                            </Badge>
-                          </td>
+                          {renderProductEditableCell(
+                            p,
+                            'category',
+                            <Badge variant="outline" className="text-[11px] font-normal text-slate-700 bg-slate-50">{p.category}</Badge>
+                          )}
 
-                          <td className="px-3 py-3 text-center">
-                            <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-xs">
-                              {p.unit}
-                            </span>
-                          </td>
+                          {renderProductEditableCell(
+                            p,
+                            'unit',
+                            <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-xs">{p.unit}</span>,
+                            'text-center'
+                          )}
 
-                          <td className="px-3 py-3 text-slate-700 font-medium">
-                            {linkedSuppliers.length > 0 ? (
+                          {renderProductEditableCell(
+                            p,
+                            'suppliers',
+                            linkedSuppliers.length > 0 ? (
                               <div className="flex flex-wrap gap-1">
                                 {linkedSuppliers.map((supplier) => (
                                   <Badge key={supplier.id} variant="outline" className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-200">
@@ -2515,8 +2736,9 @@ export default function Home() {
                               </div>
                             ) : (
                               <span className="text-slate-400 italic">Não vinculado</span>
-                            )}
-                          </td>
+                            ),
+                            'font-medium'
+                          )}
 
                           <td className="px-3 py-3 text-center text-slate-600">
                             {last ? (
@@ -3527,14 +3749,7 @@ Ou simplesmente cole tudo o que ela enviou!"
                   onChange={(e) => setNewProductUnit(e.target.value as UnitOfMeasure)}
                   className="w-full text-xs bg-white border border-slate-200 rounded-md py-2 px-2 text-slate-800"
                 >
-                  <option value="UN">UN (Unidade)</option>
-                  <option value="CX">CX (Caixa)</option>
-                  <option value="KG">KG (Quilo)</option>
-                  <option value="PCT">PCT (Pacote)</option>
-                  <option value="FD">FD (Fardo)</option>
-                  <option value="LT">LT (Litro)</option>
-                  <option value="LATA">LATA</option>
-                  <option value="MÇ">MÇ (Maço)</option>
+                  {PRODUCT_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                 </select>
               </div>
             </div>
