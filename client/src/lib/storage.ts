@@ -15,6 +15,7 @@ import {
 } from '../types';
 import { HISTORICAL_SUPPLIER_NAMES } from './historicalSuppliers';
 import { IMPORTED_MASTER_PRODUCTS, IMPORTED_SUPPLIERS } from './importedMasterData';
+import { queueCloudDatabaseSync } from './cloudDatabase';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
 const IMPORTED_DATA_VERSION = 'master-catalog-2026-09-28-v4-categorized';
@@ -241,6 +242,7 @@ export function getDatabase(): AppDatabase {
 export function saveDatabase(db: AppDatabase): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    queueCloudDatabaseSync(db);
   } catch (err) {
     console.error('Erro ao salvar no localStorage', err);
   }

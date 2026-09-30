@@ -38,6 +38,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
+import { loadDatabaseFromSupabase } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -158,9 +159,10 @@ function normalizeSupplierImportKey(value: string): string {
 }
 
 export default function Home() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, logout, isCloudAuth } = useAuth();
   const appSettings = useMemo(() => getAppSettings(), []);
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
+  const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'quotes'>('order');
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
@@ -295,6 +297,44 @@ export default function Home() {
     db.products.forEach((p) => map.set(p.id, p));
     return map;
   }, [db.products]);
+
+  useEffect(() => {
+    if (!isCloudAuth || !user?.id) return;
+    let cancelled = false;
+    setIsCloudLoading(true);
+    void loadDatabaseFromSupabase()
+      .then((remote) => {
+        if (cancelled) return;
+        const remoteHasData = Boolean(
+          remote && (
+            (remote.products?.length || 0) > 0 ||
+            (remote.suppliers?.length || 0) > 0 ||
+            (remote.purchaseOrders?.length || 0) > 0 ||
+            (remote.quoteRequests?.length || 0) > 0
+          )
+        );
+        if (remoteHasData && remote) {
+          const onlineDb = normalizeDatabase({ ...getDatabase(), ...remote });
+          setDb(onlineDb);
+          saveDatabase(onlineDb);
+          toast.success('Dados online carregados do Supabase.');
+        } else {
+          // Primeiro acesso a um projeto vazio: envia o banco local como carga inicial.
+          saveDatabase(db);
+          toast.info('Supabase vazio: a base local será enviada como carga inicial.');
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error('[Supabase] Falha ao carregar dados:', error);
+          toast.error('Não foi possível carregar o Supabase. O app continuará no modo local até a conexão ser corrigida.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsCloudLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [isCloudAuth, user?.id]);
 
   const newProductMatches = useMemo(
     () => findSimilarProductReferences(newProductName, db.products, HISTORICAL_PRODUCT_REFERENCES),
@@ -1884,8 +1924,15 @@ export default function Home() {
                 <Badge variant="outline" className="text-[11px] font-semibold bg-blue-50 text-blue-700 border-blue-200">
                   Corporativo
                 </Badge>
-                <Badge variant="outline" className="text-[11px] font-medium bg-emerald-50 text-emerald-700 border-emerald-200 hidden sm:inline-flex">
-                  Supabase Ready
+                <Badge
+                  variant="outline"
+                  className={`text-[11px] font-medium hidden sm:inline-flex ${
+                    isCloudAuth
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                  }`}
+                >
+                  {isCloudLoading ? 'Carregando banco…' : isCloudAuth ? 'Supabase Online' : 'Modo local'}
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">Gestão semanal de reposição, fornecedores e histórico de preços</p>

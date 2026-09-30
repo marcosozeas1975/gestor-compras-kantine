@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AppUser, AuthSession } from '../types/auth';
 import {
   getAuthSession,
@@ -6,6 +6,15 @@ import {
   authenticateUser,
   changeUserPassword
 } from '../lib/authService';
+import { getSupabaseClient } from '../lib/supabaseClient';
+import {
+  authenticateWithSupabase,
+  changeSupabasePassword,
+  getSupabaseAuthSession,
+  signOutSupabase,
+  subscribeToSupabaseAuth
+} from '../lib/supabaseAuthService';
+import { enableCloudDatabaseSync, disableCloudDatabaseSync } from '../lib/cloudDatabase';
 
 interface AuthContextType {
   user: Omit<AppUser, 'passwordHash'> | null;
@@ -13,48 +22,73 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isAdmin: boolean;
   isLoading: boolean;
+  isCloudAuth: boolean;
   login: (email: string, passwordPlain: string) => Promise<{ success: boolean; error?: string; mustChangePassword?: boolean }>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
-  refreshSession: () => void;
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(() => getAuthSession());
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const isCloudAuth = Boolean(getSupabaseClient());
+  const [session, setSession] = useState<AuthSession | null>(() => (isCloudAuth ? null : getAuthSession()));
+  const [isLoading, setIsLoading] = useState<boolean>(isCloudAuth);
 
-  const refreshSession = () => {
-    const active = getAuthSession();
-    setSession(active);
-  };
+  const refreshSession = useCallback(async () => {
+    if (isCloudAuth) {
+      try {
+        setSession(await getSupabaseAuthSession());
+      } catch (error) {
+        console.error('[Supabase Auth] Falha ao recuperar sessão:', error);
+        setSession(null);
+      }
+      return;
+    }
+    setSession(getAuthSession());
+  }, [isCloudAuth]);
 
   useEffect(() => {
-    refreshSession();
-    setIsLoading(false);
-  }, []);
+    let unsubscribe: (() => void) | null = null;
+    void refreshSession().finally(() => setIsLoading(false));
+    if (isCloudAuth) {
+      unsubscribe = subscribeToSupabaseAuth((nextSession) => setSession(nextSession));
+    }
+    return () => unsubscribe?.();
+  }, [isCloudAuth, refreshSession]);
+
+  useEffect(() => {
+    if (session?.user?.id && isCloudAuth) enableCloudDatabaseSync(session.user.id, session.user.role);
+    else disableCloudDatabaseSync();
+    return () => disableCloudDatabaseSync();
+  }, [isCloudAuth, session?.user?.id]);
 
   const login = async (email: string, passwordPlain: string) => {
-    const result = await authenticateUser(email, passwordPlain);
-    if (result.success && result.session) {
-      setSession(result.session);
-    }
+    const result = isCloudAuth
+      ? await authenticateWithSupabase(email, passwordPlain)
+      : await authenticateUser(email, passwordPlain);
+    if (result.success && result.session) setSession(result.session);
     return result;
   };
 
-  const logout = () => {
-    clearAuthSession();
+  const logout = async () => {
+    if (isCloudAuth) {
+      await signOutSupabase();
+    } else {
+      clearAuthSession();
+    }
+    disableCloudDatabaseSync();
     setSession(null);
   };
 
   const updatePassword = async (newPassword: string) => {
     if (!session?.user) return { success: false, error: 'Usuário não autenticado.' };
-    const res = await changeUserPassword(session.user.id, newPassword);
-    if (res.success) {
-      refreshSession();
-    }
-    return res;
+    const result = isCloudAuth
+      ? await changeSupabasePassword(newPassword)
+      : await changeUserPassword(session.user.id, newPassword);
+    if (result.success) await refreshSession();
+    return result;
   };
 
   const user = session?.user || null;
@@ -69,6 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isAdmin,
         isLoading,
+        isCloudAuth,
         login,
         logout,
         updatePassword,
@@ -82,8 +117,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth deve ser usado dentro de AuthProvider');
-  }
+  if (!ctx) throw new Error('useAuth deve ser usado dentro de AuthProvider');
   return ctx;
 }

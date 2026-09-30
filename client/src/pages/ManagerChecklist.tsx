@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
 import { createSuggestionExport, getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp, saveDatabase } from '../lib/storage';
+import { loadDatabaseFromSupabase } from '../lib/cloudDatabase';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
@@ -30,7 +31,7 @@ import {
 import { Link } from 'wouter';
 
 export default function ManagerChecklist() {
-  const { logout, user } = useAuth();
+  const { logout, user, isCloudAuth } = useAuth();
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [catalog, setCatalog] = useState<WeeklyOrderExport | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
@@ -47,6 +48,36 @@ export default function ManagerChecklist() {
     () => findSimilarProductReferences(suggestionName, db.products, HISTORICAL_PRODUCT_REFERENCES),
     [suggestionName, db.products]
   );
+
+  useEffect(() => {
+    if (!isCloudAuth || !user?.id) return;
+    let cancelled = false;
+    void loadDatabaseFromSupabase()
+      .then((remote) => {
+        if (cancelled || !remote) return;
+        const remoteHasData = Boolean(
+          (remote.products?.length || 0) > 0 ||
+          (remote.suppliers?.length || 0) > 0 ||
+          (remote.pendingProductSuggestions?.length || 0) > 0
+        );
+        if (remoteHasData) {
+          const localDb = getDatabase();
+          const onlineDb = {
+            ...localDb,
+            ...remote,
+            archivedSuppliers: remote.archivedSuppliers || [],
+            categories: remote.categories || localDb.categories
+          };
+          setDb(onlineDb);
+          const onlineCatalog = generateManagerCatalog(onlineDb.products);
+          sessionStorage.setItem('active_manager_catalog', JSON.stringify(onlineCatalog));
+          setCatalog(onlineCatalog);
+          saveDatabase(onlineDb);
+        }
+      })
+      .catch((error) => console.error('[Supabase] Falha ao carregar dados da gerente:', error));
+    return () => { cancelled = true; };
+  }, [isCloudAuth, user?.id]);
 
   // Inicializa o catálogo do banco atual. O sessionStorage só é reutilizado
   // quando corresponde exatamente à mesma base de produtos.

@@ -1,0 +1,555 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type {
+  AppDatabase,
+  PendingProductSuggestion,
+  Product,
+  PurchaseHistoryEntry,
+  PurchaseOrderRecord,
+  QuoteHistoryEntry,
+  QuoteRequestRecord,
+  QuoteResponseLine,
+  QuoteResponseRecord,
+  Supplier,
+  SupplierProductLink,
+  UnitOfMeasure
+} from '../types';
+import { getSupabaseClient } from './supabaseClient';
+
+const SYNC_DEBOUNCE_MS = 650;
+const BATCH_SIZE = 200;
+
+let cloudSyncUserId: string | null = null;
+let cloudSyncRole: 'admin' | 'manager' = 'manager';
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingDatabase: AppDatabase | null = null;
+let syncInFlight = false;
+let syncAgain = false;
+
+const asUnit = (value: unknown): UnitOfMeasure => {
+  const allowed: UnitOfMeasure[] = ['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'];
+  return allowed.includes(value as UnitOfMeasure) ? (value as UnitOfMeasure) : 'UN';
+};
+
+const chunks = <T,>(items: T[], size = BATCH_SIZE): T[][] => {
+  const result: T[][] = [];
+  for (let index = 0; index < items.length; index += size) result.push(items.slice(index, index + size));
+  return result;
+};
+
+const normalizeError = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(typeof error === 'string' ? error : JSON.stringify(error));
+
+async function selectAll<T>(client: SupabaseClient, table: string): Promise<T[]> {
+  const { data, error } = await client.from(table).select('*');
+  if (error) throw error;
+  return (data || []) as T[];
+}
+
+async function upsertInBatches(client: SupabaseClient, table: string, rows: Record<string, unknown>[]): Promise<void> {
+  if (rows.length === 0) return;
+  for (const batch of chunks(rows)) {
+    const { error } = await client.from(table).upsert(batch);
+    if (error) throw error;
+  }
+}
+
+async function deleteByIdsNotIn(
+  client: SupabaseClient,
+  table: string,
+  idColumn: string,
+  desiredIds: string[],
+  options: { allowEmpty?: boolean } = {}
+): Promise<void> {
+  // A missing desired set means the caller is not asking for replacement.
+  if (!options.allowEmpty && desiredIds.length === 0) return;
+  const { data, error } = await client.from(table).select(idColumn);
+  if (error) throw error;
+  const desired = new Set(desiredIds);
+  const stale = ((data || []) as unknown as Array<Record<string, string>>)
+    .map((row) => row[idColumn])
+    .filter((id): id is string => Boolean(id) && !desired.has(id));
+  for (const batch of chunks(stale)) {
+    if (batch.length === 0) continue;
+    const { error: deleteError } = await client.from(table).delete().in(idColumn, batch);
+    if (deleteError) throw deleteError;
+  }
+}
+
+export function enableCloudDatabaseSync(userId: string, role: 'admin' | 'manager'): void {
+  cloudSyncUserId = userId;
+  cloudSyncRole = role;
+}
+
+export function disableCloudDatabaseSync(): void {
+  cloudSyncUserId = null;
+  cloudSyncRole = 'manager';
+  pendingDatabase = null;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = null;
+}
+
+export function queueCloudDatabaseSync(database: AppDatabase): void {
+  if (!cloudSyncUserId || !getSupabaseClient()) return;
+  pendingDatabase = database;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    void flushCloudDatabaseSync();
+  }, SYNC_DEBOUNCE_MS);
+}
+
+export async function flushCloudDatabaseSync(): Promise<void> {
+  if (!cloudSyncUserId || !pendingDatabase) return;
+  if (syncInFlight) {
+    syncAgain = true;
+    return;
+  }
+
+  const database = pendingDatabase;
+  pendingDatabase = null;
+  syncInFlight = true;
+  try {
+    await saveDatabaseToSupabase(database, cloudSyncUserId, cloudSyncRole);
+  } catch (error) {
+    // The local database remains authoritative during a transient outage. The UI
+    // can keep working offline and the next local save will retry the cloud sync.
+    console.error('[Supabase] Falha ao sincronizar banco local:', normalizeError(error));
+  } finally {
+    syncInFlight = false;
+    if (syncAgain || pendingDatabase) {
+      syncAgain = false;
+      void flushCloudDatabaseSync();
+    }
+  }
+}
+
+export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  const [
+    supplierRows,
+    productRows,
+    linkRows,
+    suggestionRows,
+    suggestionSupplierRows,
+    purchaseOrderRows,
+    purchaseItemRows,
+    purchaseHistoryRows,
+    quoteHistoryRows,
+    quoteRequestRows,
+    quoteItemRows,
+    quoteResponseRows,
+    quoteLineRows,
+    selectedQuoteRows
+  ] = await Promise.all([
+    selectAll<Record<string, unknown>>(client, 'suppliers'),
+    selectAll<Record<string, unknown>>(client, 'products'),
+    selectAll<Record<string, unknown>>(client, 'supplier_product_links'),
+    selectAll<Record<string, unknown>>(client, 'pending_product_suggestions'),
+    selectAll<Record<string, unknown>>(client, 'pending_product_suggestion_suppliers'),
+    selectAll<Record<string, unknown>>(client, 'purchase_orders'),
+    selectAll<Record<string, unknown>>(client, 'purchase_order_items'),
+    selectAll<Record<string, unknown>>(client, 'purchase_history'),
+    selectAll<Record<string, unknown>>(client, 'quote_history'),
+    selectAll<Record<string, unknown>>(client, 'quote_requests'),
+    selectAll<Record<string, unknown>>(client, 'quote_request_items'),
+    selectAll<Record<string, unknown>>(client, 'quote_responses'),
+    selectAll<Record<string, unknown>>(client, 'quote_response_lines'),
+    selectAll<Record<string, unknown>>(client, 'selected_quote_lines')
+  ]);
+
+  const supplierMap = new Map<string, Supplier>();
+  supplierRows.forEach((row) => {
+    const supplier: Supplier = {
+      id: String(row.id),
+      name: String(row.name || ''),
+      contactName: row.contact_name ? String(row.contact_name) : undefined,
+      email: row.email ? String(row.email) : undefined,
+      phone: row.phone ? String(row.phone) : undefined,
+      paymentCondition: row.payment_condition ? String(row.payment_condition) : undefined,
+      paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
+      deliveryDeadline: row.delivery_deadline ? String(row.delivery_deadline) : undefined
+    };
+    supplierMap.set(supplier.id, supplier);
+  });
+
+  const links: SupplierProductLink[] = linkRows.map((row) => ({
+    id: String(row.id),
+    productId: String(row.product_id),
+    supplierId: String(row.supplier_id),
+    linkedAt: String(row.linked_at || new Date().toISOString()),
+    source: (row.source === 'imported' || row.source === 'purchase' ? row.source : 'manual') as SupplierProductLink['source']
+  }));
+
+  const historiesByProduct = new Map<string, PurchaseHistoryEntry[]>();
+  purchaseHistoryRows.forEach((row) => {
+    const entry: PurchaseHistoryEntry = {
+      id: String(row.id),
+      date: String(row.purchase_date),
+      weekLabel: String(row.week_label || ''),
+      purchaseOrderId: row.purchase_order_id ? String(row.purchase_order_id) : undefined,
+      quantityRequested: row.quantity_requested == null ? undefined : Number(row.quantity_requested),
+      quantityBought: row.quantity_bought == null ? undefined : Number(row.quantity_bought),
+      pricePaid: row.price_paid == null ? undefined : Number(row.price_paid),
+      supplierId: row.supplier_id ? String(row.supplier_id) : undefined
+    };
+    const list = historiesByProduct.get(String(row.product_id)) || [];
+    list.push(entry);
+    historiesByProduct.set(String(row.product_id), list);
+  });
+
+  const linksByProduct = new Map<string, string[]>();
+  links.forEach((link) => {
+    const list = linksByProduct.get(link.productId) || [];
+    list.push(link.supplierId);
+    linksByProduct.set(link.productId, list);
+  });
+
+  const products: Product[] = productRows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name || ''),
+    category: String(row.category || 'Geral'),
+    unit: asUnit(row.unit),
+    defaultSupplierId: row.default_supplier_id ? String(row.default_supplier_id) : undefined,
+    supplierIds: Array.from(new Set(linksByProduct.get(String(row.id)) || (row.default_supplier_id ? [String(row.default_supplier_id)] : []))),
+    history: historiesByProduct.get(String(row.id)) || []
+  }));
+
+  const suggestionSupplierMap = new Map<string, string[]>();
+  suggestionSupplierRows.forEach((row) => {
+    const list = suggestionSupplierMap.get(String(row.suggestion_id)) || [];
+    list.push(String(row.supplier_id));
+    suggestionSupplierMap.set(String(row.suggestion_id), list);
+  });
+  const pendingProductSuggestions: PendingProductSuggestion[] = suggestionRows
+    .filter((row) => !row.approved_at && !row.rejected_at)
+    .map((row) => ({
+      id: String(row.id),
+      name: String(row.name || ''),
+      category: String(row.category || 'Geral'),
+      unit: asUnit(row.unit),
+      supplierIds: suggestionSupplierMap.get(String(row.id)) || [],
+      createdAt: String(row.created_at || new Date().toISOString()),
+      submittedBy: row.submitted_by_role === 'admin' ? 'buyer' : 'manager'
+    }));
+
+  const purchaseItemsByOrder = new Map<string, PurchaseOrderRecord['items']>();
+  purchaseItemRows.forEach((row) => {
+    const items = purchaseItemsByOrder.get(String(row.purchase_order_id)) || [];
+    items.push({
+      productId: String(row.product_id),
+      productName: String(row.product_name_snapshot || ''),
+      unit: asUnit(row.unit),
+      quantityRequested: row.quantity_requested == null ? undefined : Number(row.quantity_requested),
+      quantityBought: Number(row.quantity_bought || 0),
+      pricePaid: row.price_paid == null ? undefined : Number(row.price_paid),
+      supplierId: String(row.supplier_id),
+      notes: row.notes ? String(row.notes) : undefined
+    });
+    purchaseItemsByOrder.set(String(row.purchase_order_id), items);
+  });
+  const purchaseOrders: PurchaseOrderRecord[] = purchaseOrderRows.map((row) => ({
+    id: String(row.id),
+    orderDate: String(row.order_date),
+    recordedAt: String(row.recorded_at || new Date().toISOString()),
+    weekLabel: String(row.week_label || ''),
+    supplierId: String(row.supplier_id),
+    source: row.source === 'manual' ? 'manual' : 'weekly',
+    totalAmount: Number(row.total_amount || 0),
+    items: purchaseItemsByOrder.get(String(row.id)) || []
+  }));
+
+  const quoteLinesByResponse = new Map<string, QuoteResponseLine[]>();
+  quoteLineRows.forEach((row) => {
+    const lines = quoteLinesByResponse.get(String(row.response_id)) || [];
+    lines.push({
+      id: String(row.id),
+      productId: row.product_id ? String(row.product_id) : undefined,
+      productName: String(row.product_name || ''),
+      unit: asUnit(row.unit),
+      requestedQuantity: row.requested_quantity == null ? undefined : Number(row.requested_quantity),
+      quotedQuantity: row.quoted_quantity == null ? undefined : Number(row.quoted_quantity),
+      unitPrice: row.unit_price == null ? undefined : Number(row.unit_price),
+      totalPrice: row.total_price == null ? undefined : Number(row.total_price),
+      notes: row.notes ? String(row.notes) : undefined,
+      quoted: Boolean(row.quoted),
+      matchStatus: row.match_status === 'ambiguous' || row.match_status === 'unmatched' ? row.match_status : 'matched',
+      confidence: Number(row.confidence ?? 1)
+    });
+    quoteLinesByResponse.set(String(row.response_id), lines);
+  });
+  const responseMap = new Map<string, QuoteResponseRecord>();
+  quoteResponseRows.forEach((row) => {
+    responseMap.set(String(row.quote_request_id), {
+      id: String(row.id),
+      receivedAt: String(row.received_at || new Date().toISOString()),
+      source: (row.source || 'manual') as QuoteResponseRecord['source'],
+      sourceFileName: row.source_file_name ? String(row.source_file_name) : undefined,
+      rawText: String(row.raw_text || ''),
+      paymentCondition: row.payment_condition ? String(row.payment_condition) : undefined,
+      paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
+      deliveryDeadline: row.delivery_deadline ? String(row.delivery_deadline) : undefined,
+      notes: row.notes ? String(row.notes) : undefined,
+      lines: quoteLinesByResponse.get(String(row.id)) || []
+    });
+  });
+  const quoteItemsByRequest = new Map<string, QuoteRequestRecord['items']>();
+  quoteItemRows.forEach((row) => {
+    const items = quoteItemsByRequest.get(String(row.quote_request_id)) || [];
+    items.push({
+      productId: String(row.product_id),
+      productName: String(row.product_name_snapshot || ''),
+      unit: asUnit(row.unit),
+      quantity: Number(row.quantity || 0),
+      notes: row.notes ? String(row.notes) : undefined
+    });
+    quoteItemsByRequest.set(String(row.quote_request_id), items);
+  });
+  const quoteRequests: QuoteRequestRecord[] = quoteRequestRows.map((row) => ({
+    id: String(row.id),
+    supplierId: String(row.supplier_id),
+    orderDate: String(row.order_date),
+    createdAt: String(row.created_at || new Date().toISOString()),
+    sentAt: row.sent_at ? String(row.sent_at) : undefined,
+    status: (row.status || 'sent') as QuoteRequestRecord['status'],
+    convertedPurchaseOrderId: row.converted_purchase_order_id ? String(row.converted_purchase_order_id) : undefined,
+    message: String(row.message || ''),
+    items: quoteItemsByRequest.get(String(row.id)) || [],
+    response: responseMap.get(String(row.id))
+  }));
+
+  const selectedQuoteLines: Record<string, string> = {};
+  selectedQuoteRows.forEach((row) => {
+    selectedQuoteLines[String(row.product_id)] = String(row.response_line_id);
+  });
+  const activeSuppliers = supplierRows
+    .filter((row) => !row.archived_at)
+    .map((row) => supplierMap.get(String(row.id))!)
+    .filter(Boolean);
+  const archivedSuppliers = supplierRows
+    .filter((row) => Boolean(row.archived_at))
+    .map((row) => supplierMap.get(String(row.id))!)
+    .filter(Boolean);
+
+  return {
+    products,
+    suppliers: activeSuppliers,
+    archivedSuppliers,
+    supplierProductLinks: links,
+    pendingProductSuggestions,
+    purchaseOrders,
+    quoteHistory: quoteHistoryRows.map((row) => ({
+      id: String(row.id),
+      productId: String(row.product_id),
+      supplierId: String(row.supplier_id),
+      date: String(row.quote_date),
+      unit: asUnit(row.unit),
+      quantity: row.quantity == null ? undefined : Number(row.quantity),
+      price: row.price == null ? undefined : Number(row.price),
+      notes: row.notes ? String(row.notes) : undefined,
+      source: row.source === 'imported' ? 'imported' : 'manual'
+    }) as QuoteHistoryEntry),
+    quoteRequests,
+    selectedQuoteLines
+  };
+}
+
+export async function saveDatabaseToSupabase(
+  database: AppDatabase,
+  userId: string,
+  role: 'admin' | 'manager' = 'admin'
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  // Gerentes podem enviar sugestões e demandas, mas não podem alterar catálogo,
+  // fornecedores, cotações ou compras. Isso evita que um save local completo
+  // seja rejeitado pelo RLS e mantém a separação de responsabilidades.
+  if (role !== 'admin') {
+    await upsertInBatches(client, 'pending_product_suggestions', database.pendingProductSuggestions.map((suggestion) => ({
+      id: suggestion.id,
+      name: suggestion.name,
+      category: suggestion.category,
+      unit: suggestion.unit,
+      created_at: suggestion.createdAt,
+      submitted_by_role: 'manager',
+      submitted_by: userId
+    })));
+    await upsertInBatches(client, 'pending_product_suggestion_suppliers', database.pendingProductSuggestions.flatMap((suggestion) => suggestion.supplierIds.map((supplierId) => ({
+      suggestion_id: suggestion.id,
+      supplier_id: supplierId
+    }))));
+    return;
+  }
+
+  const suppliers = [
+    ...database.suppliers.map((supplier) => ({ supplier, archivedAt: null })),
+    ...(database.archivedSuppliers || []).map((supplier) => ({ supplier, archivedAt: new Date().toISOString() }))
+  ];
+  await upsertInBatches(client, 'suppliers', suppliers.map(({ supplier, archivedAt }) => ({
+    id: supplier.id,
+    name: supplier.name,
+    contact_name: supplier.contactName || null,
+    email: supplier.email || null,
+    phone: supplier.phone || null,
+    payment_condition: supplier.paymentCondition || null,
+    payment_method: supplier.paymentMethod || null,
+    delivery_deadline: supplier.deliveryDeadline || null,
+    archived_at: archivedAt,
+    updated_by: userId
+  })));
+
+  await upsertInBatches(client, 'products', database.products.map((product) => ({
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    unit: product.unit,
+    default_supplier_id: product.defaultSupplierId || product.supplierIds[0] || null,
+    updated_by: userId
+  })));
+
+  await upsertInBatches(client, 'supplier_product_links', database.supplierProductLinks.map((link) => ({
+    id: link.id,
+    product_id: link.productId,
+    supplier_id: link.supplierId,
+    linked_at: link.linkedAt,
+    source: link.source,
+    linked_by: userId
+  })));
+
+  const historyRows = database.products.flatMap((product) => product.history
+    .filter((entry) => entry.supplierId)
+    .map((entry) => ({
+      id: entry.id,
+      product_id: product.id,
+      purchase_order_id: entry.purchaseOrderId || null,
+      supplier_id: entry.supplierId,
+      purchase_date: entry.date,
+      week_label: entry.weekLabel,
+      quantity_requested: entry.quantityRequested ?? null,
+      quantity_bought: entry.quantityBought ?? null,
+      price_paid: entry.pricePaid ?? null
+    })));
+  await upsertInBatches(client, 'purchase_history', historyRows);
+
+  await upsertInBatches(client, 'pending_product_suggestions', database.pendingProductSuggestions.map((suggestion) => ({
+    id: suggestion.id,
+    name: suggestion.name,
+    category: suggestion.category,
+    unit: suggestion.unit,
+    created_at: suggestion.createdAt,
+    submitted_by_role: suggestion.submittedBy === 'buyer' ? 'admin' : 'manager',
+    submitted_by: userId
+  })));
+  const suggestionIds = new Set(database.pendingProductSuggestions.map((suggestion) => suggestion.id));
+  const suggestionSupplierLinks = database.pendingProductSuggestions.flatMap((suggestion) => suggestion.supplierIds.map((supplierId) => ({
+    suggestion_id: suggestion.id,
+    supplier_id: supplierId
+  })));
+  await upsertInBatches(client, 'pending_product_suggestion_suppliers', suggestionSupplierLinks);
+  if (suggestionIds.size > 0) {
+    const { data: existingSuggestions } = await client.from('pending_product_suggestions').select('id');
+    const staleSuggestions = ((existingSuggestions || []) as Array<{ id: string }>).map((row) => row.id).filter((id) => !suggestionIds.has(id));
+    if (staleSuggestions.length > 0) {
+      await client.from('pending_product_suggestions').delete().in('id', staleSuggestions);
+    }
+  }
+
+  await upsertInBatches(client, 'purchase_orders', database.purchaseOrders.map((order) => ({
+    id: order.id,
+    order_date: order.orderDate,
+    recorded_at: order.recordedAt,
+    week_label: order.weekLabel,
+    supplier_id: order.supplierId,
+    source: order.source || 'weekly',
+    total_amount: order.totalAmount,
+    created_by: userId
+  })));
+  await upsertInBatches(client, 'purchase_order_items', database.purchaseOrders.flatMap((order) => order.items.map((item) => ({
+    id: `${order.id}_${item.productId}`,
+    purchase_order_id: order.id,
+    product_id: item.productId,
+    product_name_snapshot: item.productName,
+    unit: item.unit,
+    quantity_requested: item.quantityRequested ?? null,
+    quantity_bought: item.quantityBought,
+    price_paid: item.pricePaid ?? null,
+    supplier_id: item.supplierId,
+    notes: item.notes || null
+  }))));
+
+  await upsertInBatches(client, 'quote_history', database.quoteHistory.map((entry) => ({
+    id: entry.id,
+    product_id: entry.productId,
+    supplier_id: entry.supplierId,
+    quote_date: entry.date,
+    unit: entry.unit,
+    quantity: entry.quantity ?? null,
+    price: entry.price ?? null,
+    notes: entry.notes || null,
+    source: entry.source
+  })));
+
+  await upsertInBatches(client, 'quote_requests', database.quoteRequests.map((request) => ({
+    id: request.id,
+    supplier_id: request.supplierId,
+    order_date: request.orderDate,
+    created_at: request.createdAt,
+    sent_at: request.sentAt || null,
+    status: request.status,
+    converted_purchase_order_id: request.convertedPurchaseOrderId || null,
+    message: request.message,
+    created_by: userId
+  })));
+  await upsertInBatches(client, 'quote_request_items', database.quoteRequests.flatMap((request) => request.items.map((item, index) => ({
+    id: `${request.id}_${item.productId}_${index}`,
+    quote_request_id: request.id,
+    product_id: item.productId,
+    product_name_snapshot: item.productName,
+    unit: item.unit,
+    quantity: item.quantity,
+    notes: item.notes || null
+  }))));
+
+  const responses = database.quoteRequests.filter((request) => request.response).map((request) => ({ request, response: request.response! }));
+  await upsertInBatches(client, 'quote_responses', responses.map(({ request, response }) => ({
+    id: response.id,
+    quote_request_id: request.id,
+    received_at: response.receivedAt,
+    source: response.source,
+    source_file_name: response.sourceFileName || null,
+    raw_text: response.rawText || '',
+    payment_condition: response.paymentCondition || null,
+    payment_method: response.paymentMethod || null,
+    delivery_deadline: response.deliveryDeadline || null,
+    notes: response.notes || null,
+    received_by: userId
+  })));
+  await upsertInBatches(client, 'quote_response_lines', responses.flatMap(({ response }) => response.lines.map((line) => ({
+    id: line.id,
+    response_id: response.id,
+    product_id: line.productId || null,
+    product_name: line.productName,
+    unit: line.unit,
+    requested_quantity: line.requestedQuantity ?? null,
+    quoted_quantity: line.quotedQuantity ?? null,
+    unit_price: line.unitPrice ?? null,
+    total_price: line.totalPrice ?? null,
+    notes: line.notes || null,
+    quoted: line.quoted,
+    match_status: line.matchStatus,
+    confidence: line.confidence
+  }))));
+  await upsertInBatches(client, 'selected_quote_lines', Object.entries(database.selectedQuoteLines).map(([productId, lineId]) => ({
+    product_id: productId,
+    response_line_id: lineId,
+    selected_by: userId
+  })));
+
+  // Remove only child records that are safe to replace. Supplier/product rows are
+  // deliberately not hard-deleted, so the audit trail and foreign keys survive.
+  await deleteByIdsNotIn(client, 'purchase_orders', 'id', database.purchaseOrders.map((order) => order.id));
+  await deleteByIdsNotIn(client, 'quote_requests', 'id', database.quoteRequests.map((request) => request.id));
+  await deleteByIdsNotIn(client, 'quote_history', 'id', database.quoteHistory.map((entry) => entry.id));
+}
