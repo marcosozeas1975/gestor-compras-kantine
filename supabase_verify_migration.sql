@@ -12,6 +12,8 @@ union all select 'quote_requests', count(*) from public.quote_requests
 union all select 'quote_request_items', count(*) from public.quote_request_items
 union all select 'quote_responses', count(*) from public.quote_responses
 union all select 'quote_response_lines', count(*) from public.quote_response_lines
+union all select 'weekly_demands', count(*) from public.weekly_demands
+union all select 'weekly_demand_items', count(*) from public.weekly_demand_items
 union all select 'users', count(*) from public.users
 order by entity;
 
@@ -55,9 +57,27 @@ select 'quote_lines_without_response', count(*)
 from public.quote_response_lines l
 left join public.quote_responses r on r.id = l.response_id
 where r.id is null
+union all
+select 'weekly_items_without_demand', count(*)
+from public.weekly_demand_items i
+left join public.weekly_demands d on d.id = i.demand_id
+where d.id is null
+union all
+select 'weekly_items_without_product', count(*)
+from public.weekly_demand_items i
+left join public.products p on p.id = i.product_id
+where p.id is null
 order by check_name;
 
 -- Usuários da aplicação. Deve existir contato@mogsis.com.br como admin.
 select id, email, role, is_active, must_change_password
 from public.users
 order by created_at;
+
+-- Campos adicionados para a rotina colaborativa.
+select table_name, column_name, data_type
+from information_schema.columns
+where table_schema = 'public'
+  and table_name in ('weekly_demand_items', 'purchase_order_items')
+  and column_name in ('supplier_id', 'current_price', 'buyer_id', 'buyer_name_snapshot')
+order by table_name, column_name;

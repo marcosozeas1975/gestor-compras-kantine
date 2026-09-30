@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
-import { createSuggestionExport, getDatabase, generateManagerCatalog, formatManagerOrderForWhatsApp, saveDatabase } from '../lib/storage';
+import { getDatabase, generateManagerCatalog, saveDatabase } from '../lib/storage';
 import { loadDatabaseFromSupabase } from '../lib/cloudDatabase';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
@@ -16,13 +16,9 @@ import {
   Search,
   CheckCircle2,
   Circle,
-  Download,
-  Share2,
-  Copy,
-  Upload,
   ArrowLeft,
   ClipboardList,
-  MessageCircle,
+  ShoppingCart,
   Sparkles,
   Plus,
   Users,
@@ -37,8 +33,8 @@ export default function ManagerChecklist() {
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedOnly, setSelectedOnly] = useState<boolean>(false);
+  const cloudDemandHydratedRef = useRef(!isCloudAuth);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSuggestionModalOpen, setIsSuggestionModalOpen] = useState(false);
   const [suggestionName, setSuggestionName] = useState('');
   const [suggestionCategory, setSuggestionCategory] = useState(db.categories[0] || 'Geral');
@@ -58,7 +54,8 @@ export default function ManagerChecklist() {
         const remoteHasData = Boolean(
           (remote.products?.length || 0) > 0 ||
           (remote.suppliers?.length || 0) > 0 ||
-          (remote.pendingProductSuggestions?.length || 0) > 0
+          (remote.pendingProductSuggestions?.length || 0) > 0 ||
+          Boolean(remote.weeklyDemand)
         );
         if (remoteHasData) {
           const localDb = getDatabase();
@@ -69,10 +66,25 @@ export default function ManagerChecklist() {
             categories: remote.categories || localDb.categories
           };
           setDb(onlineDb);
-          const onlineCatalog = generateManagerCatalog(onlineDb.products);
+          const baseCatalog = generateManagerCatalog(onlineDb.products);
+          const demandItems = new Map((onlineDb.weeklyDemand?.items || []).map((item) => [item.productId, item]));
+          const onlineCatalog: WeeklyOrderExport = {
+            ...baseCatalog,
+            orderDate: onlineDb.weeklyDemand?.orderDate || baseCatalog.orderDate,
+            title: onlineDb.weeklyDemand?.title || baseCatalog.title,
+            items: baseCatalog.items.map((item) => {
+              const demandItem = demandItems.get(item.productId);
+              return demandItem
+                ? { ...item, ...demandItem, desiredQuantity: demandItem.desiredQuantity, notes: demandItem.notes || '' }
+                : item;
+            })
+          };
+          cloudDemandHydratedRef.current = true;
           sessionStorage.setItem('active_manager_catalog', JSON.stringify(onlineCatalog));
           setCatalog(onlineCatalog);
           saveDatabase(onlineDb);
+        } else {
+          cloudDemandHydratedRef.current = true;
         }
       })
       .catch((error) => console.error('[Supabase] Falha ao carregar dados da gerente:', error));
@@ -127,6 +139,36 @@ export default function ManagerChecklist() {
       sessionStorage.setItem('active_manager_catalog', JSON.stringify(catalog));
     }
   }, [catalog]);
+
+  useEffect(() => {
+    if (!catalog || (isCloudAuth && !cloudDemandHydratedRef.current)) return;
+    const selectedItems = catalog.items
+      .filter((item) => (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || Boolean(item.notes?.trim()))
+      .map((item) => ({
+        productId: item.productId,
+        productName: item.productName,
+        category: item.category,
+        unit: item.unit,
+        selected: true,
+        requestedQuantity: item.desiredQuantity,
+        desiredQuantity: item.desiredQuantity,
+        lastPurchasedQuantity: item.lastPurchasedQuantity,
+        notes: item.notes || ''
+      }));
+    const base = getDatabase();
+    saveDatabase({
+      ...base,
+      weeklyDemand: {
+        id: base.weeklyDemand?.id || 'weekly_demand_active',
+        orderDate: catalog.orderDate,
+        title: catalog.title || `Pedido da Semana - ${catalog.orderDate}`,
+        status: 'draft',
+        generatedBy: base.weeklyDemand?.generatedBy || user?.id,
+        updatedAt: new Date().toISOString(),
+        items: selectedItems
+      }
+    });
+  }, [catalog, isCloudAuth, user?.id]);
 
   const categories = useMemo(() => {
     if (!catalog) return [];
@@ -242,88 +284,7 @@ export default function ManagerChecklist() {
     setSuggestionName('');
     setSuggestionSupplierIds([]);
     setIsSuggestionModalOpen(false);
-    toast.success('Sugestão salva neste aparelho. Exporte-a para o gerente de compras aprovar.');
-  };
-
-  const handleExportSuggestions = () => {
-    if (db.pendingProductSuggestions.length === 0) {
-      toast.info('Não há sugestões pendentes para exportar.');
-      return;
-    }
-    const exportData = createSuggestionExport(db.pendingProductSuggestions, db.suppliers);
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `sugestoes_produtos_${new Date().toISOString().split('T')[0]}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    toast.success('Arquivo de sugestões baixado para enviar ao gerente de compras.');
-  };
-
-  // Carrega catálogo personalizado via arquivo JSON com ref direto
-  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-
-    try {
-      const raw = (await file.text()).replace(/^\uFEFF/, '').trim();
-      const fenced = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-      const parsed = JSON.parse((fenced ? fenced[1] : raw).trim());
-      if (parsed && Array.isArray(parsed.items)) {
-        setCatalog(parsed);
-        toast.success(`Catálogo carregado com sucesso (${parsed.items.length} itens)!`);
-      } else {
-        toast.error('Formato do arquivo inválido.');
-      }
-    } catch (err) {
-      toast.error(`Não foi possível ler "${file.name}". Salve o anexo no aparelho e tente novamente.`);
-    }
-  };
-
-  // Exportar arquivo JSON preenchido (opcional)
-  const handleDownloadCompletedJson = () => {
-    if (!catalog) return;
-    const exportData: WeeklyOrderExport = {
-      ...catalog,
-      exportedAt: new Date().toISOString(),
-      generatedBy: 'manager'
-    };
-    const jsonStr = JSON.stringify(exportData, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pedido_semana_${catalog.orderDate || 'compras'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success('Arquivo .JSON baixado!');
-  };
-
-  // Copiar texto pronto para o WhatsApp
-  const handleCopyWhatsApp = () => {
-    if (!catalog) return;
-    const msg = formatManagerOrderForWhatsApp(catalog);
-    navigator.clipboard
-      .writeText(msg)
-      .then(() => {
-        toast.success('Mensagem copiada! Só colar no WhatsApp do comprador.');
-      })
-      .catch(() => {
-        toast.error('Não foi possível copiar automaticamente.');
-      });
-  };
-
-  // Abrir direto o WhatsApp com a mensagem (SEM PRECISAR BAIXAR ARQUIVO)
-  const handleShareWhatsApp = () => {
-    if (!catalog) return;
-    const msg = formatManagerOrderForWhatsApp(catalog);
-    // wa.me evita a página intermediária e funciona melhor no celular.
-    // A mensagem agora é somente texto legível, sem o JSON grande que estourava a URL.
-    const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
-    toast.success('WhatsApp aberto com o pedido pronto para envio!');
+    toast.success('Sugestão salva online e já está disponível para aprovação.');
   };
 
   // Resetar checklist
@@ -367,6 +328,12 @@ export default function ManagerChecklist() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <Link href="/">
+              <Button type="button" variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1.5 border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100">
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Abrir Compras</span>
+              </Button>
+            </Link>
             <Button
               type="button"
               variant="outline"
@@ -377,39 +344,6 @@ export default function ManagerChecklist() {
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Sugerir Produto</span>
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={db.pendingProductSuggestions.length === 0}
-              onClick={handleExportSuggestions}
-              className="h-9 px-2 text-xs text-amber-800 hover:bg-amber-50"
-              title="Exportar sugestões para o gerente de compras"
-            >
-              <Download className="w-4 h-4" />
-              <span className="hidden md:inline">Pendentes ({db.pendingProductSuggestions.length})</span>
-            </Button>
-            <div className="relative inline-flex">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                tabIndex={-1}
-                className="h-9 px-2.5 text-xs gap-1.5 border-slate-300"
-              >
-                <Upload className="w-4 h-4 text-slate-600" />
-                <span className="hidden sm:inline">Carregar Lista</span>
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json,text/plain,application/octet-stream,*/*"
-                aria-label="Selecionar arquivo JSON da lista"
-                className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
-                onChange={handleImportJsonFile}
-              />
-            </div>
-
             <Button
               onClick={handleResetChecklist}
               variant="ghost"
@@ -447,8 +381,8 @@ export default function ManagerChecklist() {
                 Marque com um toque o que precisa comprar. Preencha a quantidade desejada se quiser especificar, ou use a referência da última compra.
               </p>
               <div className="mt-2.5 inline-flex items-center gap-1.5 bg-emerald-800/60 text-emerald-100 text-[11px] px-2.5 py-1 rounded-md font-medium">
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-300" />
-                <span>Zero complicação: basta tocar em "Enviar WhatsApp" no final!</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Cada marcação é salva online e aparece imediatamente no Pedido da Semana.</span>
               </div>
             </div>
           </div>
@@ -463,7 +397,7 @@ export default function ManagerChecklist() {
                 Use <strong>Sugerir Produto</strong> no topo. O item ficará pendente e só entrará no catálogo depois que o gerente de compras revisar, ajustar e aprovar.
               </p>
               {db.pendingProductSuggestions.length > 0 && (
-                <p className="text-xs font-semibold text-amber-900 mt-1.5">{db.pendingProductSuggestions.length} sugestão(ões) aguardando exportação.</p>
+                <p className="text-xs font-semibold text-amber-900 mt-1.5">{db.pendingProductSuggestions.length} sugestão(ões) aguardando aprovação.</p>
               )}
             </div>
           </div>
@@ -698,7 +632,7 @@ export default function ManagerChecklist() {
         </DialogContent>
       </Dialog>
 
-      {/* Barra Inferior Fixa com Envio Direto ao WhatsApp */}
+      {/* Barra Inferior Fixa com confirmação da demanda online */}
       <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 shadow-lg">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -707,46 +641,20 @@ export default function ManagerChecklist() {
               {selectedCount} item(s) selecionados
             </div>
             <div className="text-[10px] text-slate-400 mt-0.5">
-              WhatsApp: Categoria | Produto | Quantidade | Última compra | Observação
+              Salvo online • disponível em Pedido da Semana
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {/* Opção 1 (Principal): Enviar direto para o WhatsApp sem baixar arquivo */}
-            <Button
-              onClick={handleShareWhatsApp}
-              size="sm"
-              disabled={selectedCount === 0}
-              className="h-10 flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 font-bold shadow-xs px-4"
-            >
-              <Share2 className="w-4 h-4" />
-              <span>Enviar WhatsApp</span>
-            </Button>
-
-            {/* Opção 2: Copiar texto para colar no WhatsApp */}
-            <Button
-              onClick={handleCopyWhatsApp}
-              variant="outline"
-              size="sm"
-              disabled={selectedCount === 0}
-              className="h-10 flex-1 sm:flex-none border-slate-300 text-slate-700 hover:bg-slate-50 text-xs gap-1.5"
-            >
-              <Copy className="w-4 h-4 text-slate-600" />
-              <span className="hidden sm:inline">Copiar</span> Texto
-            </Button>
-
-            {/* Opção 3: Baixar JSON para quem preferir arquivo */}
-            <Button
-              onClick={handleDownloadCompletedJson}
-              variant="ghost"
-              size="sm"
-              disabled={selectedCount === 0}
-              className="h-10 flex-1 sm:flex-none text-slate-500 hover:text-slate-800 text-xs gap-1.5"
-              title="Baixar arquivo .JSON se preferir anexar"
-            >
-              <Download className="w-4 h-4" />
-              <span className="hidden md:inline">Baixar .JSON</span>
-            </Button>
+            <Link href="/">
+              <Button
+                size="sm"
+                className="h-10 bg-blue-700 hover:bg-blue-800 text-white text-xs gap-1.5 font-bold shadow-xs px-4"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>Abrir Pedido da Semana</span>
+              </Button>
+            </Link>
           </div>
         </div>
       </footer>

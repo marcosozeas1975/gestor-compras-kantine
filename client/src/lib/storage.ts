@@ -181,7 +181,8 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
         : undefined
     })),
     selectedQuoteLines: input.selectedQuoteLines || {},
-    purchaseOrders: input.purchaseOrders || []
+    purchaseOrders: input.purchaseOrders || [],
+    weeklyDemand: input.weeklyDemand
   };
 }
 
@@ -414,6 +415,8 @@ export function recordFinalPurchase(
     quantityBought: item.desiredQuantity as number,
     pricePaid: item.currentPrice,
     supplierId: item.supplierId as string,
+    buyerId: item.buyerId,
+    buyerName: item.buyerName,
     notes: item.notes
   }));
 

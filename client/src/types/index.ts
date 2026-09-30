@@ -145,6 +145,8 @@ export interface PurchaseOrderRecord {
     quantityBought: number;
     pricePaid?: number;
     supplierId: string;
+    buyerId?: string;
+    buyerName?: string;
     notes?: string;
   }>;
 }
@@ -168,6 +170,8 @@ export interface WeeklyOrderSelectionItem {
   lastPurchasedQuantity?: number;
   currentPrice?: number;
   supplierId?: string;
+  buyerId?: string;
+  buyerName?: string;
   notes?: string;
 }
 
@@ -203,4 +207,13 @@ export interface AppDatabase {
   /** Escolha atual do usuário: productId -> quote response line id. */
   selectedQuoteLines: Record<string, string>;
   purchaseOrders: PurchaseOrderRecord[];
+  weeklyDemand?: {
+    id: string;
+    orderDate: string;
+    title: string;
+    status: 'draft' | 'sent' | 'received' | 'closed';
+    generatedBy?: string;
+    updatedAt: string;
+    items: WeeklyOrderSelectionItem[];
+  };
 }

@@ -141,7 +141,9 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     quoteItemRows,
     quoteResponseRows,
     quoteLineRows,
-    selectedQuoteRows
+    selectedQuoteRows,
+    weeklyDemandRows,
+    weeklyDemandItemRows
   ] = await Promise.all([
     selectAll<Record<string, unknown>>(client, 'suppliers'),
     selectAll<Record<string, unknown>>(client, 'products'),
@@ -156,7 +158,9 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     selectAll<Record<string, unknown>>(client, 'quote_request_items'),
     selectAll<Record<string, unknown>>(client, 'quote_responses'),
     selectAll<Record<string, unknown>>(client, 'quote_response_lines'),
-    selectAll<Record<string, unknown>>(client, 'selected_quote_lines')
+    selectAll<Record<string, unknown>>(client, 'selected_quote_lines'),
+    selectAll<Record<string, unknown>>(client, 'weekly_demands'),
+    selectAll<Record<string, unknown>>(client, 'weekly_demand_items')
   ]);
 
   const supplierMap = new Map<string, Supplier>();
@@ -245,6 +249,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
       quantityBought: Number(row.quantity_bought || 0),
       pricePaid: row.price_paid == null ? undefined : Number(row.price_paid),
       supplierId: String(row.supplier_id),
+      buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
+      buyerName: row.buyer_name_snapshot ? String(row.buyer_name_snapshot) : undefined,
       notes: row.notes ? String(row.notes) : undefined
     });
     purchaseItemsByOrder.set(String(row.purchase_order_id), items);
@@ -323,6 +329,35 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
   selectedQuoteRows.forEach((row) => {
     selectedQuoteLines[String(row.product_id)] = String(row.response_line_id);
   });
+  const latestDemandRow = [...weeklyDemandRows]
+    .sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')))[0];
+  const weeklyDemand = latestDemandRow
+    ? {
+        id: String(latestDemandRow.id),
+        orderDate: String(latestDemandRow.order_date),
+        title: String(latestDemandRow.title || 'Pedido da Semana'),
+        status: (latestDemandRow.status || 'draft') as 'draft' | 'sent' | 'received' | 'closed',
+        generatedBy: latestDemandRow.generated_by ? String(latestDemandRow.generated_by) : undefined,
+        updatedAt: String(latestDemandRow.updated_at || new Date().toISOString()),
+        items: weeklyDemandItemRows
+          .filter((row) => String(row.demand_id) === String(latestDemandRow.id))
+          .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+          .map((row) => ({
+            productId: String(row.product_id),
+            productName: String(row.product_name_snapshot || ''),
+            category: String(row.category_snapshot || 'Geral'),
+            unit: asUnit(row.unit),
+            selected: true,
+            requestedQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
+            desiredQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
+            lastPurchasedQuantity: row.last_purchased_quantity == null ? undefined : Number(row.last_purchased_quantity),
+            currentPrice: row.current_price == null ? undefined : Number(row.current_price),
+            supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
+            buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
+            notes: row.notes ? String(row.notes) : undefined
+          }))
+      }
+    : undefined;
   const activeSuppliers = supplierRows
     .filter((row) => !row.archived_at)
     .map((row) => supplierMap.get(String(row.id))!)
@@ -351,7 +386,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
       source: row.source === 'imported' ? 'imported' : 'manual'
     }) as QuoteHistoryEntry),
     quoteRequests,
-    selectedQuoteLines
+    selectedQuoteLines,
+    weeklyDemand
   };
 }
 
@@ -362,26 +398,6 @@ export async function saveDatabaseToSupabase(
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
-
-  // Gerentes podem enviar sugestões e demandas, mas não podem alterar catálogo,
-  // fornecedores, cotações ou compras. Isso evita que um save local completo
-  // seja rejeitado pelo RLS e mantém a separação de responsabilidades.
-  if (role !== 'admin') {
-    await upsertInBatches(client, 'pending_product_suggestions', database.pendingProductSuggestions.map((suggestion) => ({
-      id: suggestion.id,
-      name: suggestion.name,
-      category: suggestion.category,
-      unit: suggestion.unit,
-      created_at: suggestion.createdAt,
-      submitted_by_role: 'manager',
-      submitted_by: userId
-    })));
-    await upsertInBatches(client, 'pending_product_suggestion_suppliers', database.pendingProductSuggestions.flatMap((suggestion) => suggestion.supplierIds.map((supplierId) => ({
-      suggestion_id: suggestion.id,
-      supplier_id: supplierId
-    }))));
-    return;
-  }
 
   const suppliers = [
     ...database.suppliers.map((supplier) => ({ supplier, archivedAt: null })),
@@ -417,21 +433,6 @@ export async function saveDatabaseToSupabase(
     source: link.source,
     linked_by: userId
   })));
-
-  const historyRows = database.products.flatMap((product) => product.history
-    .filter((entry) => entry.supplierId)
-    .map((entry) => ({
-      id: entry.id,
-      product_id: product.id,
-      purchase_order_id: entry.purchaseOrderId || null,
-      supplier_id: entry.supplierId,
-      purchase_date: entry.date,
-      week_label: entry.weekLabel,
-      quantity_requested: entry.quantityRequested ?? null,
-      quantity_bought: entry.quantityBought ?? null,
-      price_paid: entry.pricePaid ?? null
-    })));
-  await upsertInBatches(client, 'purchase_history', historyRows);
 
   await upsertInBatches(client, 'pending_product_suggestions', database.pendingProductSuggestions.map((suggestion) => ({
     id: suggestion.id,
@@ -476,8 +477,70 @@ export async function saveDatabaseToSupabase(
     quantity_bought: item.quantityBought,
     price_paid: item.pricePaid ?? null,
     supplier_id: item.supplierId,
+    buyer_id: item.buyerId || null,
+    buyer_name_snapshot: item.buyerName || null,
     notes: item.notes || null
   }))));
+
+  const historyRows = database.products.flatMap((product) => product.history
+    .filter((entry) => entry.supplierId)
+    .map((entry) => ({
+      id: entry.id,
+      product_id: product.id,
+      purchase_order_id: entry.purchaseOrderId || null,
+      supplier_id: entry.supplierId,
+      purchase_date: entry.date,
+      week_label: entry.weekLabel,
+      quantity_requested: entry.quantityRequested ?? null,
+      quantity_bought: entry.quantityBought ?? null,
+      price_paid: entry.pricePaid ?? null
+    })));
+  await upsertInBatches(client, 'purchase_history', historyRows);
+
+  if (database.weeklyDemand) {
+    const demand = database.weeklyDemand;
+    await upsertInBatches(client, 'weekly_demands', [{
+      id: demand.id,
+      order_date: demand.orderDate,
+      title: demand.title,
+      status: demand.status,
+      generated_by: demand.generatedBy || userId,
+      updated_at: demand.updatedAt
+    }]);
+    const demandItemRows = demand.items.map((item, index) => ({
+      id: `${demand.id}_${item.productId}`,
+      demand_id: demand.id,
+      product_id: item.productId,
+      product_name_snapshot: item.productName,
+      category_snapshot: item.category,
+      unit: item.unit,
+      desired_quantity: item.desiredQuantity ?? null,
+      last_purchased_quantity: item.lastPurchasedQuantity ?? null,
+      current_price: item.currentPrice ?? null,
+      supplier_id: item.supplierId || null,
+      buyer_id: item.buyerId || null,
+      notes: item.notes || null,
+      sort_order: index
+    }));
+    await upsertInBatches(client, 'weekly_demand_items', demandItemRows);
+    const { data: existingDemandItems, error: existingDemandItemsError } = await client
+      .from('weekly_demand_items')
+      .select('id')
+      .eq('demand_id', demand.id);
+    if (existingDemandItemsError) throw existingDemandItemsError;
+    const desiredDemandItemIds = new Set(demandItemRows.map((item) => item.id));
+    const staleDemandItemIds = ((existingDemandItems || []) as Array<{ id: string }>)
+      .map((item) => item.id)
+      .filter((id) => !desiredDemandItemIds.has(id));
+    if (staleDemandItemIds.length > 0) {
+      const { error: staleDemandError } = await client
+        .from('weekly_demand_items')
+        .delete()
+        .eq('demand_id', demand.id)
+        .in('id', staleDemandItemIds);
+      if (staleDemandError) throw staleDemandError;
+    }
+  }
 
   await upsertInBatches(client, 'quote_history', database.quoteHistory.map((entry) => ({
     id: entry.id,

@@ -46,7 +46,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={LoginPage} />
-      <Route path="/" component={() => <ProtectedRoute component={Home} adminOnly={true} />} />
+      <Route path="/" component={() => <ProtectedRoute component={Home} adminOnly={false} />} />
       <Route path="/configuracoes" component={() => <ProtectedRoute component={SettingsPage} adminOnly={true} />} />
       <Route path="/gerente" component={() => <ProtectedRoute component={ManagerChecklist} adminOnly={false} />} />
       <Route path="/404" component={NotFound} />

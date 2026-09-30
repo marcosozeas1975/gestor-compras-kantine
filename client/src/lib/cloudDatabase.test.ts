@@ -60,7 +60,9 @@ describe('cloudDatabase mapping & normalization', () => {
       selected: true,
       desiredQuantity: 10,
       currentPrice: 12.5,
-      supplierId: 'sup_test_1'
+      supplierId: 'sup_test_1',
+      buyerId: 'buyer_test_1',
+      buyerName: 'Coordenadora Teste'
     };
 
     const { db: updatedDb, purchaseOrder } = recordFinalPurchase(db, {
@@ -76,6 +78,37 @@ describe('cloudDatabase mapping & normalization', () => {
       quantityBought: 10,
       pricePaid: 12.5,
       supplierId: 'sup_test_1'
+    });
+    expect(purchaseOrder.items[0]).toMatchObject({
+      buyerId: 'buyer_test_1',
+      buyerName: 'Coordenadora Teste'
+    });
+  });
+
+  it('preserva a demanda semanal online durante a normalização', () => {
+    const normalized = normalizeDatabase({
+      weeklyDemand: {
+        id: 'weekly_demand_active',
+        orderDate: '2026-09-30',
+        title: 'Pedido da Semana',
+        status: 'draft',
+        updatedAt: '2026-09-30T12:00:00.000Z',
+        items: [{
+          productId: 'prod_test_1',
+          productName: 'Produto Teste',
+          category: 'Limpeza',
+          unit: 'UN',
+          selected: true,
+          desiredQuantity: 4,
+          notes: 'urgente'
+        }]
+      }
+    });
+
+    expect(normalized.weeklyDemand?.items[0]).toMatchObject({
+      productId: 'prod_test_1',
+      desiredQuantity: 4,
+      notes: 'urgente'
     });
   });
 });
