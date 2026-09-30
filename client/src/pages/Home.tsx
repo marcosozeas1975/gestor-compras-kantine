@@ -3898,11 +3898,12 @@ Ou simplesmente cole tudo o que ela enviou!"
 
       {/* MODAL: NOVO PRODUTO */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[640px] max-h-[calc(100vh-1rem)] overflow-hidden flex flex-col p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Sugerir Novo Produto</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreateProduct} className="space-y-3.5 pt-2">
+          <form onSubmit={handleCreateProduct} className="flex min-h-0 flex-1 flex-col pt-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 space-y-3.5">
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Nome do Produto</label>
               <Input
@@ -3947,7 +3948,7 @@ Ou simplesmente cole tudo o que ela enviou!"
 
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedores para cotação *</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2 max-h-[min(38vh,280px)] overflow-y-auto overscroll-contain">
                 {db.suppliers.map((s) => (
                   <label key={s.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <input
@@ -3963,7 +3964,8 @@ Ou simplesmente cole tudo o que ela enviou!"
               <p className="text-[11px] text-slate-500 mt-1">Selecione um ou mais fornecedores.</p>
             </div>
 
-            <DialogFooter className="pt-2">
+            </div>
+            <DialogFooter className="shrink-0 border-t border-slate-100 bg-background pt-3 mt-3">
               <Button
                 type="button"
                 variant="outline"
