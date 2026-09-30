@@ -71,7 +71,7 @@ export default function LoginPage() {
         toast.warning('Primeiro acesso detectado. Por segurança, defina uma nova senha.');
       } else {
         toast.success('Login efetuado com sucesso!');
-        setLocation('/');
+        setLocation(res.role === 'manager' ? '/gerente' : '/');
       }
     } catch (err) {
       console.error(err);
@@ -107,7 +107,7 @@ export default function LoginPage() {
 
       toast.success('Senha atualizada com sucesso! Acesso liberado.');
       setNeedsNewPassword(false);
-      setLocation('/');
+      setLocation(user?.role === 'manager' ? '/gerente' : '/');
     } catch (err) {
       console.error(err);
       toast.error('Falha ao atualizar senha.');

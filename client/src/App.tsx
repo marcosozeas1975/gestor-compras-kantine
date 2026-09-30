@@ -22,7 +22,7 @@ function ProtectedRoute({ component: Component, adminOnly = false }: { component
       } else if (user?.mustChangePassword) {
         setLocation('/login');
       } else if (adminOnly && !isAdmin) {
-        setLocation('/');
+        setLocation('/gerente');
       }
     }
   }, [isAuthenticated, isAdmin, user, isLoading, adminOnly, setLocation]);

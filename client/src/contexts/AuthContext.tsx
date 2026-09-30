@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { AppUser, AuthSession } from '../types/auth';
+import { AppUser, AuthSession, UserRole } from '../types/auth';
 import {
   getAuthSession,
   clearAuthSession,
@@ -23,7 +23,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isLoading: boolean;
   isCloudAuth: boolean;
-  login: (email: string, passwordPlain: string) => Promise<{ success: boolean; error?: string; mustChangePassword?: boolean }>;
+  login: (email: string, passwordPlain: string) => Promise<{ success: boolean; error?: string; mustChangePassword?: boolean; role?: UserRole }>;
   logout: () => Promise<void>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
   refreshSession: () => Promise<void>;
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ? await authenticateWithSupabase(email, passwordPlain)
       : await authenticateUser(email, passwordPlain);
     if (result.success && result.session) setSession(result.session);
-    return result;
+    return { success: result.success, error: result.error, mustChangePassword: result.mustChangePassword, role: result.session?.user.role };
   };
 
   const logout = async () => {
