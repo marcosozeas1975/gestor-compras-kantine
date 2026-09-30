@@ -16,6 +16,19 @@ type Action = 'list' | 'create' | 'update' | 'reset_password' | 'delete';
 
 const normalizeRole = (role: unknown): Role => (role === 'admin' ? 'admin' : 'manager');
 
+function resolveDefaultKey(rawValue: string | undefined): string | undefined {
+  if (!rawValue) return undefined;
+  try {
+    const parsed = JSON.parse(rawValue) as Record<string, unknown>;
+    const defaultKey = parsed.default;
+    if (typeof defaultKey === 'string' && defaultKey) return defaultKey;
+    const firstKey = Object.values(parsed).find((value): value is string => typeof value === 'string' && Boolean(value));
+    return firstKey;
+  } catch {
+    return rawValue;
+  }
+}
+
 const toPublicUser = (row: Record<string, unknown>) => ({
   id: String(row.id),
   name: String(row.name || ''),
@@ -33,8 +46,8 @@ Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || resolveDefaultKey(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS'));
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || resolveDefaultKey(Deno.env.get('SUPABASE_SECRET_KEYS'));
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return json({ error: 'A função não está configurada com as chaves do Supabase.' }, 500);
   }
