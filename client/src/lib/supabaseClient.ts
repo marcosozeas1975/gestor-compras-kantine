@@ -1,14 +1,24 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getAppSettings } from './authService';
 
+declare global {
+  interface Window {
+    __KANTINE_SUPABASE_CONFIG__?: {
+      url?: string;
+      anonKey?: string;
+    };
+  }
+}
+
 let cachedClient: SupabaseClient | null = null;
 let cachedUrl = '';
 let cachedAnonKey = '';
 
 export function getSupabaseConfig() {
   const settings = getAppSettings();
-  const url = settings.supabase.url.trim().replace(/\/$/, '');
-  const anonKey = settings.supabase.anonKey.trim();
+  const buildConfig = typeof window !== 'undefined' ? window.__KANTINE_SUPABASE_CONFIG__ : undefined;
+  const url = (buildConfig?.url || settings.supabase.url).trim().replace(/\/$/, '');
+  const anonKey = (buildConfig?.anonKey || settings.supabase.anonKey).trim();
   return { url, anonKey, isConfigured: Boolean(url && anonKey) };
 }
 
