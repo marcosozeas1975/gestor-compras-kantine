@@ -40,6 +40,8 @@ import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
+import { useAuth } from '../contexts/AuthContext';
+import { getAppSettings } from '../lib/authService';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -78,7 +80,11 @@ import {
   Clock3,
   CheckCircle2,
   XCircle,
-  RotateCcw
+  RotateCcw,
+  Settings,
+  LogOut,
+  Building2,
+  ShieldCheck
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -152,6 +158,8 @@ function normalizeSupplierImportKey(value: string): string {
 }
 
 export default function Home() {
+  const { user, isAdmin, logout } = useAuth();
+  const appSettings = useMemo(() => getAppSettings(), []);
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'quotes'>('order');
 
@@ -1861,14 +1869,23 @@ export default function Home() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-xs">
         <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="bg-blue-600 text-white p-2 rounded-xl shadow-xs">
-              <ShoppingCart className="w-5 h-5" />
+            <div className="bg-gradient-to-tr from-blue-600 to-indigo-600 text-white p-2 rounded-xl shadow-xs flex items-center justify-center">
+              {appSettings.logoUrl ? (
+                <img src={appSettings.logoUrl} alt="Logo Kantine" className="w-5 h-5 object-contain rounded" />
+              ) : (
+                <Building2 className="w-5 h-5" />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight">Lista de Compras Local</h1>
-                <Badge variant="outline" className="text-[11px] font-medium bg-emerald-50 text-emerald-700 border-emerald-200">
-                  Custo R$ 0,00 • Offline
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+                  {appSettings.appName || 'Gestor de Compras Kantine'}
+                </h1>
+                <Badge variant="outline" className="text-[11px] font-semibold bg-blue-50 text-blue-700 border-blue-200">
+                  Corporativo
+                </Badge>
+                <Badge variant="outline" className="text-[11px] font-medium bg-emerald-50 text-emerald-700 border-emerald-200 hidden sm:inline-flex">
+                  Supabase Ready
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">Gestão semanal de reposição, fornecedores e histórico de preços</p>
@@ -1876,6 +1893,20 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Atalho exclusivo de Configurações para Administrador */}
+            {isAdmin && (
+              <Link href="/configuracoes">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-100 font-medium text-xs"
+                >
+                  <Settings className="w-4 h-4 text-slate-600" />
+                  <span>Configurações & Usuários</span>
+                </Button>
+              </Link>
+            )}
+
             {/* Atalho para o Modo Gerente */}
             <Link href="/gerente">
               <Button
@@ -1922,6 +1953,18 @@ export default function Home() {
             >
               <FolderSync className="w-4 h-4 mr-1" />
               <span className="hidden md:inline">Restaurar</span>
+            </Button>
+
+            {/* Botão de Logout */}
+            <Button
+              onClick={logout}
+              variant="ghost"
+              size="sm"
+              className="h-9 gap-1 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              title="Encerrar sessão"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Sair</span>
             </Button>
           </div>
         </div>

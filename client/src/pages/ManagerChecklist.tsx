@@ -4,6 +4,7 @@ import { createSuggestionExport, getDatabase, generateManagerCatalog, formatMana
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
+import { useAuth } from '../contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -23,11 +24,13 @@ import {
   MessageCircle,
   Sparkles,
   Plus,
-  Users
+  Users,
+  LogOut
 } from 'lucide-react';
 import { Link } from 'wouter';
 
 export default function ManagerChecklist() {
+  const { logout, user } = useAuth();
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [catalog, setCatalog] = useState<WeeklyOrderExport | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
@@ -383,6 +386,17 @@ export default function ManagerChecklist() {
               className="h-9 px-2 text-xs text-slate-500 hover:text-rose-600"
             >
               Limpar
+            </Button>
+
+            <Button
+              onClick={logout}
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2 text-xs text-rose-600 hover:bg-rose-50"
+              title="Encerrar sessão"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="sr-only">Sair</span>
             </Button>
           </div>
         </div>
