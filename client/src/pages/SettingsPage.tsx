@@ -37,12 +37,21 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
+import {
+  createSupabaseUser,
+  deleteSupabaseUser,
+  listSupabaseUsers,
+  resetSupabaseUserPassword,
+  updateSupabaseUser
+} from '../lib/supabaseUserAdminService';
+
+type ManagedUser = Omit<AppUser, 'passwordHash'>;
 
 export default function SettingsPage() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, isCloudAuth, logout } = useAuth();
   const [, setLocation] = useLocation();
 
-  const [usersList, setUsersList] = useState<AppUser[]>([]);
+  const [usersList, setUsersList] = useState<ManagedUser[]>([]);
   const [settings, setSettings] = useState<AppSettings>(() => getAppSettings());
 
   // Modal para Criar Novo Usuário
@@ -52,10 +61,10 @@ export default function SettingsPage() {
   const [newUserRole, setNewUserRole] = useState<UserRole>('manager');
 
   // Modal de Confirmação de Reset de Senha
-  const [resetTargetUser, setResetTargetUser] = useState<AppUser | null>(null);
+  const [resetTargetUser, setResetTargetUser] = useState<ManagedUser | null>(null);
 
   // Modal de Confirmação de Exclusão de Usuário
-  const [deleteTargetUser, setDeleteTargetUser] = useState<AppUser | null>(null);
+  const [deleteTargetUser, setDeleteTargetUser] = useState<ManagedUser | null>(null);
 
   // Campos de Configuração do Supabase
   const [supabaseUrl, setSupabaseUrl] = useState(settings.supabase.url);
@@ -63,8 +72,17 @@ export default function SettingsPage() {
   const [appName, setAppName] = useState(settings.appName);
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl || '');
 
-  const refreshUsersList = () => {
-    setUsersList(getUsers());
+  const refreshUsersList = async () => {
+    if (!isCloudAuth) {
+      setUsersList(getUsers());
+      return;
+    }
+    const result = await listSupabaseUsers();
+    if (!result.success) {
+      toast.error(result.error || 'Não foi possível carregar os usuários online.');
+      return;
+    }
+    setUsersList(result.users || []);
   };
 
   useEffect(() => {
@@ -73,16 +91,14 @@ export default function SettingsPage() {
       setLocation('/');
       return;
     }
-    refreshUsersList();
-  }, [isAdmin, setLocation]);
+    void refreshUsersList();
+  }, [isAdmin, isCloudAuth, setLocation]);
 
-  const handleCreateUserSubmit = (e: React.FormEvent) => {
+  const handleCreateUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = createUser({
-      name: newUserName,
-      email: newUserEmail,
-      role: newUserRole
-    });
+    const res = isCloudAuth
+      ? await createSupabaseUser({ name: newUserName, email: newUserEmail, role: newUserRole })
+      : createUser({ name: newUserName, email: newUserEmail, role: newUserRole });
 
     if (!res.success) {
       toast.error(res.error || 'Erro ao cadastrar usuário.');
@@ -94,12 +110,14 @@ export default function SettingsPage() {
     setNewUserName('');
     setNewUserEmail('');
     setNewUserRole('manager');
-    refreshUsersList();
+    void refreshUsersList();
   };
 
   const handleConfirmResetPassword = async () => {
     if (!resetTargetUser) return;
-    const res = await resetUserPasswordToDefault(resetTargetUser.id);
+    const res = isCloudAuth
+      ? await resetSupabaseUserPassword(resetTargetUser.id)
+      : await resetUserPasswordToDefault(resetTargetUser.id);
     if (!res.success) {
       toast.error(res.error || 'Erro ao resetar senha.');
       return;
@@ -107,12 +125,14 @@ export default function SettingsPage() {
 
     toast.success(`Senha do usuário ${resetTargetUser.name} resetada para 123456. A troca será exigida no próximo login.`);
     setResetTargetUser(null);
-    refreshUsersList();
+    void refreshUsersList();
   };
 
-  const handleConfirmDeleteUser = () => {
+  const handleConfirmDeleteUser = async () => {
     if (!deleteTargetUser) return;
-    const res = deleteUser(deleteTargetUser.id);
+    const res = isCloudAuth
+      ? await deleteSupabaseUser(deleteTargetUser.id)
+      : deleteUser(deleteTargetUser.id);
     if (!res.success) {
       toast.error(res.error || 'Erro ao remover usuário.');
       return;
@@ -120,19 +140,23 @@ export default function SettingsPage() {
 
     toast.success(`Usuário ${deleteTargetUser.name} excluído com sucesso.`);
     setDeleteTargetUser(null);
-    refreshUsersList();
+    void refreshUsersList();
   };
 
-  const handleToggleUserActive = (target: AppUser) => {
+  const handleToggleUserActive = async (target: ManagedUser) => {
     if (target.email.toLowerCase() === 'contato@mogsis.com.br') {
       toast.error('O administrador principal não pode ser inativado.');
       return;
     }
 
-    const res = updateUser(target.id, { isActive: !target.isActive });
+    const res = isCloudAuth
+      ? await updateSupabaseUser(target.id, { isActive: !target.isActive })
+      : updateUser(target.id, { isActive: !target.isActive });
     if (res.success) {
       toast.info(`Status do usuário atualizado para ${!target.isActive ? 'Ativo' : 'Inativo'}.`);
-      refreshUsersList();
+      void refreshUsersList();
+    } else if (res.error) {
+      toast.error(res.error);
     }
   };
 
@@ -209,7 +233,11 @@ export default function SettingsPage() {
                 </Badge>
               </div>
               <CardDescription className="text-xs text-slate-500 mt-1">
-                Controle quem acessa como <strong>Gerente (demanda)</strong> ou <strong>Administrador (compras e cotações)</strong>.
+                {isCloudAuth ? (
+                  <>Usuários administrados online em <strong>public.users</strong>; autenticação e senha permanecem protegidas no Supabase Auth.</>
+                ) : (
+                  <>Modo local: controle quem acessa como <strong>Gerente (demanda)</strong> ou <strong>Administrador (compras e cotações)</strong>.</>
+                )}
               </CardDescription>
             </div>
 
@@ -415,8 +443,10 @@ export default function SettingsPage() {
                 {settings.supabase.isConnected ? 'Chaves Preenchidas' : 'Aguardando Credenciais'}
               </Badge>
             </div>
-            <CardDescription className="text-xs text-slate-500">
-              Assim que sua conta gratuita no Supabase estiver criada, basta colar o <strong>Project URL</strong> e a <strong>Anon Public Key</strong> aqui para ativarmos o sincronismo online.
+              <CardDescription className="text-xs text-slate-500">
+                {isCloudAuth
+                  ? <>Conexão ativa. A tabela pública <strong>users</strong> administra os perfis da ferramenta e o Supabase Auth protege as credenciais.</>
+                  : <>Cole o <strong>Project URL</strong> e a <strong>Anon Public Key</strong> aqui para ativar o sincronismo online.</>}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-4 max-w-2xl">
@@ -442,13 +472,15 @@ export default function SettingsPage() {
             </div>
 
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 space-y-1">
-              <p className="font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                Pronto para a Migração
-              </p>
-              <p className="text-[11px] text-emerald-700">
-                A ferramenta já está organizada para transferir todo o catálogo (506 produtos), fornecedores, cotações e compras para as tabelas online assim que você fornecer essas credenciais.
-              </p>
+                <p className="font-semibold flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  {isCloudAuth ? 'Gestão online ativa' : 'Pronto para a Migração'}
+                </p>
+                <p className="text-[11px] text-emerald-700">
+                {isCloudAuth
+                  ? 'Novos usuários, reset de senha, ativação e exclusão passam pela Edge Function administrativa, sem expor a service_role no navegador.'
+                  : 'A ferramenta já está organizada para transferir todo o catálogo, fornecedores, cotações e compras para as tabelas online assim que você fornecer essas credenciais.'}
+                </p>
             </div>
 
             <Button onClick={handleSaveGeneralSettings} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold h-9">

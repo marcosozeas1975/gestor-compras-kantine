@@ -12,6 +12,7 @@ union all select 'quote_requests', count(*) from public.quote_requests
 union all select 'quote_request_items', count(*) from public.quote_request_items
 union all select 'quote_responses', count(*) from public.quote_responses
 union all select 'quote_response_lines', count(*) from public.quote_response_lines
+union all select 'users', count(*) from public.users
 order by entity;
 
 -- Referências órfãs — todas devem retornar zero.
@@ -56,8 +57,7 @@ left join public.quote_responses r on r.id = l.response_id
 where r.id is null
 order by check_name;
 
--- Usuários/perfil. Deve existir contato@mogsis.com.br como admin após a criação
--- desse usuário em Authentication > Users.
+-- Usuários da aplicação. Deve existir contato@mogsis.com.br como admin.
 select id, email, role, is_active, must_change_password
-from public.profiles
+from public.users
 order by created_at;

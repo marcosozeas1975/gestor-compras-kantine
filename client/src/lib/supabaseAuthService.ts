@@ -16,15 +16,20 @@ function profileToUser(profile: Record<string, unknown>, authUser: { id: string;
   };
 }
 
-async function getProfileUser(authUser: { id: string; email?: string | null; created_at?: string }): Promise<Omit<AppUser, 'passwordHash'>> {
+async function getApplicationUser(authUser: { id: string; email?: string | null; created_at?: string }): Promise<Omit<AppUser, 'passwordHash'>> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase não está configurado.');
-  const { data, error } = await client.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+  const { data, error } = await client.from('users').select('*').eq('id', authUser.id).maybeSingle();
+  if (!error && data) return profileToUser(data as Record<string, unknown>, authUser);
+
+  // Compatibilidade durante a migração: permite login até public.users ser criada.
+  const legacy = await client.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+  if (legacy.error) throw error || legacy.error;
+  const legacyData = legacy.data;
+  if (legacyData) return profileToUser(legacyData as Record<string, unknown>, authUser);
+
   if (error) throw error;
-  if (!data) {
-    throw new Error('Perfil do usuário não encontrado. Execute o script supabase_setup.sql e crie o perfil no Supabase.');
-  }
-  return profileToUser(data as Record<string, unknown>, authUser);
+  throw new Error('Usuário da aplicação não encontrado. Execute supabase_users_migration.sql no Supabase.');
 }
 
 function buildSession(user: Omit<AppUser, 'passwordHash'>, accessToken: string, expiresAt?: number | null): AuthSession {
@@ -41,7 +46,7 @@ export async function getSupabaseAuthSession(): Promise<AuthSession | null> {
   const { data, error } = await client.auth.getSession();
   if (error) throw error;
   if (!data.session?.user) return null;
-  const user = await getProfileUser(data.session.user);
+  const user = await getApplicationUser(data.session.user);
   if (!user.isActive) {
     await client.auth.signOut();
     return null;
@@ -63,7 +68,7 @@ export async function authenticateWithSupabase(
     return { success: false, error: error?.message || 'Credenciais inválidas.' };
   }
   try {
-    const user = await getProfileUser(data.user);
+    const user = await getApplicationUser(data.user);
     if (!user.isActive) {
       await client.auth.signOut();
       return { success: false, error: 'Usuário inativo. Contate o administrador.' };
@@ -103,7 +108,7 @@ export function subscribeToSupabaseAuth(callback: (session: AuthSession | null) 
       return;
     }
     // The callback must remain synchronous; profile loading happens afterward.
-    void getProfileUser(session.user)
+    void getApplicationUser(session.user)
       .then((user) => callback(buildSession(user, session.access_token, session.expires_at)))
       .catch((error) => console.error('[Supabase] Falha ao atualizar perfil:', error));
   });
