@@ -29,6 +29,7 @@ import { Link } from 'wouter';
 export default function ManagerChecklist() {
   const { logout, user, isCloudAuth } = useAuth();
   const operationalRoleLabel = user?.role === 'coordinator' ? 'Coordenador' : 'Gerente';
+  const requesterName = user?.name?.trim() || user?.email?.trim() || 'usuário não identificado';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [catalog, setCatalog] = useState<WeeklyOrderExport | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
@@ -221,6 +222,8 @@ export default function ManagerChecklist() {
         requestedQuantity: item.desiredQuantity,
         desiredQuantity: item.desiredQuantity,
         lastPurchasedQuantity: item.lastPurchasedQuantity,
+        requesterId: item.requesterId,
+        requesterName: item.requesterName,
         notes: item.notes || ''
       }));
     const base = getDatabase();
@@ -282,7 +285,9 @@ export default function ManagerChecklist() {
               selected: !isCurrentlySelected,
               desiredQuantity: isCurrentlySelected
                 ? undefined
-                : it.lastPurchasedQuantity || 1
+                : it.lastPurchasedQuantity || 1,
+              requesterId: isCurrentlySelected ? undefined : user?.id,
+              requesterName: isCurrentlySelected ? undefined : requesterName
             };
           }
           return it;
@@ -600,6 +605,11 @@ export default function ManagerChecklist() {
                           {item.lastPurchasedQuantity !== undefined && (
                             <span className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 px-1.5 py-0.5 rounded">
                               Última compra: <strong>{item.lastPurchasedQuantity} {item.unit}</strong>
+                            </span>
+                          )}
+                          {isSelected && item.requesterName && (
+                            <span className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200/60 px-1.5 py-0.5 rounded">
+                              Requisitante: <strong>{item.requesterName}</strong>
                             </span>
                           )}
                         </div>

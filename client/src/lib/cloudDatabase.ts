@@ -171,7 +171,10 @@ async function flushWeeklyDemandSync(): Promise<void> {
       last_purchased_quantity: item.lastPurchasedQuantity ?? null,
       current_price: item.currentPrice ?? null,
       supplier_id: item.supplierId || null,
+      requester_id: item.requesterId || null,
+      requester_name_snapshot: item.requesterName || null,
       buyer_id: item.buyerId || null,
+      buyer_name_snapshot: item.buyerName || null,
       notes: item.notes || null,
       sort_order: index
     }));
@@ -179,11 +182,11 @@ async function flushWeeklyDemandSync(): Promise<void> {
       await upsertInBatches(client, 'weekly_demand_items', rows);
     } catch (error) {
       const message = normalizeError(error).message.toLowerCase();
-      const optionalColumnMissing = message.includes('buyer_id') || message.includes('current_price') || message.includes('supplier_id');
+      const optionalColumnMissing = message.includes('buyer_id') || message.includes('buyer_name_snapshot') || message.includes('requester_id') || message.includes('requester_name_snapshot') || message.includes('current_price') || message.includes('supplier_id');
       if (!optionalColumnMissing) throw error;
       // A demanda básica continua funcionando mesmo antes de o administrador
       // aplicar a migração colaborativa com os campos de negociação.
-      await upsertInBatches(client, 'weekly_demand_items', rows.map(({ current_price: _price, supplier_id: _supplier, buyer_id: _buyer, ...legacyRow }) => legacyRow));
+      await upsertInBatches(client, 'weekly_demand_items', rows.map(({ current_price: _price, supplier_id: _supplier, requester_id: _requester, requester_name_snapshot: _requesterName, buyer_id: _buyer, buyer_name_snapshot: _buyerName, ...legacyRow }) => legacyRow));
     }
     const { data: existing, error: existingError } = await client
       .from('weekly_demand_items')
@@ -355,7 +358,11 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
       quantityRequested: row.quantity_requested == null ? undefined : Number(row.quantity_requested),
       quantityBought: row.quantity_bought == null ? undefined : Number(row.quantity_bought),
       pricePaid: row.price_paid == null ? undefined : Number(row.price_paid),
-      supplierId: row.supplier_id ? String(row.supplier_id) : undefined
+      supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
+      requesterId: row.requester_id ? String(row.requester_id) : undefined,
+      requesterName: row.requester_name_snapshot ? String(row.requester_name_snapshot) : undefined,
+      buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
+      buyerName: row.buyer_name_snapshot ? String(row.buyer_name_snapshot) : undefined
     };
     const list = historiesByProduct.get(String(row.product_id)) || [];
     list.push(entry);
@@ -408,6 +415,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
       quantityBought: Number(row.quantity_bought || 0),
       pricePaid: row.price_paid == null ? undefined : Number(row.price_paid),
       supplierId: String(row.supplier_id),
+      requesterId: row.requester_id ? String(row.requester_id) : undefined,
+      requesterName: row.requester_name_snapshot ? String(row.requester_name_snapshot) : undefined,
       buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
       buyerName: row.buyer_name_snapshot ? String(row.buyer_name_snapshot) : undefined,
       notes: row.notes ? String(row.notes) : undefined
@@ -512,6 +521,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
             lastPurchasedQuantity: row.last_purchased_quantity == null ? undefined : Number(row.last_purchased_quantity),
             currentPrice: row.current_price == null ? undefined : Number(row.current_price),
             supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
+            requesterId: row.requester_id ? String(row.requester_id) : undefined,
+            requesterName: row.requester_name_snapshot ? String(row.requester_name_snapshot) : undefined,
             buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
             notes: row.notes ? String(row.notes) : undefined
           }))
@@ -644,6 +655,8 @@ export async function saveDatabaseToSupabase(
     quantity_bought: item.quantityBought,
     price_paid: item.pricePaid ?? null,
     supplier_id: item.supplierId,
+    requester_id: item.requesterId || null,
+    requester_name_snapshot: item.requesterName || null,
     buyer_id: item.buyerId || null,
     buyer_name_snapshot: item.buyerName || null,
     notes: item.notes || null
@@ -660,7 +673,11 @@ export async function saveDatabaseToSupabase(
       week_label: entry.weekLabel,
       quantity_requested: entry.quantityRequested ?? null,
       quantity_bought: entry.quantityBought ?? null,
-      price_paid: entry.pricePaid ?? null
+      price_paid: entry.pricePaid ?? null,
+      requester_id: entry.requesterId || null,
+      requester_name_snapshot: entry.requesterName || null,
+      buyer_id: entry.buyerId || null,
+      buyer_name_snapshot: entry.buyerName || null
     })));
   await upsertInBatches(client, 'purchase_history', historyRows);
 
@@ -685,7 +702,10 @@ export async function saveDatabaseToSupabase(
       last_purchased_quantity: item.lastPurchasedQuantity ?? null,
       current_price: item.currentPrice ?? null,
       supplier_id: item.supplierId || null,
+      requester_id: item.requesterId || null,
+      requester_name_snapshot: item.requesterName || null,
       buyer_id: item.buyerId || null,
+      buyer_name_snapshot: item.buyerName || null,
       notes: item.notes || null,
       sort_order: index
     }));

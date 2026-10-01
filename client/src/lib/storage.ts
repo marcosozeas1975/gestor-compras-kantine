@@ -433,6 +433,8 @@ export function recordFinalPurchase(
     quantityBought: item.desiredQuantity as number,
     pricePaid: item.currentPrice,
     supplierId: item.supplierId as string,
+    requesterId: item.requesterId,
+    requesterName: item.requesterName,
     buyerId: item.buyerId,
     buyerName: item.buyerName,
     notes: item.notes
@@ -450,7 +452,11 @@ export function recordFinalPurchase(
       quantityRequested: item.quantityRequested,
       quantityBought: item.quantityBought,
       pricePaid: item.pricePaid,
-      supplierId: item.supplierId
+      supplierId: item.supplierId,
+      requesterId: item.requesterId,
+      requesterName: item.requesterName,
+      buyerId: item.buyerId,
+      buyerName: item.buyerName
     };
 
     return {

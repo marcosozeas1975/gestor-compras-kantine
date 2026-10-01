@@ -62,6 +62,8 @@ describe('cloudDatabase mapping & normalization', () => {
       desiredQuantity: 10,
       currentPrice: 12.5,
       supplierId: 'sup_test_1',
+      requesterId: 'requester_test_1',
+      requesterName: 'Produção Teste',
       buyerId: 'buyer_test_1',
       buyerName: 'Coordenadora Teste'
     };
@@ -78,9 +80,15 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(updatedDb.products[0].history[0]).toMatchObject({
       quantityBought: 10,
       pricePaid: 12.5,
-      supplierId: 'sup_test_1'
+      supplierId: 'sup_test_1',
+      requesterId: 'requester_test_1',
+      requesterName: 'Produção Teste',
+      buyerId: 'buyer_test_1',
+      buyerName: 'Coordenadora Teste'
     });
     expect(purchaseOrder.items[0]).toMatchObject({
+      requesterId: 'requester_test_1',
+      requesterName: 'Produção Teste',
       buyerId: 'buyer_test_1',
       buyerName: 'Coordenadora Teste'
     });
@@ -101,6 +109,8 @@ describe('cloudDatabase mapping & normalization', () => {
           unit: 'UN',
           selected: true,
           desiredQuantity: 4,
+          requesterId: 'requester_test_1',
+          requesterName: 'Produção Teste',
           notes: 'urgente'
         }]
       }
@@ -109,6 +119,8 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(normalized.weeklyDemand?.items[0]).toMatchObject({
       productId: 'prod_test_1',
       desiredQuantity: 4,
+      requesterId: 'requester_test_1',
+      requesterName: 'Produção Teste',
       notes: 'urgente'
     });
   });

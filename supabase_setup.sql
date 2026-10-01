@@ -172,6 +172,12 @@ create table if not exists public.weekly_demand_items (
     check (unit in ('UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ')),
   desired_quantity numeric(14,3),
   last_purchased_quantity numeric(14,3),
+  current_price numeric(14,2),
+  supplier_id text references public.suppliers(id) on delete set null,
+  requester_id uuid references auth.users(id) on delete set null,
+  requester_name_snapshot text,
+  buyer_id uuid references auth.users(id) on delete set null,
+  buyer_name_snapshot text,
   notes text,
   sort_order integer not null default 0
 );
@@ -210,6 +216,10 @@ create table if not exists public.purchase_order_items (
   quantity_bought numeric(14,3) not null,
   price_paid numeric(14,2),
   supplier_id text not null references public.suppliers(id) on delete restrict,
+  requester_id uuid references auth.users(id) on delete set null,
+  requester_name_snapshot text,
+  buyer_id uuid references auth.users(id) on delete set null,
+  buyer_name_snapshot text,
   notes text
 );
 
@@ -297,6 +307,10 @@ create table if not exists public.purchase_history (
   quantity_requested numeric(14,3),
   quantity_bought numeric(14,3),
   price_paid numeric(14,2),
+  requester_id uuid references auth.users(id) on delete set null,
+  requester_name_snapshot text,
+  buyer_id uuid references auth.users(id) on delete set null,
+  buyer_name_snapshot text,
   created_at timestamptz not null default now()
 );
 

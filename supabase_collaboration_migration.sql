@@ -20,12 +20,30 @@ alter table public.weekly_demand_items
   add column if not exists current_price numeric(14,2);
 alter table public.weekly_demand_items
   add column if not exists buyer_id uuid references public.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists requester_id uuid references public.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists requester_name_snapshot text;
 
 -- Comprador e nome de auditoria ficam no item final, não apenas no pedido.
 alter table public.purchase_order_items
   add column if not exists buyer_id uuid references public.users(id) on delete set null;
 alter table public.purchase_order_items
   add column if not exists buyer_name_snapshot text;
+alter table public.purchase_order_items
+  add column if not exists requester_id uuid references public.users(id) on delete set null;
+alter table public.purchase_order_items
+  add column if not exists requester_name_snapshot text;
+
+-- O histórico por produto também conserva as duas identidades.
+alter table public.purchase_history
+  add column if not exists buyer_id uuid references public.users(id) on delete set null;
+alter table public.purchase_history
+  add column if not exists buyer_name_snapshot text;
+alter table public.purchase_history
+  add column if not exists requester_id uuid references public.users(id) on delete set null;
+alter table public.purchase_history
+  add column if not exists requester_name_snapshot text;
 
 -- Todas as autorizações de dados operacionais usam public.users.
 create or replace function public.current_profile_role()

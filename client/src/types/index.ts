@@ -24,6 +24,10 @@ export interface PurchaseHistoryEntry {
   quantityBought?: number;
   pricePaid?: number;
   supplierId?: string;
+  requesterId?: string;
+  requesterName?: string;
+  buyerId?: string;
+  buyerName?: string;
 }
 
 /** Produto aprovado e disponível no catálogo semanal. */
@@ -145,6 +149,8 @@ export interface PurchaseOrderRecord {
     quantityBought: number;
     pricePaid?: number;
     supplierId: string;
+    requesterId?: string;
+    requesterName?: string;
     buyerId?: string;
     buyerName?: string;
     notes?: string;
@@ -170,6 +176,9 @@ export interface WeeklyOrderSelectionItem {
   lastPurchasedQuantity?: number;
   currentPrice?: number;
   supplierId?: string;
+  /** Usuário que marcou o item na demanda; não é o comprador da compra. */
+  requesterId?: string;
+  requesterName?: string;
   buyerId?: string;
   buyerName?: string;
   notes?: string;
@@ -189,6 +198,8 @@ export interface WeeklyOrderExport {
     selected?: boolean;
     desiredQuantity?: number;
     lastPurchasedQuantity?: number;
+    requesterId?: string;
+    requesterName?: string;
     notes?: string;
   }>;
 }

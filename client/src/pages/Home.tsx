@@ -160,10 +160,13 @@ export default function Home() {
   const { user, isAdmin, logout, isCloudAuth } = useAuth();
   const appSettings = useMemo(() => getAppSettings(), []);
   const currentBuyerName = user?.name?.trim() || user?.email?.trim() || 'contato@mogsis.com.br';
+  const currentRequesterName = user?.name?.trim() || user?.email?.trim() || 'usuário não identificado';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
   const [historyView, setHistoryView] = useState<'prices' | 'orders'>('prices');
+  const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
+  const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
   const backupFileInputRef = useRef<HTMLInputElement>(null);
@@ -531,6 +534,8 @@ export default function Home() {
       lastPurchasedQuantity: last?.quantityBought,
       currentPrice: last?.pricePaid,
       supplierId: getSupplierIdsForProduct(db, product.id)[0] || '',
+      requesterId: user?.id,
+      requesterName: currentRequesterName,
       buyerId: user?.id,
       buyerName: currentBuyerName,
       notes: ''
@@ -584,6 +589,8 @@ export default function Home() {
       lastPurchasedQuantity: last?.quantityBought,
       currentPrice: price,
       supplierId: weeklyItemSupplierId,
+      requesterId: user?.id,
+      requesterName: currentRequesterName,
       buyerId: user?.id,
       buyerName: currentBuyerName,
       notes: weeklyItemNotes.trim()
@@ -633,6 +640,8 @@ export default function Home() {
       lastPurchasedQuantity: last?.quantityBought,
       currentPrice: price,
       supplierId: manualPurchaseSupplierId,
+      requesterId: user?.id,
+      requesterName: currentRequesterName,
       buyerId: user?.id,
       buyerName: currentBuyerName,
       notes: manualPurchaseNotes.trim()
@@ -670,6 +679,8 @@ export default function Home() {
         const selectedBuyer = item.buyerId ? buyerOptions.find((buyer) => buyer.id === item.buyerId) : undefined;
         return {
           ...item,
+          requesterId: item.requesterId || user?.id,
+          requesterName: item.requesterName || currentRequesterName,
           buyerId: item.buyerId || user?.id,
           buyerName: item.buyerName || selectedBuyer?.name || currentBuyerName
         };
@@ -747,6 +758,8 @@ export default function Home() {
           lastPurchasedQuantity: productsAfterDelete.get(item.productId) ? getLastPurchase(productsAfterDelete.get(item.productId)!)?.quantityBought : undefined,
           currentPrice: item.pricePaid,
           supplierId: item.supplierId,
+          requesterId: item.requesterId,
+          requesterName: item.requesterName,
           buyerId: item.buyerId,
           buyerName: item.buyerName,
           notes: item.notes
@@ -786,6 +799,8 @@ export default function Home() {
         : undefined,
       currentPrice: item.pricePaid,
       supplierId: item.supplierId,
+      requesterId: item.requesterId,
+      requesterName: item.requesterName,
       buyerId: item.buyerId,
       buyerName: item.buyerName,
       notes: item.notes
@@ -1903,8 +1918,19 @@ export default function Home() {
   }, [quoteOffersByProduct]);
 
   const purchaseOrdersBySupplier = useMemo(() => {
+    const matchesIdentity = (filter: string, id?: string, name?: string) =>
+      !filter || filter === id || filter === name;
+    const filteredOrders = db.purchaseOrders
+      .map((order) => ({
+        ...order,
+        items: order.items.filter((item) =>
+          matchesIdentity(historyRequesterFilter, item.requesterId, item.requesterName) &&
+          matchesIdentity(historyBuyerFilter, item.buyerId, item.buyerName)
+        )
+      }))
+      .filter((order) => order.items.length > 0);
     const groups = new Map<string, PurchaseOrderRecord[]>();
-    db.purchaseOrders.forEach((order) => {
+    filteredOrders.forEach((order) => {
       const supplierId = order.supplierId || order.items[0]?.supplierId || 'sem-fornecedor';
       const orders = groups.get(supplierId) || [];
       orders.push(order);
@@ -1917,7 +1943,35 @@ export default function Home() {
         orders: [...orders].sort((left, right) => right.orderDate.localeCompare(left.orderDate))
       }))
       .sort((left, right) => (left.supplier?.name || 'Fornecedor não informado').localeCompare(right.supplier?.name || 'Fornecedor não informado', 'pt-BR'));
-  }, [db.purchaseOrders, supplierMap]);
+  }, [db.purchaseOrders, historyRequesterFilter, historyBuyerFilter, supplierMap]);
+
+  const historyRequesterOptions = useMemo(() => {
+    const values = new Map<string, string>();
+    db.purchaseOrders.forEach((order) => order.items.forEach((item) => {
+      const value = item.requesterId || item.requesterName;
+      if (value) values.set(value, item.requesterName || item.requesterId || 'Não informado');
+    }));
+    db.products.forEach((product) => product.history?.forEach((item) => {
+      const value = item.requesterId || item.requesterName;
+      if (value) values.set(value, item.requesterName || item.requesterId || 'Não informado');
+    }));
+    return Array.from(values.entries()).sort((left, right) => left[1].localeCompare(right[1], 'pt-BR'));
+  }, [db.products, db.purchaseOrders]);
+
+  const historyBuyerOptions = useMemo(() => {
+    const values = new Map<string, string>();
+    db.purchaseOrders.forEach((order) => order.items.forEach((item) => {
+      const value = item.buyerId || item.buyerName;
+      if (value) values.set(value, item.buyerName || item.buyerId || 'Não informado');
+    }));
+    db.products.forEach((product) => product.history?.forEach((item) => {
+      const value = item.buyerId || item.buyerName;
+      if (value) values.set(value, item.buyerName || item.buyerId || 'Não informado');
+    }));
+    return Array.from(values.entries()).sort((left, right) => left[1].localeCompare(right[1], 'pt-BR'));
+  }, [db.products, db.purchaseOrders]);
+
+  const filteredPurchaseOrderCount = purchaseOrdersBySupplier.reduce((total, group) => total + group.orders.length, 0);
 
   const quoteRequestsForReview = useMemo(
     () => [...db.quoteRequests]
@@ -2209,7 +2263,7 @@ export default function Home() {
                           <th className="px-3 py-3 text-center">Preço Negociado</th>
                           <th className="px-3 py-3 text-center">Variação</th>
                           <th className="px-3 py-3">Fornecedor</th>
-                          <th className="px-3 py-3">Comprador</th>
+                          <th className="px-3 py-3">Requisitante</th>
                           <th className="px-3 py-3 text-right">Subtotal</th>
                           <th className="px-3 py-3 text-center">Ações</th>
                         </tr>
@@ -2333,19 +2387,10 @@ export default function Home() {
                                 </select>
                               </td>
 
-                              <td className="px-3 py-3">
-                                <select
-                                  value={item.buyerId || ''}
-                                  onChange={(event) => handleUpdateOrderItemBuyer(item.productId, event.target.value)}
-                                  className="w-full min-w-[150px] text-xs bg-white border border-slate-200 rounded-md py-1.5 px-2 text-slate-700 focus:outline-blue-500"
-                                >
-                                  <option value="">Definir comprador</option>
-                                  {buyerOptions.map((buyer) => (
-                                    <option key={buyer.id} value={buyer.id}>
-                                      {buyer.name || buyer.email}
-                                    </option>
-                                  ))}
-                                </select>
+                              <td className="px-3 py-3 text-xs text-blue-800">
+                                <span className="inline-flex max-w-[180px] rounded-md bg-blue-50 border border-blue-100 px-2 py-1 font-medium truncate" title={item.requesterName || item.requesterId || 'Não informado'}>
+                                  {item.requesterName || item.requesterId || 'Não informado'}
+                                </span>
                               </td>
 
                               <td className="px-3 py-3 text-right font-bold text-slate-800">
@@ -2430,6 +2475,7 @@ export default function Home() {
                                   <div className="min-w-0">
                                     <div className="font-semibold text-slate-800 truncate">{item.productName}</div>
                                     <div className="text-[11px] text-slate-500">{item.desiredQuantity} {item.unit}{item.currentPrice !== undefined ? ` • R$ ${item.currentPrice.toFixed(2)}` : ' • sem preço'}</div>
+                                    <div className="text-[10px] text-blue-700">Requisitante: {item.requesterName || item.requesterId || 'não informado'}</div>
                                   </div>
                                   <Button
                                     type="button"
@@ -3126,7 +3172,48 @@ export default function Home() {
               </button>
             </div>
 
-            {historyView === 'orders' && db.purchaseOrders.length > 0 && (
+            <Card className="border-slate-200 bg-white shadow-xs">
+              <CardContent className="p-3">
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-[220px] flex-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Filtrar por requisitante</label>
+                    <select
+                      value={historyRequesterFilter}
+                      onChange={(event) => setHistoryRequesterFilter(event.target.value)}
+                      className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700"
+                    >
+                      <option value="">Todos os requisitantes</option>
+                      {historyRequesterOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div className="min-w-[220px] flex-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Filtrar por comprador</label>
+                    <select
+                      value={historyBuyerFilter}
+                      onChange={(event) => setHistoryBuyerFilter(event.target.value)}
+                      className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700"
+                    >
+                      <option value="">Todos os compradores</option>
+                      {historyBuyerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  {(historyRequesterFilter || historyBuyerFilter) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setHistoryRequesterFilter(''); setHistoryBuyerFilter(''); }}
+                      className="h-9 text-xs"
+                    >
+                      Limpar filtros
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-2">Os filtros se aplicam às duas visões: preços por produto e pedidos por fornecedor.</p>
+              </CardContent>
+            </Card>
+
+            {historyView === 'orders' && filteredPurchaseOrderCount > 0 && (
               <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs">
                 <CardHeader className="pb-3 border-b border-emerald-100">
                   <CardTitle className="text-sm text-emerald-950">Pedidos realizados por fornecedor</CardTitle>
@@ -3140,9 +3227,9 @@ export default function Home() {
                       <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 px-3 py-2.5 border-b border-emerald-100">
                         <div>
                           <p className="text-sm font-bold text-emerald-950">{supplier?.name || 'Fornecedor não informado'}</p>
-                          <p className="text-[11px] text-emerald-800">{orders.length} pedido(s) registrado(s) • {orders.reduce((total, order) => total + order.items.length, 0)} item(ns)</p>
-                        </div>
-                        <span className="text-xs font-bold text-emerald-800">R$ {orders.reduce((total, order) => total + order.totalAmount, 0).toFixed(2)} acumulado</span>
+                        <p className="text-[11px] text-emerald-800">{orders.length} pedido(s) registrado(s) • {orders.reduce((total, order) => total + order.items.length, 0)} item(ns) no filtro</p>
+                      </div>
+                        <span className="text-xs font-bold text-emerald-800">R$ {orders.reduce((total, order) => total + order.items.reduce((sum, item) => sum + item.quantityBought * (item.pricePaid || 0), 0), 0).toFixed(2)} acumulado</span>
                       </div>
                       <div className="space-y-3 p-3">
                         {orders.map((order) => (
@@ -3157,7 +3244,7 @@ export default function Home() {
                                 </p>
                               </div>
                               <div className="flex items-center gap-2">
-                                <p className="text-sm font-bold text-emerald-800">R$ {order.totalAmount.toFixed(2)}</p>
+                                <p className="text-sm font-bold text-emerald-800">R$ {order.items.reduce((sum, item) => sum + item.quantityBought * (item.pricePaid || 0), 0).toFixed(2)}</p>
                                 <Button type="button" variant="ghost" size="sm" onClick={() => setReopenPurchaseTarget(order)} className="h-8 px-2 text-[11px] text-blue-700 hover:bg-blue-50">
                                   <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reabrir
                                 </Button>
@@ -3176,6 +3263,7 @@ export default function Home() {
                                     </span>
                                   </div>
                                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
+                                    <span>Requisitante: {item.requesterName || item.requesterId || 'não informado'}</span>
                                     <span>Comprador: {item.buyerName || buyerOptions.find((buyer) => buyer.id === item.buyerId)?.name || item.buyerId || 'não informado'}</span>
                                     {item.quantityRequested !== undefined && item.quantityRequested !== item.quantityBought && (
                                       <span>Solicitada: {item.quantityRequested} {item.unit}</span>
@@ -3193,21 +3281,27 @@ export default function Home() {
               </Card>
             )}
 
-            {historyView === 'orders' && db.purchaseOrders.length === 0 && (
+            {historyView === 'orders' && filteredPurchaseOrderCount === 0 && (
               <Card className="p-10 text-center border-dashed border-emerald-300 bg-emerald-50/40">
                 <Building2 className="w-8 h-8 mx-auto text-emerald-600 mb-3" />
-                <p className="text-sm font-semibold text-slate-800">Nenhum pedido finalizado ainda.</p>
-                <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">Quando uma compra for fechada, ela aparecerá aqui agrupada pelo fornecedor.</p>
+                <p className="text-sm font-semibold text-slate-800">{db.purchaseOrders.length > 0 ? 'Nenhum pedido corresponde aos filtros.' : 'Nenhum pedido finalizado ainda.'}</p>
+                <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">{db.purchaseOrders.length > 0 ? 'Ajuste ou limpe os filtros de requisitante e comprador.' : 'Quando uma compra for fechada, ela aparecerá aqui agrupada pelo fornecedor.'}</p>
               </Card>
             )}
 
             {historyView === 'prices' && <div className="space-y-4">
               {db.products.map((prod) => {
                 if (!prod.history || prod.history.length === 0) return null;
-                const last = getLastPurchase(prod);
-                const prev = getPreviousPurchase(prod);
+                const matchesIdentity = (filter: string, id?: string, name?: string) =>
+                  !filter || filter === id || filter === name;
+                const orderedHistory = sortPurchaseHistory(prod.history).filter((entry) =>
+                  matchesIdentity(historyRequesterFilter, entry.requesterId, entry.requesterName) &&
+                  matchesIdentity(historyBuyerFilter, entry.buyerId, entry.buyerName)
+                );
+                if (orderedHistory.length === 0) return null;
+                const last = orderedHistory[0];
+                const prev = orderedHistory[1];
                 const change = calculatePriceChange(last?.pricePaid, prev?.pricePaid);
-                const orderedHistory = sortPurchaseHistory(prod.history);
 
                 return (
                   <Card key={prod.id} className="border-slate-200 bg-white shadow-xs">
@@ -3245,6 +3339,7 @@ export default function Home() {
                             <th className="px-4 py-2 text-center">Quantidade Final</th>
                             <th className="px-4 py-2 text-center">Preço Unitário Pago</th>
                             <th className="px-4 py-2">Fornecedor</th>
+                            <th className="px-4 py-2">Requisitante / Comprador</th>
                             <th className="px-4 py-2 text-right">Total da Linha</th>
                           </tr>
                         </thead>
@@ -3271,6 +3366,10 @@ export default function Home() {
                                 </td>
                                 <td className="px-4 py-2 text-slate-600">
                                   {h.supplierId ? (supplierMap.get(h.supplierId)?.name || h.supplierId) : '-'}
+                                </td>
+                                <td className="px-4 py-2 text-slate-600">
+                                  <div>Req.: {h.requesterName || h.requesterId || 'não informado'}</div>
+                                  <div>Comp.: {h.buyerName || buyerOptions.find((buyer) => buyer.id === h.buyerId)?.name || h.buyerId || 'não informado'}</div>
                                 </td>
                                 <td className="px-4 py-2 text-right text-slate-700 font-semibold">
                                   {lineTotal > 0 ? `R$ ${lineTotal.toFixed(2)}` : '-'}
@@ -3434,20 +3533,9 @@ export default function Home() {
                       <div className="min-w-0"><div className="text-xs font-semibold text-slate-800 truncate">{item.productName}</div><div className="text-[10px] text-slate-500">{item.unit} • {item.category}</div></div>
                       <Input type="number" min="0.01" step="any" value={item.desiredQuantity ?? ''} onChange={(event) => setManualPurchaseItems((items) => items.map((current) => current.productId === item.productId ? { ...current, desiredQuantity: parseFloat(event.target.value) || undefined } : current))} className="h-8 w-20 text-xs text-center" />
                       <Input inputMode="decimal" value={item.currentPrice ?? ''} onChange={(event) => setManualPurchaseItems((items) => items.map((current) => current.productId === item.productId ? { ...current, currentPrice: event.target.value ? parseBrazilianNumber(event.target.value) : undefined } : current))} placeholder="sem preço" className="h-8 w-24 text-xs text-right" />
-                      <select
-                        value={item.buyerId || user?.id || ''}
-                        onChange={(event) => {
-                          const buyer = buyerOptions.find((option) => option.id === event.target.value);
-                          setManualPurchaseItems((items) => items.map((current) => current.productId === item.productId
-                            ? { ...current, buyerId: event.target.value || undefined, buyerName: buyer?.name || undefined }
-                            : current));
-                        }}
-                        className="h-8 min-w-[145px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-700"
-                        aria-label={`Comprador de ${item.productName}`}
-                      >
-                        <option value="">Definir comprador</option>
-                        {buyerOptions.map((buyer) => <option key={buyer.id} value={buyer.id}>{buyer.name || buyer.email}</option>)}
-                      </select>
+                      <span className="h-8 min-w-[145px] rounded-md border border-blue-100 bg-blue-50 px-2 py-2 text-[11px] text-blue-800 truncate" title={item.requesterName || currentRequesterName}>
+                        Req.: {item.requesterName || currentRequesterName}
+                      </span>
                       <Button type="button" variant="ghost" size="sm" onClick={() => setManualPurchaseItems((items) => items.filter((current) => current.productId !== item.productId))} className="h-7 w-7 p-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="w-3.5 h-3.5" /></Button>
                     </div>
                   ))}
@@ -3495,7 +3583,7 @@ export default function Home() {
                     <span className="font-semibold text-slate-800">{item.productName}</span>
                     <span className="whitespace-nowrap text-right text-slate-600">
                       <span className="block">{item.desiredQuantity} {item.unit} • {item.currentPrice !== undefined ? `R$ ${item.currentPrice.toFixed(2)}` : 'sem preço'}</span>
-                      <span className="block text-[10px] text-blue-700">Comprador: {item.buyerName || buyerOptions.find((buyer) => buyer.id === item.buyerId)?.name || currentBuyerName}</span>
+                      <span className="block text-[10px] text-blue-700">Requisitante: {item.requesterName || item.requesterId || 'não informado'}</span>
                     </span>
                   </div>
                 ))}
