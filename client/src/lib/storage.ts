@@ -567,6 +567,7 @@ export function generateManagerCatalog(products: Product[]): WeeklyOrderExport {
         productName: p.name,
         category: p.category,
         unit: p.unit,
+        selected: false,
         desiredQuantity: undefined,
         lastPurchasedQuantity: last?.quantityBought,
         notes: ''
@@ -575,11 +576,19 @@ export function generateManagerCatalog(products: Product[]): WeeklyOrderExport {
   };
 }
 
+/** Compatibilidade: versões antigas inferiam a seleção pela quantidade/observação. */
+export function isWeeklyOrderItemSelected(item: {
+  selected?: boolean;
+  desiredQuantity?: number;
+  notes?: string;
+}): boolean {
+  if (typeof item.selected === 'boolean') return item.selected;
+  return (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || Boolean(item.notes?.trim());
+}
+
 // Formata texto linear pronto para WhatsApp, com a categoria em uma coluna própria.
 export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): string {
-  const selectedItems = exportData.items.filter(
-    (item) => (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || (item.notes && item.notes.trim().length > 0)
-  );
+  const selectedItems = exportData.items.filter(isWeeklyOrderItemSelected);
 
   if (selectedItems.length === 0) {
     return `*Lista de Compras da Semana (${exportData.orderDate})*\nNenhum item marcado com quantidade.`;

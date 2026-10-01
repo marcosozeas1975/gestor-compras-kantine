@@ -186,6 +186,7 @@ export interface WeeklyOrderExport {
     productName: string;
     category: string;
     unit: UnitOfMeasure;
+    selected?: boolean;
     desiredQuantity?: number;
     lastPurchasedQuantity?: number;
     notes?: string;

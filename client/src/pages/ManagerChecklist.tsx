@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
-import { getDatabase, generateManagerCatalog, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
-import { loadDatabaseFromSupabase, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
+import { getDatabase, generateManagerCatalog, isWeeklyOrderItemSelected, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
+import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
@@ -194,7 +194,7 @@ export default function ManagerChecklist() {
       return;
     }
     const selectedItems = catalog.items
-      .filter((item) => (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || Boolean(item.notes?.trim()))
+      .filter(isWeeklyOrderItemSelected)
       .map((item) => ({
         productId: item.productId,
         productName: item.productName,
@@ -207,7 +207,7 @@ export default function ManagerChecklist() {
         notes: item.notes || ''
       }));
     const base = getDatabase();
-    saveDatabase({
+    const nextDb: AppDatabase = {
       ...base,
       weeklyDemand: {
         id: base.weeklyDemand?.id || 'weekly_demand_active',
@@ -218,7 +218,11 @@ export default function ManagerChecklist() {
         updatedAt: new Date().toISOString(),
         items: selectedItems
       }
-    });
+    };
+    saveDatabase(nextDb);
+    if (isCloudAuth && user?.id && nextDb.weeklyDemand) {
+      queueWeeklyDemandSync(nextDb.weeklyDemand, user.id);
+    }
   }, [catalog, isCloudAuth, user?.id]);
 
   const categories = useMemo(() => {
@@ -236,9 +240,7 @@ export default function ManagerChecklist() {
         item.category.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCategory =
         selectedCategory === 'TODAS' || item.category === selectedCategory;
-      const isMarked =
-        (item.desiredQuantity !== undefined && item.desiredQuantity > 0) ||
-        (item.notes && item.notes.trim().length > 0);
+      const isMarked = isWeeklyOrderItemSelected(item);
       const matchesSelected = !selectedOnly || isMarked;
       return matchesSearch && matchesCategory && matchesSelected;
     });
@@ -246,11 +248,7 @@ export default function ManagerChecklist() {
 
   const selectedCount = useMemo(() => {
     if (!catalog) return 0;
-    return catalog.items.filter(
-      (it) =>
-        (it.desiredQuantity !== undefined && it.desiredQuantity > 0) ||
-        (it.notes && it.notes.trim().length > 0)
-    ).length;
+    return catalog.items.filter((it) => isWeeklyOrderItemSelected(it)).length;
   }, [catalog]);
 
   const handleToggleItem = (productId: string) => {
@@ -261,10 +259,10 @@ export default function ManagerChecklist() {
         ...prev,
         items: prev.items.map((it) => {
           if (it.productId === productId) {
-            const isCurrentlySelected =
-              it.desiredQuantity !== undefined && it.desiredQuantity > 0;
+            const isCurrentlySelected = isWeeklyOrderItemSelected(it);
             return {
               ...it,
+              selected: !isCurrentlySelected,
               desiredQuantity: isCurrentlySelected
                 ? undefined
                 : it.lastPurchasedQuantity || 1
@@ -538,9 +536,7 @@ export default function ManagerChecklist() {
         ) : (
           <div className="space-y-3">
             {filteredItems.map((item) => {
-              const isSelected =
-                (item.desiredQuantity !== undefined && item.desiredQuantity > 0) ||
-                (item.notes && item.notes.trim().length > 0);
+              const isSelected = isWeeklyOrderItemSelected(item);
 
               return (
                 <div

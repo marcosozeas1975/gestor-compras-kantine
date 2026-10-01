@@ -45,6 +45,10 @@ let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingDatabase: AppDatabase | null = null;
 let syncInFlight = false;
 let syncAgain = false;
+type WeeklyDemandSnapshot = NonNullable<AppDatabase['weeklyDemand']>;
+let pendingWeeklyDemand: { demand: WeeklyDemandSnapshot; userId: string } | null = null;
+let weeklyDemandSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let weeklyDemandSyncInFlight = false;
 
 const asUnit = (value: unknown): UnitOfMeasure => {
   const allowed: UnitOfMeasure[] = ['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'];
@@ -105,8 +109,11 @@ export function disableCloudDatabaseSync(): void {
   cloudSyncUserId = null;
   cloudSyncRole = 'manager';
   pendingDatabase = null;
+  pendingWeeklyDemand = null;
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = null;
+  if (weeklyDemandSyncTimer) clearTimeout(weeklyDemandSyncTimer);
+  weeklyDemandSyncTimer = null;
 }
 
 export function queueCloudDatabaseSync(database: AppDatabase): void {
@@ -117,6 +124,83 @@ export function queueCloudDatabaseSync(database: AppDatabase): void {
     syncTimer = null;
     void flushCloudDatabaseSync();
   }, SYNC_DEBOUNCE_MS);
+}
+
+export function queueWeeklyDemandSync(demand: WeeklyDemandSnapshot, userId: string): void {
+  if (!getSupabaseClient()) return;
+  pendingWeeklyDemand = { demand, userId };
+  if (weeklyDemandSyncTimer) clearTimeout(weeklyDemandSyncTimer);
+  weeklyDemandSyncTimer = setTimeout(() => {
+    weeklyDemandSyncTimer = null;
+    void flushWeeklyDemandSync();
+  }, SYNC_DEBOUNCE_MS);
+}
+
+async function flushWeeklyDemandSync(): Promise<void> {
+  if (!pendingWeeklyDemand || weeklyDemandSyncInFlight) return;
+  const next = pendingWeeklyDemand;
+  pendingWeeklyDemand = null;
+  weeklyDemandSyncInFlight = true;
+  try {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { demand, userId } = next;
+    await upsertInBatches(client, 'weekly_demands', [{
+      id: demand.id,
+      order_date: demand.orderDate,
+      title: demand.title,
+      status: demand.status,
+      generated_by: demand.generatedBy || userId,
+      updated_at: demand.updatedAt
+    }]);
+    const rows = demand.items.map((item, index) => ({
+      id: `${demand.id}_${item.productId}`,
+      demand_id: demand.id,
+      product_id: item.productId,
+      product_name_snapshot: item.productName,
+      category_snapshot: item.category,
+      unit: item.unit,
+      desired_quantity: item.desiredQuantity ?? null,
+      last_purchased_quantity: item.lastPurchasedQuantity ?? null,
+      current_price: item.currentPrice ?? null,
+      supplier_id: item.supplierId || null,
+      buyer_id: item.buyerId || null,
+      notes: item.notes || null,
+      sort_order: index
+    }));
+    try {
+      await upsertInBatches(client, 'weekly_demand_items', rows);
+    } catch (error) {
+      const message = normalizeError(error).message.toLowerCase();
+      const optionalColumnMissing = message.includes('buyer_id') || message.includes('current_price') || message.includes('supplier_id');
+      if (!optionalColumnMissing) throw error;
+      // A demanda básica continua funcionando mesmo antes de o administrador
+      // aplicar a migração colaborativa com os campos de negociação.
+      await upsertInBatches(client, 'weekly_demand_items', rows.map(({ current_price: _price, supplier_id: _supplier, buyer_id: _buyer, ...legacyRow }) => legacyRow));
+    }
+    const { data: existing, error: existingError } = await client
+      .from('weekly_demand_items')
+      .select('id')
+      .eq('demand_id', demand.id);
+    if (existingError) throw existingError;
+    const desiredIds = new Set(rows.map((row) => row.id));
+    const staleIds = ((existing || []) as Array<{ id: string }>)
+      .map((row) => row.id)
+      .filter((id) => !desiredIds.has(id));
+    if (staleIds.length > 0) {
+      const { error: deleteError } = await client
+        .from('weekly_demand_items')
+        .delete()
+        .eq('demand_id', demand.id)
+        .in('id', staleIds);
+      if (deleteError) throw deleteError;
+    }
+  } catch (error) {
+    console.error('[Supabase] Falha ao sincronizar a demanda semanal:', normalizeError(error));
+  } finally {
+    weeklyDemandSyncInFlight = false;
+    if (pendingWeeklyDemand) void flushWeeklyDemandSync();
+  }
 }
 
 /**

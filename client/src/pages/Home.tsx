@@ -36,7 +36,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { loadDatabaseFromSupabase, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
+import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -279,6 +279,9 @@ export default function Home() {
       }
     });
     saveDatabase(nextDb);
+    if (isCloudAuth && user?.id && nextDb.weeklyDemand) {
+      queueWeeklyDemandSync(nextDb.weeklyDemand, user.id);
+    }
   }, [currentOrder, isCloudAuth, user?.id]);
 
   // Modais de Cadastro

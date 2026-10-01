@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, Supplier, WeeklyOrderSelectionItem } from '../types';
-import { normalizeDatabase, recordFinalPurchase } from './storage';
+import { isWeeklyOrderItemSelected, normalizeDatabase, recordFinalPurchase } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -110,5 +110,11 @@ describe('cloudDatabase mapping & normalization', () => {
       desiredQuantity: 4,
       notes: 'urgente'
     });
+  });
+
+  it('considera a marcação explícita mesmo sem quantidade ou observação', () => {
+    expect(isWeeklyOrderItemSelected({ selected: true })).toBe(true);
+    expect(isWeeklyOrderItemSelected({ selected: false, desiredQuantity: 5 })).toBe(false);
+    expect(isWeeklyOrderItemSelected({ desiredQuantity: 5 })).toBe(true);
   });
 });
