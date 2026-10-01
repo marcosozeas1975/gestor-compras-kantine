@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, Supplier, WeeklyOrderSelectionItem } from '../types';
+import { findStaleIds } from './cloudDatabase';
 import { isWeeklyOrderItemSelected, normalizeDatabase, recordFinalPurchase } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
@@ -116,5 +117,11 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(isWeeklyOrderItemSelected({ selected: true })).toBe(true);
     expect(isWeeklyOrderItemSelected({ selected: false, desiredQuantity: 5 })).toBe(false);
     expect(isWeeklyOrderItemSelected({ desiredQuantity: 5 })).toBe(true);
+  });
+
+  it('identifica sugestões rejeitadas mesmo quando não sobra nenhuma pendente', () => {
+    expect(findStaleIds(['suggestion_rejected'], [])).toEqual(['suggestion_rejected']);
+    expect(findStaleIds(['suggestion_rejected', 'suggestion_pending'], ['suggestion_pending']))
+      .toEqual(['suggestion_rejected']);
   });
 });

@@ -78,6 +78,11 @@ async function upsertInBatches(client: SupabaseClient, table: string, rows: Reco
   }
 }
 
+export function findStaleIds(existingIds: string[], desiredIds: string[]): string[] {
+  const desired = new Set(desiredIds);
+  return existingIds.filter((id) => Boolean(id) && !desired.has(id));
+}
+
 async function deleteByIdsNotIn(
   client: SupabaseClient,
   table: string,
@@ -89,10 +94,12 @@ async function deleteByIdsNotIn(
   if (!options.allowEmpty && desiredIds.length === 0) return;
   const { data, error } = await client.from(table).select(idColumn);
   if (error) throw error;
-  const desired = new Set(desiredIds);
-  const stale = ((data || []) as unknown as Array<Record<string, string>>)
-    .map((row) => row[idColumn])
-    .filter((id): id is string => Boolean(id) && !desired.has(id));
+  const stale = findStaleIds(
+    ((data || []) as unknown as Array<Record<string, string>>)
+      .map((row) => row[idColumn])
+      .filter((id): id is string => Boolean(id)),
+    desiredIds
+  );
   for (const batch of chunks(stale)) {
     if (batch.length === 0) continue;
     const { error: deleteError } = await client.from(table).delete().in(idColumn, batch);
@@ -601,12 +608,20 @@ export async function saveDatabaseToSupabase(
     supplier_id: supplierId
   })));
   await upsertInBatches(client, 'pending_product_suggestion_suppliers', suggestionSupplierLinks);
-  if (suggestionIds.size > 0) {
-    const { data: existingSuggestions } = await client.from('pending_product_suggestions').select('id');
-    const staleSuggestions = ((existingSuggestions || []) as Array<{ id: string }>).map((row) => row.id).filter((id) => !suggestionIds.has(id));
-    if (staleSuggestions.length > 0) {
-      await client.from('pending_product_suggestions').delete().in('id', staleSuggestions);
-    }
+  const { data: existingSuggestions, error: existingSuggestionsError } = await client
+    .from('pending_product_suggestions')
+    .select('id');
+  if (existingSuggestionsError) throw existingSuggestionsError;
+  const staleSuggestions = findStaleIds(
+    ((existingSuggestions || []) as Array<{ id: string }>).map((row) => row.id),
+    Array.from(suggestionIds)
+  );
+  if (staleSuggestions.length > 0) {
+    const { error: deleteSuggestionsError } = await client
+      .from('pending_product_suggestions')
+      .delete()
+      .in('id', staleSuggestions);
+    if (deleteSuggestionsError) throw deleteSuggestionsError;
   }
 
   await upsertInBatches(client, 'purchase_orders', database.purchaseOrders.map((order) => ({
