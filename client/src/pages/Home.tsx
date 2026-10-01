@@ -357,11 +357,30 @@ export default function Home() {
           )
         );
         if (remoteHasData && remote) {
-          const onlineDb = normalizeDatabase({ ...getDatabase(), ...remote });
+          const localDb = getDatabase();
+          const remoteItems = remote.weeklyDemand?.items || [];
+          const localItems = localDb.weeklyDemand?.items || [];
+          const pendingLocalDemand = currentOrder.items.length > 0 ? {
+            id: localDb.weeklyDemand?.id || 'weekly_demand_active',
+            orderDate: currentOrder.date,
+            title: localDb.weeklyDemand?.title || `Pedido da Semana - ${currentOrder.date}`,
+            status: 'draft' as const,
+            generatedBy: localDb.weeklyDemand?.generatedBy || user?.id,
+            updatedAt: new Date().toISOString(),
+            items: currentOrder.items
+          } : localDb.weeklyDemand;
+          const weeklyDemand = remoteItems.length > 0
+            ? remote.weeklyDemand
+            : (localItems.length > 0 ? localDb.weeklyDemand : (pendingLocalDemand || remote.weeklyDemand));
+          const onlineDb = normalizeDatabase({
+            ...localDb,
+            ...remote,
+            weeklyDemand
+          });
           setDb(onlineDb);
           if (onlineDb.weeklyDemand) {
             cloudDemandHydratedRef.current = true;
-            suppressDemandPersistenceRef.current = true;
+            suppressDemandPersistenceRef.current = remoteItems.length > 0;
             setCurrentOrder({
               date: onlineDb.weeklyDemand.orderDate,
               items: onlineDb.weeklyDemand.items
@@ -397,7 +416,12 @@ export default function Home() {
       try {
         const remote = await loadDatabaseFromSupabase();
         if (cancelled || !remote) return;
-        const onlineDb = normalizeDatabase({ ...getDatabase(), ...remote });
+        const localDb = getDatabase();
+        const onlineDb = normalizeDatabase({
+          ...localDb,
+          ...remote,
+          weeklyDemand: remote.weeklyDemand || localDb.weeklyDemand
+        });
         saveDatabaseLocalOnly(onlineDb);
         setDb(onlineDb);
         if (onlineDb.weeklyDemand) {

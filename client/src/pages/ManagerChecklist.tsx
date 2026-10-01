@@ -64,12 +64,27 @@ export default function ManagerChecklist() {
           const onlineDb = {
             ...localDb,
             ...remote,
+            weeklyDemand: remote.weeklyDemand || localDb.weeklyDemand,
             archivedSuppliers: remote.archivedSuppliers || [],
             categories: remote.categories || localDb.categories
           };
           setDb(onlineDb);
           const baseCatalog = generateManagerCatalog(onlineDb.products);
-          const demandItems = new Map((onlineDb.weeklyDemand?.items || []).map((item) => [item.productId, item]));
+          let persistedItems: WeeklyOrderExport['items'] = [];
+          try {
+            const persistedCatalog = JSON.parse(sessionStorage.getItem('active_manager_catalog') || 'null') as WeeklyOrderExport | null;
+            persistedItems = Array.isArray(persistedCatalog?.items) ? persistedCatalog.items : [];
+          } catch {
+            persistedItems = [];
+          }
+          const remoteItems = remote.weeklyDemand?.items || [];
+          const localItems = localDb.weeklyDemand?.items || [];
+          const sourceItems = remoteItems.length > 0
+            ? remoteItems
+            : localItems.length > 0
+              ? localItems
+              : persistedItems;
+          const demandItems = new Map(sourceItems.map((item) => [item.productId, item]));
           const onlineCatalog: WeeklyOrderExport = {
             ...baseCatalog,
             orderDate: onlineDb.weeklyDemand?.orderDate || baseCatalog.orderDate,
@@ -82,7 +97,7 @@ export default function ManagerChecklist() {
             })
           };
           cloudDemandHydratedRef.current = true;
-          suppressDemandPersistenceRef.current = true;
+          suppressDemandPersistenceRef.current = Boolean(remote.weeklyDemand);
           sessionStorage.setItem('active_manager_catalog', JSON.stringify(onlineCatalog));
           setCatalog(onlineCatalog);
           saveDatabaseLocalOnly(onlineDb);
@@ -108,6 +123,7 @@ export default function ManagerChecklist() {
         const onlineDb = {
           ...localDb,
           ...remote,
+          weeklyDemand: remote.weeklyDemand || localDb.weeklyDemand,
           archivedSuppliers: remote.archivedSuppliers || [],
           categories: remote.categories || localDb.categories
         };
@@ -346,6 +362,7 @@ export default function ManagerChecklist() {
         ...prev,
         items: prev.items.map((it) => ({
           ...it,
+          selected: false,
           desiredQuantity: undefined,
           notes: ''
         }))
@@ -370,6 +387,9 @@ export default function ManagerChecklist() {
                 <span className="font-semibold text-slate-900 text-base">Modo Gerente</span>
                 <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-800 font-medium">
                   {selectedCount} selecionado(s)
+                </Badge>
+                <Badge variant="outline" className={`text-[10px] font-medium ${isCloudAuth ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-amber-300 text-amber-700 bg-amber-50'}`}>
+                  {isCloudAuth ? 'Supabase Online' : 'Modo local'}
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">Checklist semanal de reposição</p>
