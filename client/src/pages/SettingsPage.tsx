@@ -251,10 +251,10 @@ export default function SettingsPage() {
           </CardHeader>
 
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="max-h-[65vh] overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+                <thead className="sticky top-0 z-20">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px] shadow-sm">
                     <th className="py-3 px-4">Nome</th>
                     <th className="py-3 px-4">E-mail</th>
                     <th className="py-3 px-4">Função / Perfil</th>

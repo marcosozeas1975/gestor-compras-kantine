@@ -76,7 +76,6 @@ import {
   ScanText,
   AlertTriangle,
   Trophy,
-  Clock3,
   CheckCircle2,
   XCircle,
   RotateCcw,
@@ -161,7 +160,8 @@ export default function Home() {
   const appSettings = useMemo(() => getAppSettings(), []);
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
-  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'quotes'>('order');
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
+  const [historyView, setHistoryView] = useState<'prices' | 'orders'>('prices');
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
   const backupFileInputRef = useRef<HTMLInputElement>(null);
@@ -1896,6 +1896,23 @@ export default function Home() {
     return best;
   }, [quoteOffersByProduct]);
 
+  const purchaseOrdersBySupplier = useMemo(() => {
+    const groups = new Map<string, PurchaseOrderRecord[]>();
+    db.purchaseOrders.forEach((order) => {
+      const supplierId = order.supplierId || order.items[0]?.supplierId || 'sem-fornecedor';
+      const orders = groups.get(supplierId) || [];
+      orders.push(order);
+      groups.set(supplierId, orders);
+    });
+    return Array.from(groups.entries())
+      .map(([supplierId, orders]) => ({
+        supplierId,
+        supplier: supplierMap.get(supplierId),
+        orders: [...orders].sort((left, right) => right.orderDate.localeCompare(left.orderDate))
+      }))
+      .sort((left, right) => (left.supplier?.name || 'Fornecedor não informado').localeCompare(right.supplier?.name || 'Fornecedor não informado', 'pt-BR'));
+  }, [db.purchaseOrders, supplierMap]);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Topo / Header da Aplicação */}
@@ -2061,19 +2078,7 @@ export default function Home() {
             }`}
           >
             <History className="w-4 h-4" />
-            <span>Histórico de Preços Pagos</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('quotes')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
-              activeTab === 'quotes'
-                ? 'border-amber-600 text-amber-700 bg-amber-50/50'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Histórico de Cotações ({db.quoteHistory.length})</span>
+            <span>Históricos</span>
           </button>
         </div>
       </header>
@@ -2792,9 +2797,9 @@ export default function Home() {
 
             {/* Tabela de Produtos */}
             <Card className="border-slate-200 bg-white shadow-xs overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="max-h-[70vh] overflow-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                  <thead className="sticky top-0 z-20 bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 shadow-sm">
                     <tr>
                       <th className="px-4 py-3">Produto</th>
                       <th className="px-3 py-3">Setor / Categoria</th>
@@ -2978,9 +2983,9 @@ export default function Home() {
                 </div>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
+                <div className="max-h-[70vh] overflow-auto">
                     <table className="w-full min-w-[1120px] text-xs text-left">
-                      <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                      <thead className="sticky top-0 z-30 bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 shadow-sm">
                         <tr>
                         <th className="px-4 py-3 min-w-[220px]">Fornecedor</th>
                         <th className="px-3 py-3 min-w-[150px]">Contato</th>
@@ -3042,69 +3047,88 @@ export default function Home() {
         {activeTab === 'history' && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Histórico de Preços e Quantidades Pagas por Semana</h2>
+              <h2 className="text-base font-bold text-slate-900">Históricos de compras</h2>
               <p className="text-xs text-slate-500">
-                Acompanhe o registro permanente de cada compra semanal para comparar tendências de custo sem custos recorrentes.
+                Consulte preços pagos organizados por produto ou pedidos finalizados organizados por fornecedor.
               </p>
             </div>
 
-            {db.purchaseOrders.length > 0 && (
+            <div className="inline-flex w-full sm:w-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setHistoryView('prices')}
+                className={`flex-1 sm:flex-none px-3 py-2 rounded-md text-xs font-semibold transition-colors ${historyView === 'prices' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}`}
+              >
+                <History className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
+                Preços por produto
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryView('orders')}
+                className={`flex-1 sm:flex-none px-3 py-2 rounded-md text-xs font-semibold transition-colors ${historyView === 'orders' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}`}
+              >
+                <Building2 className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
+                Pedidos por fornecedor
+              </button>
+            </div>
+
+            {historyView === 'orders' && db.purchaseOrders.length > 0 && (
               <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs">
                 <CardHeader className="pb-3 border-b border-emerald-100">
-                  <CardTitle className="text-sm text-emerald-950">Pedidos realizados</CardTitle>
+                  <CardTitle className="text-sm text-emerald-950">Pedidos realizados por fornecedor</CardTitle>
                   <CardDescription className="text-xs text-emerald-800">
                     Registro do pedido original, dos ajustes negociados e do valor efetivamente lançado nos históricos.
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-3 pt-3">
-                  {[...db.purchaseOrders].reverse().map((order) => (
-                    <div key={order.id} className="rounded-lg border border-emerald-100 bg-white p-3 space-y-2">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
+                <CardContent className="space-y-4 pt-3">
+                  {purchaseOrdersBySupplier.map(({ supplierId, supplier, orders }) => (
+                    <div key={supplierId} className="rounded-lg border border-emerald-200 bg-white overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 px-3 py-2.5 border-b border-emerald-100">
                         <div>
-                          <p className="text-xs font-bold text-slate-900">
-                            {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : 'compra da semana'} • {supplierMap.get(order.supplierId || order.items[0]?.supplierId)?.name || 'fornecedor não informado'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
-                          </p>
+                          <p className="text-sm font-bold text-emerald-950">{supplier?.name || 'Fornecedor não informado'}</p>
+                          <p className="text-[11px] text-emerald-800">{orders.length} pedido(s) registrado(s) • {orders.reduce((total, order) => total + order.items.length, 0)} item(ns)</p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-bold text-emerald-800">R$ {order.totalAmount.toFixed(2)}</p>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setReopenPurchaseTarget(order)}
-                            className="h-8 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reabrir
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDeletePurchaseTarget(order)}
-                            className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
-                          </Button>
-                        </div>
+                        <span className="text-xs font-bold text-emerald-800">R$ {orders.reduce((total, order) => total + order.totalAmount, 0).toFixed(2)} acumulado</span>
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {order.items.map((item) => (
-                          <div key={`${order.id}_${item.productId}`} className="rounded-md bg-slate-50 px-2.5 py-2 text-[11px]">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="font-semibold text-slate-800">{item.productName}</span>
-                              <span className="whitespace-nowrap font-bold text-slate-700">
-                                {item.quantityBought} {item.unit} × {item.pricePaid !== undefined ? `R$ ${item.pricePaid.toFixed(2)}` : 'sem preço'}
-                              </span>
+                      <div className="space-y-3 p-3">
+                        {orders.map((order) => (
+                          <div key={order.id} className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <p className="text-xs font-bold text-slate-900">
+                                  {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : 'compra da semana'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-bold text-emerald-800">R$ {order.totalAmount.toFixed(2)}</p>
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setReopenPurchaseTarget(order)} className="h-8 px-2 text-[11px] text-blue-700 hover:bg-blue-50">
+                                  <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reabrir
+                                </Button>
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setDeletePurchaseTarget(order)} className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50">
+                                  <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
+                                </Button>
+                              </div>
                             </div>
-                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
-                              <span>Fornecedor: {supplierMap.get(item.supplierId)?.name || item.supplierId}</span>
-                              <span>Comprador: {item.buyerName || buyerOptions.find((buyer) => buyer.id === item.buyerId)?.name || item.buyerId || 'não informado'}</span>
-                              {item.quantityRequested !== undefined && item.quantityRequested !== item.quantityBought && (
-                                <span>Solicitada: {item.quantityRequested} {item.unit}</span>
-                              )}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {order.items.map((item) => (
+                                <div key={`${order.id}_${item.productId}`} className="rounded-md bg-slate-50 px-2.5 py-2 text-[11px]">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <span className="font-semibold text-slate-800">{item.productName}</span>
+                                    <span className="whitespace-nowrap font-bold text-slate-700">
+                                      {item.quantityBought} {item.unit} × {item.pricePaid !== undefined ? `R$ ${item.pricePaid.toFixed(2)}` : 'sem preço'}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
+                                    <span>Comprador: {item.buyerName || buyerOptions.find((buyer) => buyer.id === item.buyerId)?.name || item.buyerId || 'não informado'}</span>
+                                    {item.quantityRequested !== undefined && item.quantityRequested !== item.quantityBought && (
+                                      <span>Solicitada: {item.quantityRequested} {item.unit}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         ))}
@@ -3115,7 +3139,15 @@ export default function Home() {
               </Card>
             )}
 
-            <div className="space-y-4">
+            {historyView === 'orders' && db.purchaseOrders.length === 0 && (
+              <Card className="p-10 text-center border-dashed border-emerald-300 bg-emerald-50/40">
+                <Building2 className="w-8 h-8 mx-auto text-emerald-600 mb-3" />
+                <p className="text-sm font-semibold text-slate-800">Nenhum pedido finalizado ainda.</p>
+                <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">Quando uma compra for fechada, ela aparecerá aqui agrupada pelo fornecedor.</p>
+              </Card>
+            )}
+
+            {historyView === 'prices' && <div className="space-y-4">
               {db.products.map((prod) => {
                 if (!prod.history || prod.history.length === 0) return null;
                 const last = getLastPurchase(prod);
@@ -3197,91 +3229,18 @@ export default function Home() {
                   </Card>
                 );
               })}
-            </div>
+              {db.products.every((product) => !product.history?.length) && (
+                <Card className="p-10 text-center border-dashed border-blue-300 bg-blue-50/40">
+                  <History className="w-8 h-8 mx-auto text-blue-600 mb-3" />
+                  <p className="text-sm font-semibold text-slate-800">Nenhum preço pago registrado ainda.</p>
+                  <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">Os preços aparecerão por produto depois que uma compra for finalizada.</p>
+                </Card>
+              )}
+            </div>}
           </div>
         )}
 
-        {activeTab === 'quotes' && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Histórico de Cotações por Produto e Fornecedor</h2>
-              <p className="text-xs text-slate-500">
-                Cada registro mantém o fornecedor que cotou, mesmo quando a compra foi feita com outro. Essa base definirá os destinatários das próximas cotações.
-              </p>
-            </div>
-            {db.quoteRequests.length > 0 && (
-              <Card className="border-blue-200 bg-blue-50/40 shadow-xs">
-                <CardHeader className="pb-3 border-b border-blue-100">
-                  <CardTitle className="text-sm text-blue-950 flex items-center gap-2"><Clock3 className="w-4 h-4 text-blue-600" /> Cotações enviadas e retornos</CardTitle>
-                  <CardDescription className="text-xs text-blue-800/75">Cada fornecedor tem um retorno separado. Itens sem preço continuam visíveis para completar depois.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2 pt-3">
-                  {[...db.quoteRequests].reverse().map((request) => {
-                    const supplier = supplierMap.get(request.supplierId);
-                    const pricedLines = request.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
-                    return (
-                      <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-white px-3 py-2.5">
-                        <div>
-                          <div className="text-xs font-bold text-slate-900">{supplier?.name || request.supplierId}</div>
-                          <div className="text-[11px] text-slate-500">{request.orderDate} • {request.items.length} item(s) • {request.response ? `${pricedLines} preço(s) reconhecido(s)` : 'aguardando retorno'}</div>
-                          {request.response && (request.response.paymentCondition || request.response.deliveryDeadline) && (
-                            <div className="mt-1 text-[11px] text-slate-600">{request.response.paymentCondition || 'Condição não informada'} • {request.response.deliveryDeadline || 'Entrega não informada'}</div>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className={request.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]' : request.response ? 'border-blue-200 bg-blue-50 text-blue-700 text-[10px]' : 'border-amber-200 bg-amber-50 text-amber-700 text-[10px]'}>
-                            {request.status === 'converted' ? 'Pedido emitido' : request.response ? 'Respondida' : 'Aguardando'}
-                          </Badge>
-                          <Button type="button" size="sm" variant="outline" onClick={() => openQuoteResponseModal(request.id)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-blue-50">
-                            {request.response ? 'Revisar retorno' : 'Carregar retorno'}
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            )}
-            {db.quoteHistory.length === 0 ? (
-              <Card className="p-10 text-center border-dashed border-amber-300 bg-amber-50/40">
-                <MessageSquare className="w-8 h-8 mx-auto text-amber-600 mb-3" />
-                <p className="text-sm font-semibold text-slate-800">Nenhuma cotação importada ainda.</p>
-                <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">
-                  Quando você entregar o relatório histórico em Excel, os registros serão conferidos e abastecerão esta aba junto com os vínculos produto–fornecedor.
-                </p>
-              </Card>
-            ) : (
-              <Card className="border-slate-200 bg-white shadow-xs overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="px-4 py-3">Produto</th>
-                        <th className="px-3 py-3">Fornecedor</th>
-                        <th className="px-3 py-3">Data</th>
-                        <th className="px-3 py-3 text-center">Qtd.</th>
-                        <th className="px-3 py-3 text-right">Preço cotado</th>
-                        <th className="px-3 py-3">Observação</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {db.quoteHistory.map((quote) => (
-                        <tr key={quote.id} className="hover:bg-slate-50">
-                          <td className="px-4 py-2 font-semibold text-slate-900">{productMap.get(quote.productId)?.name || quote.productId}</td>
-                          <td className="px-3 py-2 text-slate-700">{supplierMap.get(quote.supplierId)?.name || quote.supplierId}</td>
-                          <td className="px-3 py-2 text-slate-600">{quote.date}</td>
-                          <td className="px-3 py-2 text-center">{quote.quantity ? `${quote.quantity} ${quote.unit}` : '-'}</td>
-                          <td className="px-3 py-2 text-right font-bold">{quote.price !== undefined ? `R$ ${quote.price.toFixed(2)}` : '-'}</td>
-                          <td className="px-3 py-2 text-slate-600">{quote.notes || '-'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
+
       </main>
 
       {/* MODAL: INCLUIR ITEM NA COMPRA DA SEMANA */}
