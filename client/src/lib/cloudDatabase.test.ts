@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, sortPurchaseHistory } from './storage';
+import { demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, sortPurchaseHistory } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -173,5 +173,28 @@ describe('cloudDatabase mapping & normalization', () => {
       requesterId: 'requester_test_1',
       requesterName: 'Marcos'
     });
+    expect(demandNeedsIdentityRepair(remote, mergeWeeklyDemandSnapshots(remote, local))).toBe(true);
+  });
+
+  it('não apaga uma seleção local quando o cloud chega vazio durante a gravação', () => {
+    const local: AppDatabase['weeklyDemand'] = {
+      id: 'weekly_demand_active',
+      orderDate: '2026-10-01',
+      title: 'Pedido da Semana',
+      status: 'draft',
+      updatedAt: '2026-10-01T12:00:00.000Z',
+      items: [{
+        productId: 'prod_test_2',
+        productName: 'Outro Produto',
+        category: 'Bebidas',
+        unit: 'KG',
+        selected: true,
+        desiredQuantity: 1,
+        requesterName: 'Marcos'
+      }]
+    };
+    const remote = { ...local, updatedAt: '2026-10-01T12:00:02.000Z', items: [] };
+
+    expect(mergeWeeklyDemandSnapshots(remote, local)?.items).toHaveLength(1);
   });
 });

@@ -615,6 +615,17 @@ export function mergeWeeklyDemandSnapshots(
 
   const primaryTime = Date.parse(primary.updatedAt || '') || 0;
   const fallbackTime = Date.parse(fallback.updatedAt || '') || 0;
+  // O trigger updated_at do Supabase pode ficar alguns segundos à frente do
+  // relógio do navegador enquanto os itens filhos ainda estão sendo gravados.
+  // Nesse intervalo, um snapshot remoto vazio não pode apagar a seleção local.
+  if (primary.items.length === 0 && fallback.items.length > 0 && primaryTime - fallbackTime <= 10_000) {
+    return {
+      ...primary,
+      ...fallback,
+      updatedAt: primary.updatedAt,
+      items: fallback.items
+    };
+  }
   const newer = primaryTime >= fallbackTime ? primary : fallback;
   const older = newer === primary ? fallback : primary;
   const olderItems = new Map(older.items.map((item) => [item.productId, item]));
@@ -634,6 +645,21 @@ export function mergeWeeklyDemandSnapshots(
       };
     })
   };
+}
+
+export function demandNeedsIdentityRepair(
+  remote?: AppDatabase['weeklyDemand'],
+  merged?: AppDatabase['weeklyDemand']
+): boolean {
+  if (!remote || !merged) return false;
+  const remoteByProduct = new Map(remote.items.map((item) => [item.productId, item]));
+  return merged.items.some((item) => {
+    const remoteItem = remoteByProduct.get(item.productId);
+    return Boolean(
+      (item.requesterId || item.requesterName) &&
+      (!remoteItem?.requesterId && !remoteItem?.requesterName)
+    );
+  });
 }
 
 // Formata texto linear pronto para WhatsApp, com a categoria em uma coluna própria.

@@ -29,6 +29,7 @@ import {
   getSupplierIdsForProduct,
   normalizeDatabase,
   mergeWeeklyDemandSnapshots,
+  demandNeedsIdentityRepair,
   createSuggestionExport,
   createQuoteRequest,
   saveQuoteResponse,
@@ -239,6 +240,8 @@ export default function Home() {
       items: []
     };
   });
+  const currentOrderRef = useRef(currentOrder);
+  currentOrderRef.current = currentOrder;
 
   const [buyerOptions, setBuyerOptions] = useState<BuyerOption[]>(() =>
     getUsers().filter((buyer) => buyer.isActive).map((buyer) => ({
@@ -375,7 +378,16 @@ export default function Home() {
             updatedAt: new Date().toISOString(),
             items: currentOrder.items
           } : localDb.weeklyDemand;
-          const localDemand = localItems.length > 0 ? localDb.weeklyDemand : pendingLocalDemand;
+          const stateDemand = currentOrderRef.current.items.length > 0 ? {
+            id: localDb.weeklyDemand?.id || 'weekly_demand_active',
+            orderDate: currentOrderRef.current.date,
+            title: localDb.weeklyDemand?.title || `Pedido da Semana - ${currentOrderRef.current.date}`,
+            status: 'draft' as const,
+            generatedBy: localDb.weeklyDemand?.generatedBy || user?.id,
+            updatedAt: localDb.weeklyDemand?.updatedAt || new Date().toISOString(),
+            items: currentOrderRef.current.items
+          } : undefined;
+          const localDemand = localItems.length > 0 ? localDb.weeklyDemand : (stateDemand || pendingLocalDemand);
           const weeklyDemand = mergeWeeklyDemandSnapshots(remote.weeklyDemand, localDemand);
           const onlineDb = normalizeDatabase({
             ...localDb,
@@ -394,6 +406,9 @@ export default function Home() {
             cloudDemandHydratedRef.current = true;
           }
           saveDatabaseLocalOnly(onlineDb);
+          if (user?.id && demandNeedsIdentityRepair(remote.weeklyDemand, weeklyDemand)) {
+            queueWeeklyDemandSync(weeklyDemand!, user.id);
+          }
           toast.success('Dados online carregados do Supabase.');
         } else {
           // Primeiro acesso a um projeto vazio: envia o banco local como carga inicial.
@@ -422,10 +437,20 @@ export default function Home() {
         const remote = await loadDatabaseFromSupabase();
         if (cancelled || !remote) return;
         const localDb = getDatabase();
+        const localDemand = localDb.weeklyDemand || (currentOrderRef.current.items.length > 0 ? {
+          id: 'weekly_demand_active',
+          orderDate: currentOrderRef.current.date,
+          title: `Pedido da Semana - ${currentOrderRef.current.date}`,
+          status: 'draft' as const,
+          generatedBy: user?.id,
+          updatedAt: new Date().toISOString(),
+          items: currentOrderRef.current.items
+        } : undefined);
+        const weeklyDemand = mergeWeeklyDemandSnapshots(remote.weeklyDemand, localDemand);
         const onlineDb = normalizeDatabase({
           ...localDb,
           ...remote,
-          weeklyDemand: remote.weeklyDemand || localDb.weeklyDemand
+          weeklyDemand
         });
         saveDatabaseLocalOnly(onlineDb);
         setDb(onlineDb);
@@ -435,6 +460,9 @@ export default function Home() {
             date: onlineDb.weeklyDemand.orderDate,
             items: onlineDb.weeklyDemand.items
           });
+          if (user?.id && demandNeedsIdentityRepair(remote.weeklyDemand, weeklyDemand)) {
+            queueWeeklyDemandSync(onlineDb.weeklyDemand, user.id);
+          }
         }
       } catch (error) {
         if (!cancelled) console.error('[Supabase] Falha ao atualizar dados em tempo real:', error);

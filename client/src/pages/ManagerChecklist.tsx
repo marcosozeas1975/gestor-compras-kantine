@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
-import { getDatabase, generateManagerCatalog, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
+import { demandNeedsIdentityRepair, getDatabase, generateManagerCatalog, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
 import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
@@ -99,6 +99,9 @@ export default function ManagerChecklist() {
           sessionStorage.setItem('active_manager_catalog', JSON.stringify(onlineCatalog));
           setCatalog(onlineCatalog);
           saveDatabaseLocalOnly(onlineDb);
+          if (user?.id && onlineDb.weeklyDemand && demandNeedsIdentityRepair(remote.weeklyDemand, mergedWeeklyDemand)) {
+            queueWeeklyDemandSync(onlineDb.weeklyDemand, user.id);
+          }
         } else {
           cloudDemandHydratedRef.current = true;
         }
@@ -143,6 +146,9 @@ export default function ManagerChecklist() {
         setDb(onlineDb);
         suppressDemandPersistenceRef.current = true;
         setCatalog(onlineCatalog);
+        if (user?.id && onlineDb.weeklyDemand && demandNeedsIdentityRepair(remote.weeklyDemand, mergedWeeklyDemand)) {
+          queueWeeklyDemandSync(onlineDb.weeklyDemand, user.id);
+        }
       } catch (error) {
         if (!cancelled) console.error('[Supabase] Falha ao atualizar a gerente em tempo real:', error);
       }
