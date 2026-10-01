@@ -15,16 +15,18 @@ type InvokePayload = {
 };
 
 function toAppUser(row: Record<string, unknown>): PublicUser {
+  const isActive = row.isActive !== undefined ? row.isActive : row.is_active;
+  const mustChangePassword = row.mustChangePassword !== undefined ? row.mustChangePassword : row.must_change_password;
   return {
     id: String(row.id),
     name: String(row.name || ''),
     email: String(row.email || '').toLowerCase(),
     role: row.role === 'admin' ? 'admin' : row.role === 'coordinator' ? 'coordinator' : 'manager',
-    isActive: row.isActive !== false,
-    mustChangePassword: row.mustChangePassword !== false,
-    createdAt: String(row.createdAt || new Date().toISOString()),
-    updatedAt: String(row.updatedAt || new Date().toISOString()),
-    lastLoginAt: row.lastLoginAt ? String(row.lastLoginAt) : undefined
+    isActive: isActive !== false,
+    mustChangePassword: mustChangePassword !== false,
+    createdAt: String(row.createdAt || row.created_at || new Date().toISOString()),
+    updatedAt: String(row.updatedAt || row.updated_at || new Date().toISOString()),
+    lastLoginAt: row.lastLoginAt || row.last_login_at ? String(row.lastLoginAt || row.last_login_at) : undefined
   };
 }
 
@@ -60,6 +62,18 @@ async function updateUserThroughRls(
 
 export async function listSupabaseUsers(): Promise<{ success: boolean; users?: PublicUser[]; error?: string }> {
   const result = await invoke({ action: 'list' });
+  const client = getSupabaseClient();
+  // public.users é a fonte autoritativa. Isso também corrige a visualização
+  // quando a Edge Function publicada ainda devolve uma versão antiga do perfil.
+  if (client) {
+    const { data: rows, error: directError } = await client
+      .from('users')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (!directError && Array.isArray(rows)) {
+      return { success: true, users: (rows as Array<Record<string, unknown>>).map(toAppUser) };
+    }
+  }
   if (result.error) return { success: false, error: result.error };
   return {
     success: true,

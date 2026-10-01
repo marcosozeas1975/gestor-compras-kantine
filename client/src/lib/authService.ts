@@ -3,6 +3,7 @@ import { AppSettings, AppUser, AuthSession, UserRole } from '../types/auth';
 const USERS_STORAGE_KEY = 'kantine_app_users_v1';
 const SESSION_STORAGE_KEY = 'kantine_auth_session_v1';
 const SETTINGS_STORAGE_KEY = 'kantine_app_settings_v1';
+export const DEFAULT_LOGO_URL = '/logo-kantine.png';
 
 // Senha inicial padrão solicitada: 123456
 export const INITIAL_DEFAULT_PASSWORD = '123456';
@@ -30,7 +31,7 @@ export const INITIAL_ADMIN_USER: AppUser = {
 
 export const INITIAL_SETTINGS: AppSettings = {
   appName: 'Gestor de Compras Kantine',
-  logoUrl: '',
+  logoUrl: DEFAULT_LOGO_URL,
   supabase: {
     url: '',
     anonKey: '',
@@ -50,6 +51,7 @@ export function getAppSettings(): AppSettings {
     return {
       ...INITIAL_SETTINGS,
       ...parsed,
+      logoUrl: parsed.logoUrl || DEFAULT_LOGO_URL,
       supabase: {
         ...INITIAL_SETTINGS.supabase,
         ...(parsed.supabase || {})
