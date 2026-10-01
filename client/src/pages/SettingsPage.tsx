@@ -34,7 +34,8 @@ import {
   Building2,
   Upload,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  Pencil
 } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
@@ -62,6 +63,11 @@ export default function SettingsPage() {
 
   // Modal de Confirmação de Reset de Senha
   const [resetTargetUser, setResetTargetUser] = useState<ManagedUser | null>(null);
+
+  // Modal de edição de usuário
+  const [editTargetUser, setEditTargetUser] = useState<ManagedUser | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserRole, setEditUserRole] = useState<UserRole>('manager');
 
   // Modal de Confirmação de Exclusão de Usuário
   const [deleteTargetUser, setDeleteTargetUser] = useState<ManagedUser | null>(null);
@@ -125,6 +131,35 @@ export default function SettingsPage() {
 
     toast.success(`Senha do usuário ${resetTargetUser.name} resetada para 123456. A troca será exigida no próximo login.`);
     setResetTargetUser(null);
+    void refreshUsersList();
+  };
+
+  const handleOpenEditUser = (target: ManagedUser) => {
+    setEditTargetUser(target);
+    setEditUserName(target.name);
+    setEditUserRole(target.role);
+  };
+
+  const handleSaveUserEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTargetUser) return;
+    const name = editUserName.trim();
+    if (!name) {
+      toast.error('Informe o nome do usuário.');
+      return;
+    }
+
+    const res = isCloudAuth
+      ? await updateSupabaseUser(editTargetUser.id, { name, role: editUserRole })
+      : updateUser(editTargetUser.id, { name, role: editUserRole });
+    if (!res.success) {
+      toast.error(res.error || 'Não foi possível salvar as alterações do usuário.');
+      return;
+    }
+
+    const roleLabel = editUserRole === 'coordinator' ? 'Coordenador' : editUserRole === 'manager' ? 'Gerente' : 'Administrador';
+    toast.success(`Dados de ${name} atualizados. Perfil: ${roleLabel}.`);
+    setEditTargetUser(null);
     void refreshUsersList();
   };
 
@@ -205,7 +240,7 @@ export default function SettingsPage() {
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 hidden md:inline">
-              Logado como <strong>{user?.name}</strong> ({user?.email})
+              Logado como <strong>{user?.name}</strong> ({user?.email}) · <strong>{user?.role === 'coordinator' ? 'Coordenador' : user?.role === 'manager' ? 'Gerente' : 'Administrador'}</strong>
             </span>
             <Button
               onClick={logout}
@@ -330,6 +365,16 @@ export default function SettingsPage() {
                         {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('pt-BR') : 'Nunca acessou'}
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                        <Button
+                          onClick={() => handleOpenEditUser(u)}
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5 text-xs text-blue-700 border-blue-300 hover:bg-blue-50 gap-1"
+                          title="Editar nome e perfil do usuário"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Editar</span>
+                        </Button>
                         <Button
                           onClick={() => setResetTargetUser(u)}
                           variant="outline"
@@ -559,6 +604,68 @@ export default function SettingsPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: EDIÇÃO DE USUÁRIO */}
+      <Dialog open={Boolean(editTargetUser)} onOpenChange={(open) => !open && setEditTargetUser(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-blue-700 flex items-center gap-2">
+              <Pencil className="w-4 h-4 text-blue-600" />
+              <span>Editar Usuário</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Atualize o nome e o perfil de acesso. A senha e o e-mail continuam protegidos pelo Supabase Auth.
+            </DialogDescription>
+          </DialogHeader>
+
+          {editTargetUser && (
+            <form onSubmit={handleSaveUserEdit} className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">Nome Completo</label>
+                <Input
+                  value={editUserName}
+                  onChange={(e) => setEditUserName(e.target.value)}
+                  placeholder="Nome do usuário"
+                  required
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">E-mail</label>
+                <Input value={editTargetUser.email} readOnly disabled className="bg-slate-100 text-slate-500 font-mono text-xs" />
+                <p className="text-[11px] text-slate-500">A alteração de e-mail exige confirmação no Supabase Auth e permanece fora desta edição rápida.</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">Função / Perfil</label>
+                <select
+                  value={editUserRole}
+                  onChange={(e) => setEditUserRole(e.target.value as UserRole)}
+                  disabled={editTargetUser.email.toLowerCase() === 'contato@mogsis.com.br'}
+                  className="w-full text-xs h-9 rounded-md border border-slate-300 bg-white px-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                >
+                  <option value="manager">Gerente</option>
+                  <option value="coordinator">Coordenador</option>
+                  <option value="admin">Administrador</option>
+                </select>
+                {editTargetUser.email.toLowerCase() === 'contato@mogsis.com.br' && (
+                  <p className="text-[11px] text-amber-700">O administrador principal permanece como Administrador.</p>
+                )}
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditTargetUser(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" size="sm" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold">
+                  Salvar Alterações
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 

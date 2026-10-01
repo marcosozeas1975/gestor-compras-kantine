@@ -118,6 +118,13 @@ describe('authService local adapter', () => {
       isActive: false
     });
 
+    expect(updateUser(created.user!.id, { name: 'João Coordenador', role: 'coordinator', isActive: true })).toEqual({ success: true });
+    expect(getUsers().find((u) => u.id === created.user!.id)).toMatchObject({
+      name: 'João Coordenador',
+      role: 'coordinator',
+      isActive: true
+    });
+
     expect(deleteUser(created.user!.id)).toEqual({ success: true });
     expect(deleteUser(INITIAL_ADMIN_USER.id).success).toBe(false);
   });
