@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { isWeeklyOrderItemSelected, normalizeDatabase, recordFinalPurchase } from './storage';
+import { isWeeklyOrderItemSelected, normalizeDatabase, recordFinalPurchase, sortPurchaseHistory } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -123,5 +123,15 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(findStaleIds(['suggestion_rejected'], [])).toEqual(['suggestion_rejected']);
     expect(findStaleIds(['suggestion_rejected', 'suggestion_pending'], ['suggestion_pending']))
       .toEqual(['suggestion_rejected']);
+  });
+
+  it('ordena o histórico de preços pela data real, do mais recente ao mais antigo', () => {
+    const ordered = sortPurchaseHistory([
+      { id: 'old', date: '2026-05-20', weekLabel: 'Semana 21' },
+      { id: 'new', date: '2026-09-28', weekLabel: 'Semana de 28/09' },
+      { id: 'middle', date: '2026-06-25', weekLabel: 'Semana 26' }
+    ]);
+
+    expect(ordered.map((entry) => entry.id)).toEqual(['new', 'middle', 'old']);
   });
 });

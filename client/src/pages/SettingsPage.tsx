@@ -236,7 +236,7 @@ export default function SettingsPage() {
                 {isCloudAuth ? (
                   <>Usuários administrados online em <strong>public.users</strong>; autenticação e senha permanecem protegidas no Supabase Auth.</>
                 ) : (
-                  <>Modo local: controle quem acessa como <strong>Gerente (demanda)</strong> ou <strong>Administrador (compras e cotações)</strong>.</>
+                  <>Modo local: controle quem acessa como <strong>Gerente</strong>, <strong>Coordenador</strong> ou <strong>Administrador</strong>.</>
                 )}
               </CardDescription>
             </div>
@@ -281,6 +281,11 @@ export default function SettingsPage() {
                           <Badge className="bg-purple-100 text-purple-800 border-purple-200 hover:bg-purple-100 text-[11px] gap-1">
                             <ShieldCheck className="w-3 h-3 text-purple-600" />
                             Admin / Compras
+                          </Badge>
+                        ) : u.role === 'coordinator' ? (
+                          <Badge className="bg-cyan-100 text-cyan-800 border-cyan-200 hover:bg-cyan-100 text-[11px] gap-1">
+                            <Users className="w-3 h-3 text-cyan-600" />
+                            Coordenador
                           </Badge>
                         ) : (
                           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100 text-[11px] gap-1">
@@ -532,7 +537,8 @@ export default function SettingsPage() {
                 onChange={(e) => setNewUserRole(e.target.value as UserRole)}
                 className="w-full text-xs h-9 rounded-md border border-slate-300 bg-white px-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="manager">Gerente (Checklist Semanal & Pedido da Loja)</option>
+                <option value="manager">Gerente (Checklist Semanal & Compras)</option>
+                <option value="coordinator">Coordenador (mesmos acessos do gerente)</option>
                 <option value="admin">Administrador (Compras, Cotações, Configurações)</option>
               </select>
             </div>

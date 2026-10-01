@@ -7,7 +7,7 @@ function profileToUser(profile: Record<string, unknown>, authUser: { id: string;
     id: String(profile.id || authUser.id),
     name: String(profile.name || authUser.email || ''),
     email: String(profile.email || authUser.email || '').toLowerCase(),
-    role: profile.role === 'admin' ? 'admin' : 'manager',
+    role: profile.role === 'admin' ? 'admin' : profile.role === 'coordinator' ? 'coordinator' : 'manager',
     isActive: profile.is_active !== false,
     mustChangePassword: profile.must_change_password !== false,
     createdAt: String(profile.created_at || authUser.created_at || now),

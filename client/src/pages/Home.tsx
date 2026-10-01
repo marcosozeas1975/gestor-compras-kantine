@@ -20,6 +20,7 @@ import {
   saveDatabaseLocalOnly,
   getLastPurchase,
   getPreviousPurchase,
+  sortPurchaseHistory,
   calculatePriceChange,
   recordFinalPurchase,
   formatSupplierOrderForWhatsApp,
@@ -665,8 +666,12 @@ export default function Home() {
     if (!purchaseConfirmation) return;
     try {
       const purchaseItemsWithBuyer = purchaseConfirmation.items.map((item) => {
-        if (item.buyerId) return item;
-        return { ...item, buyerId: user?.id, buyerName: user?.name };
+        const selectedBuyer = item.buyerId ? buyerOptions.find((buyer) => buyer.id === item.buyerId) : undefined;
+        return {
+          ...item,
+          buyerId: item.buyerId || user?.id,
+          buyerName: item.buyerName || selectedBuyer?.name || user?.name
+        };
       });
       const { db: purchaseDb, purchaseOrder } = recordFinalPurchase(db, {
         ...purchaseConfirmation,
@@ -1913,6 +1918,12 @@ export default function Home() {
       .sort((left, right) => (left.supplier?.name || 'Fornecedor não informado').localeCompare(right.supplier?.name || 'Fornecedor não informado', 'pt-BR'));
   }, [db.purchaseOrders, supplierMap]);
 
+  const quoteRequestsForReview = useMemo(
+    () => [...db.quoteRequests]
+      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
+    [db.quoteRequests]
+  );
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Topo / Header da Aplicação */}
@@ -2683,6 +2694,48 @@ export default function Home() {
         )}
 
         {/* ======================================================== */}
+        {activeTab === 'order' && quoteRequestsForReview.length > 0 && (
+          <Card className="border-blue-200 bg-blue-50/40 shadow-xs">
+            <CardHeader className="pb-3 border-b border-blue-100">
+              <CardTitle className="text-sm text-blue-950 flex items-center gap-2">
+                <Upload className="w-4 h-4 text-blue-600" />
+                Retornos de cotações
+              </CardTitle>
+              <CardDescription className="text-xs text-blue-800/80">
+                Carregue aqui a mensagem, arquivo ou print recebido do fornecedor, mesmo que a lista da semana já tenha sido fechada ou esteja vazia.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-3 space-y-2">
+              {quoteRequestsForReview.slice(0, 12).map((request) => {
+                const supplier = supplierMap.get(request.supplierId);
+                const pricedLines = request.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
+                return (
+                  <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-white px-3 py-2.5">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900">{supplier?.name || request.supplierId}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {request.orderDate} • {request.items.length} item(s) • {request.response ? `${pricedLines} preço(s) reconhecido(s)` : 'aguardando retorno'}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className={request.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]' : request.response ? 'border-blue-200 bg-blue-50 text-blue-700 text-[10px]' : 'border-amber-200 bg-amber-50 text-amber-700 text-[10px]'}>
+                        {request.status === 'converted' ? 'Pedido emitido' : request.response ? 'Respondida' : 'Aguardando'}
+                      </Badge>
+                      <Button type="button" size="sm" variant="outline" onClick={() => openQuoteResponseModal(request.id)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-blue-50">
+                        <Upload className="w-3.5 h-3.5 mr-1" />
+                        {request.response ? 'Revisar retorno' : 'Carregar retorno'}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+              {quoteRequestsForReview.length > 12 && (
+                <p className="text-[11px] text-blue-700/75">Exibindo os 12 retornos mais recentes. As demais solicitações continuam preservadas no banco.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* ABA 2: CADASTRO DE PRODUTOS                              */}
         {/* ======================================================== */}
         {activeTab === 'products' && (
@@ -3153,6 +3206,7 @@ export default function Home() {
                 const last = getLastPurchase(prod);
                 const prev = getPreviousPurchase(prod);
                 const change = calculatePriceChange(last?.pricePaid, prev?.pricePaid);
+                const orderedHistory = sortPurchaseHistory(prod.history);
 
                 return (
                   <Card key={prod.id} className="border-slate-200 bg-white shadow-xs">
@@ -3194,7 +3248,7 @@ export default function Home() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {prod.history.map((h) => {
+                          {orderedHistory.map((h) => {
                             const lineTotal = (h.quantityBought || 0) * (h.pricePaid || 0);
                             return (
                               <tr key={h.id} className="hover:bg-slate-50">

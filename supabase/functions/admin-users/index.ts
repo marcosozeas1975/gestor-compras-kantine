@@ -11,10 +11,10 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' }
   });
 
-type Role = 'admin' | 'manager';
+type Role = 'admin' | 'manager' | 'coordinator';
 type Action = 'list' | 'create' | 'update' | 'reset_password' | 'delete';
 
-const normalizeRole = (role: unknown): Role => (role === 'admin' ? 'admin' : 'manager');
+const normalizeRole = (role: unknown): Role => role === 'admin' ? 'admin' : role === 'coordinator' ? 'coordinator' : 'manager';
 
 function resolveDefaultKey(rawValue: string | undefined): string | undefined {
   if (!rawValue) return undefined;

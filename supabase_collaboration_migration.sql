@@ -59,7 +59,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select coalesce((select public.current_profile_role() in ('admin', 'manager')), false);
+  select coalesce((select public.current_profile_role() in ('admin', 'manager', 'coordinator')), false);
 $$;
 
 revoke all on function public.current_profile_role() from public;

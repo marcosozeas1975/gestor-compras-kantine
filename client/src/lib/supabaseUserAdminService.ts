@@ -19,7 +19,7 @@ function toAppUser(row: Record<string, unknown>): PublicUser {
     id: String(row.id),
     name: String(row.name || ''),
     email: String(row.email || '').toLowerCase(),
-    role: row.role === 'admin' ? 'admin' : 'manager',
+    role: row.role === 'admin' ? 'admin' : row.role === 'coordinator' ? 'coordinator' : 'manager',
     isActive: row.isActive !== false,
     mustChangePassword: row.mustChangePassword !== false,
     createdAt: String(row.createdAt || new Date().toISOString()),
@@ -82,7 +82,7 @@ export async function listActiveSupabaseBuyers(): Promise<{ success: boolean; bu
           id: String(row.id),
           name: String(row.name || ''),
           email: String(row.email || '').toLowerCase(),
-          role: row.role === 'admin' ? 'admin' : 'manager'
+          role: row.role === 'admin' ? 'admin' : row.role === 'coordinator' ? 'coordinator' : 'manager'
         }))
       : []
   };

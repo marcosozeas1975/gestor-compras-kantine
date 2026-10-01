@@ -28,6 +28,7 @@ import { Link } from 'wouter';
 
 export default function ManagerChecklist() {
   const { logout, user, isCloudAuth } = useAuth();
+  const operationalRoleLabel = user?.role === 'coordinator' ? 'Coordenador' : 'Gerente';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [catalog, setCatalog] = useState<WeeklyOrderExport | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
@@ -384,7 +385,7 @@ export default function ManagerChecklist() {
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-900 text-base">Modo Gerente</span>
+                <span className="font-semibold text-slate-900 text-base">Modo {operationalRoleLabel}</span>
                 <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-800 font-medium">
                   {selectedCount} selecionado(s)
                 </Badge>

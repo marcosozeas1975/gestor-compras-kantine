@@ -33,7 +33,7 @@ create table if not exists public.profiles (
   name text not null default '',
   email text not null default '',
   role text not null default 'manager'
-    check (role in ('admin', 'manager')),
+    check (role in ('admin', 'manager', 'coordinator')),
   is_active boolean not null default true,
   must_change_password boolean not null default true,
   created_at timestamptz not null default now(),
@@ -43,6 +43,11 @@ create table if not exists public.profiles (
 
 create unique index if not exists profiles_email_lower_unique
   on public.profiles (lower(email));
+
+-- Permite o perfil operacional "coordinator" também em bases já criadas.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('admin', 'manager', 'coordinator'));
 
 -- ------------------------------------------------------------
 -- 2) Configurações gerais da ferramenta
@@ -353,7 +358,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select coalesce((select public.current_profile_role() in ('admin', 'manager')), false);
+  select coalesce((select public.current_profile_role() in ('admin', 'manager', 'coordinator')), false);
 $$;
 
 revoke all on function public.current_profile_role() from public;
@@ -377,7 +382,7 @@ declare
 begin
   requested_role := case
     when lower(coalesce(new.email, '')) = 'contato@mogsis.com.br' then 'admin'
-    when new.raw_app_meta_data ->> 'role' in ('admin', 'manager')
+    when new.raw_app_meta_data ->> 'role' in ('admin', 'manager', 'coordinator')
       then new.raw_app_meta_data ->> 'role'
     else 'manager'
   end;

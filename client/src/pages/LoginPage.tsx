@@ -40,7 +40,7 @@ export default function LoginPage() {
   // Redireciona se já estiver autenticado e sem pendência de troca
   React.useEffect(() => {
     if (isAuthenticated && user && !user.mustChangePassword) {
-      if (user.role === 'manager') {
+      if (user.role !== 'admin') {
         setLocation('/gerente');
       } else {
         setLocation('/');
@@ -71,7 +71,7 @@ export default function LoginPage() {
         toast.warning('Primeiro acesso detectado. Por segurança, defina uma nova senha.');
       } else {
         toast.success('Login efetuado com sucesso!');
-        setLocation(res.role === 'manager' ? '/gerente' : '/');
+        setLocation(res.role !== 'admin' ? '/gerente' : '/');
       }
     } catch (err) {
       console.error(err);
@@ -107,7 +107,7 @@ export default function LoginPage() {
 
       toast.success('Senha atualizada com sucesso! Acesso liberado.');
       setNeedsNewPassword(false);
-      setLocation(user?.role === 'manager' ? '/gerente' : '/');
+      setLocation(user?.role !== 'admin' ? '/gerente' : '/');
     } catch (err) {
       console.error(err);
       toast.error('Falha ao atualizar senha.');

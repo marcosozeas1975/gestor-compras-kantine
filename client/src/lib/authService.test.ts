@@ -93,6 +93,17 @@ describe('authService local adapter', () => {
     expect((await authenticateUser('mariana@kantine.com.br', '123456')).mustChangePassword).toBe(true);
   });
 
+  it('cadastra coordenador com os mesmos requisitos de acesso operacional', () => {
+    const created = createUser({
+      name: 'Coordenador Teste',
+      email: 'coordenador@kantine.com.br',
+      role: 'coordinator'
+    });
+
+    expect(created.success).toBe(true);
+    expect(created.user).toMatchObject({ role: 'coordinator', mustChangePassword: true });
+  });
+
   it('permite gerir status e perfil, mas protege o administrador principal', () => {
     const created = createUser({
       name: 'João Compras',

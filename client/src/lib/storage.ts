@@ -3,6 +3,7 @@ import {
   PendingProductSuggestion,
   Product,
   ProductSuggestionExport,
+  PurchaseHistoryEntry,
   PurchaseOrderRecord,
   PurchaseOrderSource,
   QuoteHistoryEntry,
@@ -334,22 +335,30 @@ export function saveQuoteResponse(
   };
 }
 
+export function sortPurchaseHistory(entries: PurchaseHistoryEntry[]): PurchaseHistoryEntry[] {
+  return [...entries].sort((left, right) => {
+    const dateOrder = right.date.localeCompare(left.date);
+    return dateOrder !== 0 ? dateOrder : right.id.localeCompare(left.id);
+  });
+}
+
 export function getLastPurchase(product: Product) {
   if (!product.history || product.history.length === 0) return null;
-  const validHistory = product.history.filter((entry) =>
+  const orderedHistory = sortPurchaseHistory(product.history);
+  const validHistory = orderedHistory.filter((entry) =>
     (entry.quantityBought === undefined || entry.quantityBought > 0) &&
     (entry.pricePaid === undefined || entry.pricePaid >= 0)
   );
-  return validHistory[validHistory.length - 1] || product.history[product.history.length - 1];
+  return validHistory[0] || orderedHistory[0];
 }
 
 export function getPreviousPurchase(product: Product) {
   if (!product.history || product.history.length < 2) return null;
-  const validHistory = product.history.filter((entry) =>
+  const validHistory = sortPurchaseHistory(product.history).filter((entry) =>
     (entry.quantityBought === undefined || entry.quantityBought > 0) &&
     (entry.pricePaid === undefined || entry.pricePaid >= 0)
   );
-  return validHistory.length > 1 ? validHistory[validHistory.length - 2] : null;
+  return validHistory.length > 1 ? validHistory[1] : null;
 }
 
 export function calculatePriceChange(currentPrice?: number, lastPrice?: number): {

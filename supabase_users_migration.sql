@@ -13,7 +13,7 @@ create table if not exists public.users (
   name text not null default '',
   email text not null default '',
   role text not null default 'manager'
-    check (role in ('admin', 'manager')),
+    check (role in ('admin', 'manager', 'coordinator')),
   is_active boolean not null default true,
   must_change_password boolean not null default true,
   created_at timestamptz not null default now(),
@@ -23,6 +23,14 @@ create table if not exists public.users (
 
 create unique index if not exists users_email_lower_unique
   on public.users (lower(email));
+
+-- Compatibilidade para a tabela já criada com apenas admin/manager.
+alter table public.users drop constraint if exists users_role_check;
+alter table public.users add constraint users_role_check
+  check (role in ('admin', 'manager', 'coordinator'));
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('admin', 'manager', 'coordinator'));
 
 -- Migra perfis já existentes sem apagar nada.
 insert into public.users (id, name, email, role, is_active, must_change_password, created_at, updated_at, last_login_at)
@@ -120,7 +128,7 @@ declare
 begin
   requested_role := case
     when lower(coalesce(new.email, '')) = 'contato@mogsis.com.br' then 'admin'
-    when new.raw_app_meta_data ->> 'role' in ('admin', 'manager') then new.raw_app_meta_data ->> 'role'
+    when new.raw_app_meta_data ->> 'role' in ('admin', 'manager', 'coordinator') then new.raw_app_meta_data ->> 'role'
     else 'manager'
   end;
   requested_name := coalesce(new.raw_user_meta_data ->> 'name', new.raw_user_meta_data ->> 'full_name', '');

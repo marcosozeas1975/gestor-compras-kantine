@@ -40,7 +40,7 @@ export const CLOUD_REALTIME_TABLES = [
 export type CloudRealtimeTable = typeof CLOUD_REALTIME_TABLES[number];
 
 let cloudSyncUserId: string | null = null;
-let cloudSyncRole: 'admin' | 'manager' = 'manager';
+let cloudSyncRole: 'admin' | 'manager' | 'coordinator' = 'manager';
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingDatabase: AppDatabase | null = null;
 let syncInFlight = false;
@@ -107,7 +107,7 @@ async function deleteByIdsNotIn(
   }
 }
 
-export function enableCloudDatabaseSync(userId: string, role: 'admin' | 'manager'): void {
+export function enableCloudDatabaseSync(userId: string, role: 'admin' | 'manager' | 'coordinator'): void {
   cloudSyncUserId = userId;
   cloudSyncRole = role;
 }
@@ -553,7 +553,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
 export async function saveDatabaseToSupabase(
   database: AppDatabase,
   userId: string,
-  role: 'admin' | 'manager' = 'admin'
+  role: 'admin' | 'manager' | 'coordinator' = 'admin'
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
