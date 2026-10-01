@@ -1930,9 +1930,9 @@ export default function Home() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-xs">
         <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-xl shadow-xs flex items-center justify-center ${appSettings.logoUrl ? 'bg-white border border-slate-200' : 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white'}`}>
+            <div className={`p-2 rounded-xl shadow-xs flex items-center justify-center overflow-hidden ${appSettings.logoUrl ? 'bg-white border border-slate-200' : 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white'}`}>
               {appSettings.logoUrl ? (
-                <img src={appSettings.logoUrl} alt="Logo Kantine" className="w-5 h-5 object-contain rounded" />
+                <img src={appSettings.logoUrl} alt="Logo Kantine" className="w-5 h-5 object-contain rounded scale-150" />
               ) : (
                 <Building2 className="w-5 h-5" />
               )}
