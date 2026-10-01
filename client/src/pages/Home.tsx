@@ -159,6 +159,7 @@ function normalizeSupplierImportKey(value: string): string {
 export default function Home() {
   const { user, isAdmin, logout, isCloudAuth } = useAuth();
   const appSettings = useMemo(() => getAppSettings(), []);
+  const currentBuyerName = user?.name?.trim() || user?.email?.trim() || 'contato@mogsis.com.br';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
@@ -238,7 +239,7 @@ export default function Home() {
   const [buyerOptions, setBuyerOptions] = useState<BuyerOption[]>(() =>
     getUsers().filter((buyer) => buyer.isActive).map((buyer) => ({
       id: buyer.id,
-      name: buyer.name,
+      name: buyer.name?.trim() || buyer.email,
       email: buyer.email,
       role: buyer.role
     }))
@@ -531,7 +532,7 @@ export default function Home() {
       currentPrice: last?.pricePaid,
       supplierId: getSupplierIdsForProduct(db, product.id)[0] || '',
       buyerId: user?.id,
-      buyerName: user?.name,
+      buyerName: currentBuyerName,
       notes: ''
     };
     setCurrentOrder((prev) => ({
@@ -584,7 +585,7 @@ export default function Home() {
       currentPrice: price,
       supplierId: weeklyItemSupplierId,
       buyerId: user?.id,
-      buyerName: user?.name,
+      buyerName: currentBuyerName,
       notes: weeklyItemNotes.trim()
     };
     setCurrentOrder((previous) => ({ ...previous, items: [...previous.items, newItem] }));
@@ -633,7 +634,7 @@ export default function Home() {
       currentPrice: price,
       supplierId: manualPurchaseSupplierId,
       buyerId: user?.id,
-      buyerName: user?.name,
+      buyerName: currentBuyerName,
       notes: manualPurchaseNotes.trim()
     };
     setManualPurchaseItems((previous) => {
@@ -670,7 +671,7 @@ export default function Home() {
         return {
           ...item,
           buyerId: item.buyerId || user?.id,
-          buyerName: item.buyerName || selectedBuyer?.name || user?.name
+          buyerName: item.buyerName || selectedBuyer?.name || currentBuyerName
         };
       });
       const { db: purchaseDb, purchaseOrder } = recordFinalPurchase(db, {
@@ -2108,7 +2109,7 @@ export default function Home() {
                     <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
                       Demanda compartilhada online
                     </span>
-                    <CardTitle className="text-base text-slate-900 mt-2">A gerente já está preenchendo esta semana</CardTitle>
+                    <CardTitle className="text-base text-slate-900 mt-2">A demanda já está sendo preenchida</CardTitle>
                     <CardDescription className="text-xs text-slate-600">
                       Cada item marcado na visão da gerente aparece automaticamente nesta lista. Não é necessário baixar, enviar ou carregar arquivos.
                     </CardDescription>
@@ -3494,7 +3495,7 @@ export default function Home() {
                     <span className="font-semibold text-slate-800">{item.productName}</span>
                     <span className="whitespace-nowrap text-right text-slate-600">
                       <span className="block">{item.desiredQuantity} {item.unit} • {item.currentPrice !== undefined ? `R$ ${item.currentPrice.toFixed(2)}` : 'sem preço'}</span>
-                      <span className="block text-[10px] text-blue-700">Comprador: {item.buyerName || buyerOptions.find((buyer) => buyer.id === item.buyerId)?.name || (item.buyerId ? 'Usuário' : user?.name || 'será definido')}</span>
+                      <span className="block text-[10px] text-blue-700">Comprador: {item.buyerName || buyerOptions.find((buyer) => buyer.id === item.buyerId)?.name || currentBuyerName}</span>
                     </span>
                   </div>
                 ))}

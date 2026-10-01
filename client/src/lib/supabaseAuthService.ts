@@ -3,10 +3,11 @@ import { getSupabaseClient } from './supabaseClient';
 
 function profileToUser(profile: Record<string, unknown>, authUser: { id: string; email?: string | null; created_at?: string }): Omit<AppUser, 'passwordHash'> {
   const now = new Date().toISOString();
+  const email = String(profile.email || authUser.email || '').toLowerCase();
   return {
     id: String(profile.id || authUser.id),
-    name: String(profile.name || authUser.email || ''),
-    email: String(profile.email || authUser.email || '').toLowerCase(),
+    name: String(profile.name || email),
+    email,
     role: profile.role === 'admin' ? 'admin' : profile.role === 'coordinator' ? 'coordinator' : 'manager',
     isActive: profile.is_active !== false,
     mustChangePassword: profile.must_change_password !== false,

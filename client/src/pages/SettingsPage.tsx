@@ -49,7 +49,7 @@ import {
 type ManagedUser = Omit<AppUser, 'passwordHash'>;
 
 export default function SettingsPage() {
-  const { user, isAdmin, isCloudAuth, logout } = useAuth();
+  const { user, isAdmin, isCloudAuth, logout, refreshSession } = useAuth();
   const [, setLocation] = useLocation();
 
   const [usersList, setUsersList] = useState<ManagedUser[]>([]);
@@ -159,6 +159,7 @@ export default function SettingsPage() {
 
     const roleLabel = editUserRole === 'coordinator' ? 'Coordenador' : editUserRole === 'manager' ? 'Gerente' : 'Administrador';
     toast.success(`Dados de ${name} atualizados. Perfil: ${roleLabel}.`);
+    if (user?.id === editTargetUser.id) await refreshSession();
     setEditTargetUser(null);
     void refreshUsersList();
   };

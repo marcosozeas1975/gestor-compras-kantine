@@ -17,10 +17,11 @@ type InvokePayload = {
 function toAppUser(row: Record<string, unknown>): PublicUser {
   const isActive = row.isActive !== undefined ? row.isActive : row.is_active;
   const mustChangePassword = row.mustChangePassword !== undefined ? row.mustChangePassword : row.must_change_password;
+  const email = String(row.email || '').toLowerCase();
   return {
     id: String(row.id),
-    name: String(row.name || ''),
-    email: String(row.email || '').toLowerCase(),
+    name: String(row.name || email),
+    email,
     role: row.role === 'admin' ? 'admin' : row.role === 'coordinator' ? 'coordinator' : 'manager',
     isActive: isActive !== false,
     mustChangePassword: mustChangePassword !== false,
@@ -141,14 +142,17 @@ export async function listActiveSupabaseBuyers(): Promise<{ success: boolean; bu
   const { data, error } = await client.rpc('list_active_buyers');
   if (error) return { success: false, error: error.message || 'Não foi possível carregar os compradores.' };
   return {
-    success: true,
-    buyers: Array.isArray(data)
-      ? (data as Array<Record<string, unknown>>).map((row) => ({
-          id: String(row.id),
-          name: String(row.name || ''),
-          email: String(row.email || '').toLowerCase(),
-          role: row.role === 'admin' ? 'admin' : row.role === 'coordinator' ? 'coordinator' : 'manager'
-        }))
+      success: true,
+      buyers: Array.isArray(data)
+      ? (data as Array<Record<string, unknown>>).map((row) => {
+          const email = String(row.email || '').toLowerCase();
+          return {
+            id: String(row.id),
+            name: String(row.name || email),
+            email,
+            role: row.role === 'admin' ? 'admin' : row.role === 'coordinator' ? 'coordinator' : 'manager'
+          };
+        })
       : []
   };
 }
