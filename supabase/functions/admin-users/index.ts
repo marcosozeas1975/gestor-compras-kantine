@@ -150,6 +150,9 @@ Deno.serve(async (request) => {
       if (targetEmail === 'contato@mogsis.com.br' && payload.isActive === false) {
         return json({ error: 'O administrador principal não pode ser inativado.' }, 400);
       }
+      if (targetEmail === 'contato@mogsis.com.br' && payload.role !== undefined && normalizeRole(payload.role) !== 'admin') {
+        return json({ error: 'O administrador principal não pode deixar de ser Administrador.' }, 400);
+      }
       const patch: Record<string, unknown> = {};
       if (payload.name !== undefined) patch.name = String(payload.name).trim();
       if (payload.role !== undefined) patch.role = normalizeRole(payload.role);
@@ -161,6 +164,15 @@ Deno.serve(async (request) => {
       if (authUpdateError) throw authUpdateError;
       const { data: updated, error: updateError } = await adminClient.from('users').update(patch).eq('id', userId).select('*').single();
       if (updateError) throw updateError;
+      // Mantém o perfil legado coerente para instalações que ainda consultam
+      // public.profiles durante a transição para public.users.
+      if (Object.keys(patch).length > 0) {
+        const { error: profileUpdateError } = await adminClient
+          .from('profiles')
+          .update(patch)
+          .eq('id', userId);
+        if (profileUpdateError) throw profileUpdateError;
+      }
       return json({ user: toPublicUser(updated as Record<string, unknown>) });
     }
 

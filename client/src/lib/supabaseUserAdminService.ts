@@ -37,6 +37,27 @@ async function invoke(payload: InvokePayload): Promise<{ data?: Record<string, u
   return { data: data as Record<string, unknown> };
 }
 
+async function updateUserThroughRls(
+  userId: string,
+  payload: Partial<Pick<PublicUser, 'name' | 'role' | 'isActive'>>
+): Promise<{ success: boolean; user?: PublicUser; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) return { success: false, error: 'Supabase não está configurado.' };
+  const patch: Record<string, unknown> = {};
+  if (payload.name !== undefined) patch.name = payload.name.trim();
+  if (payload.role !== undefined) patch.role = payload.role;
+  if (payload.isActive !== undefined) patch.is_active = payload.isActive;
+
+  const { data, error } = await client.from('users').update(patch).eq('id', userId).select('*').maybeSingle();
+  if (error) return { success: false, error: error.message };
+  if (!data) return { success: false, error: 'O usuário não foi encontrado para atualização.' };
+
+  const { error: legacyError } = await client.from('profiles').update(patch).eq('id', userId);
+  if (legacyError) return { success: false, error: `public.users foi atualizado, mas public.profiles falhou: ${legacyError.message}` };
+
+  return { success: true, user: toAppUser(data as Record<string, unknown>) };
+}
+
 export async function listSupabaseUsers(): Promise<{ success: boolean; users?: PublicUser[]; error?: string }> {
   const result = await invoke({ action: 'list' });
   if (result.error) return { success: false, error: result.error };
@@ -56,8 +77,36 @@ export async function createSupabaseUser(payload: { name: string; email: string;
 
 export async function updateSupabaseUser(userId: string, payload: Partial<Pick<PublicUser, 'name' | 'role' | 'isActive'>>): Promise<{ success: boolean; user?: PublicUser; error?: string }> {
   const result = await invoke({ action: 'update', userId, ...payload });
-  if (result.error) return { success: false, error: result.error };
-  return { success: true, user: result.data?.user ? toAppUser(result.data.user as Record<string, unknown>) : undefined };
+  if (result.error) {
+    const fallback = await updateUserThroughRls(userId, payload);
+    return fallback.success ? fallback : { success: false, error: result.error };
+  }
+  const returnedUser = result.data?.user ? toAppUser(result.data.user as Record<string, unknown>) : undefined;
+  const client = getSupabaseClient();
+  if (client) {
+    const { data: persistedRow, error: persistedError } = await client
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+    if (persistedError) return { success: false, error: `A alteração foi enviada, mas não foi possível confirmá-la no banco: ${persistedError.message}` };
+    if (!persistedRow) return { success: false, error: 'A alteração foi enviada, mas o usuário não foi encontrado para confirmação.' };
+    const persistedUser = toAppUser(persistedRow as Record<string, unknown>);
+    if (payload.role !== undefined && persistedUser.role !== payload.role) {
+      const fallback = await updateUserThroughRls(userId, payload);
+      return fallback.success
+        ? fallback
+        : { success: false, error: `O banco ainda retornou o perfil \"${persistedUser.role}\". Publique a versão atualizada da Edge Function admin-users no Supabase e execute a migração de usuários para aceitar coordinator.` };
+    }
+    if (payload.name !== undefined && persistedUser.name !== payload.name.trim()) {
+      const fallback = await updateUserThroughRls(userId, payload);
+      return fallback.success
+        ? fallback
+        : { success: false, error: 'O banco não confirmou o novo nome do usuário. Publique a Edge Function atualizada e tente novamente.' };
+    }
+    return { success: true, user: persistedUser };
+  }
+  return { success: true, user: returnedUser };
 }
 
 export async function resetSupabaseUserPassword(userId: string): Promise<{ success: boolean; error?: string }> {
