@@ -601,6 +601,41 @@ export function isWeeklyOrderItemSelected(item: {
   return (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || Boolean(item.notes?.trim());
 }
 
+/**
+ * Mescla snapshots da demanda sem perder identidades adicionadas localmente.
+ * Isso mantém o requisitante visível enquanto uma base Supabase antiga ainda
+ * não possui as colunas requester_* e também evita apagar nomes já carregados.
+ */
+export function mergeWeeklyDemandSnapshots(
+  primary?: AppDatabase['weeklyDemand'],
+  fallback?: AppDatabase['weeklyDemand']
+): AppDatabase['weeklyDemand'] | undefined {
+  if (!primary) return fallback;
+  if (!fallback) return primary;
+
+  const primaryTime = Date.parse(primary.updatedAt || '') || 0;
+  const fallbackTime = Date.parse(fallback.updatedAt || '') || 0;
+  const newer = primaryTime >= fallbackTime ? primary : fallback;
+  const older = newer === primary ? fallback : primary;
+  const olderItems = new Map(older.items.map((item) => [item.productId, item]));
+
+  return {
+    ...newer,
+    items: newer.items.map((item) => {
+      const previous = olderItems.get(item.productId);
+      if (!previous) return item;
+      return {
+        ...previous,
+        ...item,
+        requesterId: item.requesterId || previous.requesterId,
+        requesterName: item.requesterName || previous.requesterName,
+        buyerId: item.buyerId || previous.buyerId,
+        buyerName: item.buyerName || previous.buyerName
+      };
+    })
+  };
+}
+
 // Formata texto linear pronto para WhatsApp, com a categoria em uma coluna própria.
 export function formatManagerOrderForWhatsApp(exportData: WeeklyOrderExport): string {
   const selectedItems = exportData.items.filter(isWeeklyOrderItemSelected);

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
-import { getDatabase, generateManagerCatalog, isWeeklyOrderItemSelected, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
+import { getDatabase, generateManagerCatalog, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
 import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
@@ -63,10 +63,11 @@ export default function ManagerChecklist() {
         );
         if (remoteHasData) {
           const localDb = getDatabase();
+          const mergedWeeklyDemand = mergeWeeklyDemandSnapshots(remote.weeklyDemand, localDb.weeklyDemand);
           const onlineDb = {
             ...localDb,
             ...remote,
-            weeklyDemand: remote.weeklyDemand || localDb.weeklyDemand,
+            weeklyDemand: mergedWeeklyDemand,
             archivedSuppliers: remote.archivedSuppliers || [],
             categories: remote.categories || localDb.categories
           };
@@ -79,13 +80,8 @@ export default function ManagerChecklist() {
           } catch {
             persistedItems = [];
           }
-          const remoteItems = remote.weeklyDemand?.items || [];
-          const localItems = localDb.weeklyDemand?.items || [];
-          const sourceItems = remoteItems.length > 0
-            ? remoteItems
-            : localItems.length > 0
-              ? localItems
-              : persistedItems;
+          const remoteItems = mergedWeeklyDemand?.items || [];
+          const sourceItems = remoteItems.length > 0 ? remoteItems : persistedItems;
           const demandItems = new Map(sourceItems.map((item) => [item.productId, item]));
           const onlineCatalog: WeeklyOrderExport = {
             ...baseCatalog,
@@ -122,10 +118,11 @@ export default function ManagerChecklist() {
         const remote = await loadDatabaseFromSupabase();
         if (cancelled || !remote) return;
         const localDb = getDatabase();
+        const mergedWeeklyDemand = mergeWeeklyDemandSnapshots(remote.weeklyDemand, localDb.weeklyDemand);
         const onlineDb = {
           ...localDb,
           ...remote,
-          weeklyDemand: remote.weeklyDemand || localDb.weeklyDemand,
+          weeklyDemand: mergedWeeklyDemand,
           archivedSuppliers: remote.archivedSuppliers || [],
           categories: remote.categories || localDb.categories
         };

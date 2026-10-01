@@ -28,6 +28,7 @@ import {
   DEFAULT_CATEGORIES,
   getSupplierIdsForProduct,
   normalizeDatabase,
+  mergeWeeklyDemandSnapshots,
   createSuggestionExport,
   createQuoteRequest,
   saveQuoteResponse,
@@ -374,9 +375,8 @@ export default function Home() {
             updatedAt: new Date().toISOString(),
             items: currentOrder.items
           } : localDb.weeklyDemand;
-          const weeklyDemand = remoteItems.length > 0
-            ? remote.weeklyDemand
-            : (localItems.length > 0 ? localDb.weeklyDemand : (pendingLocalDemand || remote.weeklyDemand));
+          const localDemand = localItems.length > 0 ? localDb.weeklyDemand : pendingLocalDemand;
+          const weeklyDemand = mergeWeeklyDemandSnapshots(remote.weeklyDemand, localDemand);
           const onlineDb = normalizeDatabase({
             ...localDb,
             ...remote,

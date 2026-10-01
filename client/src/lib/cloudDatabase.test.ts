@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { isWeeklyOrderItemSelected, normalizeDatabase, recordFinalPurchase, sortPurchaseHistory } from './storage';
+import { isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, sortPurchaseHistory } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -145,5 +145,33 @@ describe('cloudDatabase mapping & normalization', () => {
     ]);
 
     expect(ordered.map((entry) => entry.id)).toEqual(['new', 'middle', 'old']);
+  });
+
+  it('preserva o requisitante local quando o snapshot remoto ainda não tem a coluna', () => {
+    const remote: AppDatabase['weeklyDemand'] = {
+      id: 'weekly_demand_active',
+      orderDate: '2026-10-01',
+      title: 'Pedido da Semana',
+      status: 'draft',
+      updatedAt: '2026-10-01T12:00:00.000Z',
+      items: [{
+        productId: 'prod_test_1',
+        productName: 'Produto Teste',
+        category: 'Limpeza',
+        unit: 'UN',
+        selected: true,
+        desiredQuantity: 4
+      }]
+    };
+    const local: AppDatabase['weeklyDemand'] = {
+      ...remote,
+      updatedAt: '2026-10-01T11:59:00.000Z',
+      items: [{ ...remote.items[0], requesterId: 'requester_test_1', requesterName: 'Marcos' }]
+    };
+
+    expect(mergeWeeklyDemandSnapshots(remote, local)?.items[0]).toMatchObject({
+      requesterId: 'requester_test_1',
+      requesterName: 'Marcos'
+    });
   });
 });
