@@ -3,7 +3,7 @@ import { AppSettings, AppUser, AuthSession, UserRole } from '../types/auth';
 const USERS_STORAGE_KEY = 'kantine_app_users_v1';
 const SESSION_STORAGE_KEY = 'kantine_auth_session_v1';
 const SETTINGS_STORAGE_KEY = 'kantine_app_settings_v1';
-export const DEFAULT_LOGO_URL = '/manus-storage/logo-kantine_806d9614.png';
+export const DEFAULT_LOGO_URL = '/manus-storage/logo-kantine_f9c50c7c.png';
 
 // Senha inicial padrão solicitada: 123456
 export const INITIAL_DEFAULT_PASSWORD = '123456';
