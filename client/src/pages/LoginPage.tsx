@@ -125,7 +125,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md relative z-10 space-y-6">
         {/* Identidade Visual / Cabeçalho */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center p-3.5 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl shadow-xl shadow-blue-900/30 ring-1 ring-white/20">
+          <div className={`inline-flex items-center justify-center p-3.5 rounded-2xl shadow-xl shadow-blue-900/30 ring-1 ring-white/20 ${settings.logoUrl ? 'bg-white' : 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white'}`}>
             {settings.logoUrl ? (
               <img src={settings.logoUrl} alt="Logo" className="w-8 h-8 object-contain rounded-lg" />
             ) : (

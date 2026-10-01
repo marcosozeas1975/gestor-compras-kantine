@@ -48,7 +48,7 @@ from public.profiles p
 on conflict (id) do update set
   name = excluded.name,
   email = excluded.email,
-  role = excluded.role,
+  -- public.users é a fonte oficial após a migração; não reverta sua role.
   is_active = excluded.is_active,
   must_change_password = excluded.must_change_password,
   updated_at = excluded.updated_at,

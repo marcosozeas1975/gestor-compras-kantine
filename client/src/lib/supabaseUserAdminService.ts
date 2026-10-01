@@ -93,7 +93,9 @@ export async function updateSupabaseUser(userId: string, payload: Partial<Pick<P
   const result = await invoke({ action: 'update', userId, ...payload });
   if (result.error) {
     const fallback = await updateUserThroughRls(userId, payload);
-    return fallback.success ? fallback : { success: false, error: result.error };
+    return fallback.success
+      ? fallback
+      : { success: false, error: `${result.error} Fallback direto no banco também falhou: ${fallback.error || 'erro desconhecido'}` };
   }
   const returnedUser = result.data?.user ? toAppUser(result.data.user as Record<string, unknown>) : undefined;
   const client = getSupabaseClient();
@@ -110,13 +112,13 @@ export async function updateSupabaseUser(userId: string, payload: Partial<Pick<P
       const fallback = await updateUserThroughRls(userId, payload);
       return fallback.success
         ? fallback
-        : { success: false, error: `O banco ainda retornou o perfil \"${persistedUser.role}\". Publique a versão atualizada da Edge Function admin-users no Supabase e execute a migração de usuários para aceitar coordinator.` };
+        : { success: false, error: `O banco ainda retornou o perfil \"${persistedUser.role}\". Fallback direto no banco também falhou: ${fallback.error || 'erro desconhecido'}. Execute a migração de usuários para aceitar coordinator e publique a Edge Function atualizada.` };
     }
     if (payload.name !== undefined && persistedUser.name !== payload.name.trim()) {
       const fallback = await updateUserThroughRls(userId, payload);
       return fallback.success
         ? fallback
-        : { success: false, error: 'O banco não confirmou o novo nome do usuário. Publique a Edge Function atualizada e tente novamente.' };
+        : { success: false, error: `O banco não confirmou o novo nome do usuário. Fallback direto no banco também falhou: ${fallback.error || 'erro desconhecido'}. Publique a Edge Function atualizada e tente novamente.` };
     }
     return { success: true, user: persistedUser };
   }
