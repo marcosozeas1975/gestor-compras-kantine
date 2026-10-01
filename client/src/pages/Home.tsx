@@ -17,6 +17,7 @@ import {
 import {
   getDatabase,
   saveDatabase,
+  saveDatabaseLocalOnly,
   getLastPurchase,
   getPreviousPurchase,
   calculatePriceChange,
@@ -35,7 +36,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { loadDatabaseFromSupabase } from '../lib/cloudDatabase';
+import { loadDatabaseFromSupabase, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -242,6 +243,7 @@ export default function Home() {
     }))
   );
   const cloudDemandHydratedRef = useRef(!isCloudAuth);
+  const suppressDemandPersistenceRef = useRef(false);
 
   // Salva pedido em andamento no sessionStorage
   useEffect(() => {
@@ -259,6 +261,10 @@ export default function Home() {
 
   useEffect(() => {
     if (isCloudAuth && !cloudDemandHydratedRef.current) return;
+    if (suppressDemandPersistenceRef.current) {
+      suppressDemandPersistenceRef.current = false;
+      return;
+    }
     const base = getDatabase();
     const nextDb = normalizeDatabase({
       ...base,
@@ -352,6 +358,7 @@ export default function Home() {
           setDb(onlineDb);
           if (onlineDb.weeklyDemand) {
             cloudDemandHydratedRef.current = true;
+            suppressDemandPersistenceRef.current = true;
             setCurrentOrder({
               date: onlineDb.weeklyDemand.orderDate,
               items: onlineDb.weeklyDemand.items
@@ -359,7 +366,7 @@ export default function Home() {
           } else {
             cloudDemandHydratedRef.current = true;
           }
-          saveDatabase(onlineDb);
+          saveDatabaseLocalOnly(onlineDb);
           toast.success('Dados online carregados do Supabase.');
         } else {
           // Primeiro acesso a um projeto vazio: envia o banco local como carga inicial.
@@ -379,6 +386,33 @@ export default function Home() {
       });
     return () => { cancelled = true; };
   }, [isCloudAuth, user?.id]);
+
+  useEffect(() => {
+    if (!isCloudAuth || !user?.id || isCloudLoading) return;
+    let cancelled = false;
+    const unsubscribe = subscribeToCloudDatabaseChanges(async () => {
+      try {
+        const remote = await loadDatabaseFromSupabase();
+        if (cancelled || !remote) return;
+        const onlineDb = normalizeDatabase({ ...getDatabase(), ...remote });
+        saveDatabaseLocalOnly(onlineDb);
+        setDb(onlineDb);
+        if (onlineDb.weeklyDemand) {
+          suppressDemandPersistenceRef.current = true;
+          setCurrentOrder({
+            date: onlineDb.weeklyDemand.orderDate,
+            items: onlineDb.weeklyDemand.items
+          });
+        }
+      } catch (error) {
+        if (!cancelled) console.error('[Supabase] Falha ao atualizar dados em tempo real:', error);
+      }
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isCloudAuth, user?.id, isCloudLoading]);
 
   const newProductMatches = useMemo(
     () => findSimilarProductReferences(newProductName, db.products, HISTORICAL_PRODUCT_REFERENCES),

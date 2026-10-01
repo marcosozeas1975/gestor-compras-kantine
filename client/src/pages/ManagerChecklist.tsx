@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppDatabase, PendingProductSuggestion, UnitOfMeasure, WeeklyOrderExport } from '../types';
-import { getDatabase, generateManagerCatalog, saveDatabase } from '../lib/storage';
-import { loadDatabaseFromSupabase } from '../lib/cloudDatabase';
+import { getDatabase, generateManagerCatalog, saveDatabase, saveDatabaseLocalOnly } from '../lib/storage';
+import { loadDatabaseFromSupabase, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
@@ -34,6 +34,8 @@ export default function ManagerChecklist() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedOnly, setSelectedOnly] = useState<boolean>(false);
   const cloudDemandHydratedRef = useRef(!isCloudAuth);
+  const suppressDemandPersistenceRef = useRef(false);
+  const [isCloudReady, setIsCloudReady] = useState(!isCloudAuth);
 
   const [isSuggestionModalOpen, setIsSuggestionModalOpen] = useState(false);
   const [suggestionName, setSuggestionName] = useState('');
@@ -80,16 +82,61 @@ export default function ManagerChecklist() {
             })
           };
           cloudDemandHydratedRef.current = true;
+          suppressDemandPersistenceRef.current = true;
           sessionStorage.setItem('active_manager_catalog', JSON.stringify(onlineCatalog));
           setCatalog(onlineCatalog);
-          saveDatabase(onlineDb);
+          saveDatabaseLocalOnly(onlineDb);
         } else {
           cloudDemandHydratedRef.current = true;
         }
       })
-      .catch((error) => console.error('[Supabase] Falha ao carregar dados da gerente:', error));
+      .catch((error) => console.error('[Supabase] Falha ao carregar dados da gerente:', error))
+      .finally(() => {
+        if (!cancelled) setIsCloudReady(true);
+      });
     return () => { cancelled = true; };
   }, [isCloudAuth, user?.id]);
+
+  useEffect(() => {
+    if (!isCloudAuth || !user?.id || !isCloudReady) return;
+    let cancelled = false;
+    const unsubscribe = subscribeToCloudDatabaseChanges(async () => {
+      try {
+        const remote = await loadDatabaseFromSupabase();
+        if (cancelled || !remote) return;
+        const localDb = getDatabase();
+        const onlineDb = {
+          ...localDb,
+          ...remote,
+          archivedSuppliers: remote.archivedSuppliers || [],
+          categories: remote.categories || localDb.categories
+        };
+        const baseCatalog = generateManagerCatalog(onlineDb.products);
+        const demandItems = new Map((onlineDb.weeklyDemand?.items || []).map((item) => [item.productId, item]));
+        const onlineCatalog: WeeklyOrderExport = {
+          ...baseCatalog,
+          orderDate: onlineDb.weeklyDemand?.orderDate || baseCatalog.orderDate,
+          title: onlineDb.weeklyDemand?.title || baseCatalog.title,
+          items: baseCatalog.items.map((item) => {
+            const demandItem = demandItems.get(item.productId);
+            return demandItem
+              ? { ...item, ...demandItem, desiredQuantity: demandItem.desiredQuantity, notes: demandItem.notes || '' }
+              : item;
+          })
+        };
+        saveDatabaseLocalOnly(onlineDb);
+        setDb(onlineDb);
+        suppressDemandPersistenceRef.current = true;
+        setCatalog(onlineCatalog);
+      } catch (error) {
+        if (!cancelled) console.error('[Supabase] Falha ao atualizar a gerente em tempo real:', error);
+      }
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isCloudAuth, user?.id, isCloudReady]);
 
   // Inicializa o catálogo do banco atual. O sessionStorage só é reutilizado
   // quando corresponde exatamente à mesma base de produtos.
@@ -142,6 +189,10 @@ export default function ManagerChecklist() {
 
   useEffect(() => {
     if (!catalog || (isCloudAuth && !cloudDemandHydratedRef.current)) return;
+    if (suppressDemandPersistenceRef.current) {
+      suppressDemandPersistenceRef.current = false;
+      return;
+    }
     const selectedItems = catalog.items
       .filter((item) => (item.desiredQuantity !== undefined && item.desiredQuantity > 0) || Boolean(item.notes?.trim()))
       .map((item) => ({

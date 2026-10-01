@@ -249,6 +249,15 @@ export function saveDatabase(db: AppDatabase): void {
   }
 }
 
+/** Persiste um snapshot recebido do Supabase sem reenviá-lo de volta ao cloud. */
+export function saveDatabaseLocalOnly(db: AppDatabase): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  } catch (err) {
+    console.error('Erro ao salvar snapshot remoto no localStorage', err);
+  }
+}
+
 /** Remove um fornecedor do cadastro ativo sem apagar compras, cotações ou históricos antigos. */
 export function removeSupplierFromCatalog(
   db: AppDatabase,

@@ -18,6 +18,27 @@ import { getSupabaseClient } from './supabaseClient';
 const SYNC_DEBOUNCE_MS = 650;
 const BATCH_SIZE = 200;
 
+export const CLOUD_REALTIME_TABLES = [
+  'weekly_demands',
+  'weekly_demand_items',
+  'products',
+  'suppliers',
+  'supplier_product_links',
+  'pending_product_suggestions',
+  'pending_product_suggestion_suppliers',
+  'purchase_history',
+  'purchase_orders',
+  'purchase_order_items',
+  'quote_history',
+  'quote_requests',
+  'quote_request_items',
+  'quote_responses',
+  'quote_response_lines',
+  'selected_quote_lines'
+] as const;
+
+export type CloudRealtimeTable = typeof CLOUD_REALTIME_TABLES[number];
+
 let cloudSyncUserId: string | null = null;
 let cloudSyncRole: 'admin' | 'manager' = 'manager';
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -96,6 +117,53 @@ export function queueCloudDatabaseSync(database: AppDatabase): void {
     syncTimer = null;
     void flushCloudDatabaseSync();
   }, SYNC_DEBOUNCE_MS);
+}
+
+/**
+ * Escuta alterações colaborativas do Supabase e agrupa eventos próximos em
+ * uma única recarga do snapshot. Não aplicamos payloads parciais localmente:
+ * a recarga completa evita conflitos entre tabelas relacionadas.
+ */
+export function subscribeToCloudDatabaseChanges(
+  onChange: () => void | Promise<void>,
+  tables: readonly CloudRealtimeTable[] = CLOUD_REALTIME_TABLES,
+  debounceMs = 450
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || tables.length === 0) return () => undefined;
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+  const scheduleReload = () => {
+    if (disposed) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      if (!disposed) void onChange();
+    }, debounceMs);
+  };
+
+  const channelName = `kantine-cloud-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  let channel = client.channel(channelName);
+  tables.forEach((table) => {
+    channel = channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table },
+      scheduleReload
+    );
+  });
+  void channel.subscribe((status) => {
+    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      console.warn(`[Supabase] Realtime indisponível (${status}). A tela continuará com recarga manual.`);
+    }
+  });
+
+  return () => {
+    disposed = true;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    void client.removeChannel(channel);
+  };
 }
 
 export async function flushCloudDatabaseSync(): Promise<void> {
