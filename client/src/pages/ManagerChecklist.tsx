@@ -44,10 +44,21 @@ export default function ManagerChecklist() {
   const [suggestionCategory, setSuggestionCategory] = useState(db.categories[0] || 'Geral');
   const [suggestionUnit, setSuggestionUnit] = useState<UnitOfMeasure>('UN');
   const [suggestionSupplierIds, setSuggestionSupplierIds] = useState<string[]>([]);
+  const [suggestionSupplierSearch, setSuggestionSupplierSearch] = useState('');
   const suggestionMatches = useMemo(
     () => findSimilarProductReferences(suggestionName, db.products, HISTORICAL_PRODUCT_REFERENCES),
     [suggestionName, db.products]
   );
+  const filteredSuggestionSuppliers = useMemo(() => {
+    const query = suggestionSupplierSearch.trim().toLowerCase();
+    if (!query) return db.suppliers;
+    return db.suppliers.filter((supplier) => [
+      supplier.name,
+      supplier.contactName,
+      supplier.email,
+      supplier.phone
+    ].some((value) => value?.toLowerCase().includes(query)));
+  }, [db.suppliers, suggestionSupplierSearch]);
 
   useEffect(() => {
     if (!isCloudAuth || !user?.id) return;
@@ -225,8 +236,8 @@ export default function ManagerChecklist() {
         requestedQuantity: item.desiredQuantity,
         desiredQuantity: item.desiredQuantity,
         lastPurchasedQuantity: item.lastPurchasedQuantity,
-        requesterId: item.requesterId,
-        requesterName: item.requesterName,
+        requesterId: item.requesterId || user?.id,
+        requesterName: item.requesterName || (item.requesterId === user?.id || !item.requesterId ? requesterName : undefined),
         notes: item.notes || ''
       }));
     const base = getDatabase();
@@ -307,7 +318,12 @@ export default function ManagerChecklist() {
         ...prev,
         items: prev.items.map((it) => {
           if (it.productId === productId) {
-            return { ...it, desiredQuantity: isNaN(num as number) ? undefined : num };
+            return {
+              ...it,
+              desiredQuantity: isNaN(num as number) ? undefined : num,
+              requesterId: it.requesterId || user?.id,
+              requesterName: it.requesterName || requesterName
+            };
           }
           return it;
         })
@@ -322,7 +338,12 @@ export default function ManagerChecklist() {
         ...prev,
         items: prev.items.map((it) => {
           if (it.productId === productId) {
-            return { ...it, notes: val };
+            return {
+              ...it,
+              notes: val,
+              requesterId: isWeeklyOrderItemSelected(it) ? (it.requesterId || user?.id) : it.requesterId,
+              requesterName: isWeeklyOrderItemSelected(it) ? (it.requesterName || requesterName) : it.requesterName
+            };
           }
           return it;
         })
@@ -357,6 +378,7 @@ export default function ManagerChecklist() {
     setDb(newDb);
     setSuggestionName('');
     setSuggestionSupplierIds([]);
+    setSuggestionSupplierSearch('');
     setIsSuggestionModalOpen(false);
     toast.success('Sugestão salva online e já está disponível para aprovação.');
   };
@@ -660,7 +682,13 @@ export default function ManagerChecklist() {
         )}
       </main>
 
-      <Dialog open={isSuggestionModalOpen} onOpenChange={setIsSuggestionModalOpen}>
+      <Dialog
+        open={isSuggestionModalOpen}
+        onOpenChange={(open) => {
+          setIsSuggestionModalOpen(open);
+          if (!open) setSuggestionSupplierSearch('');
+        }}
+      >
         <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Sugerir novo produto</DialogTitle>
@@ -689,9 +717,21 @@ export default function ManagerChecklist() {
               </div>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedores que poderão cotar *</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2">
-                {db.suppliers.map((supplier) => (
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-slate-700">Fornecedores que poderão cotar *</label>
+                <span className="text-[10px] text-slate-500">{suggestionSupplierIds.length} selecionado(s)</span>
+              </div>
+              <div className="relative mb-2">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                <Input
+                  value={suggestionSupplierSearch}
+                  onChange={(event) => setSuggestionSupplierSearch(event.target.value)}
+                  placeholder="Pesquisar fornecedor por nome, contato ou telefone..."
+                  className="h-8 pl-8 text-xs bg-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-white p-2">
+                {filteredSuggestionSuppliers.map((supplier) => (
                   <label key={supplier.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <input
                       type="checkbox"
@@ -702,6 +742,9 @@ export default function ManagerChecklist() {
                     <span>{supplier.name}</span>
                   </label>
                 ))}
+                {filteredSuggestionSuppliers.length === 0 && (
+                  <p className="col-span-full px-2 py-3 text-xs text-slate-500">Nenhum fornecedor encontrado.</p>
+                )}
               </div>
               <p className="text-[11px] text-slate-500 mt-1">O produto só poderá compor uma lista depois da aprovação.</p>
             </div>

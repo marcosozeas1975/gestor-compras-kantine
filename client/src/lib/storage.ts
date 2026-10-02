@@ -638,6 +638,7 @@ export function mergeWeeklyDemandSnapshots(
       return {
         ...previous,
         ...item,
+        supplierId: item.supplierId || previous.supplierId,
         requesterId: item.requesterId || previous.requesterId,
         requesterName: item.requesterName || previous.requesterName,
         buyerId: item.buyerId || previous.buyerId,

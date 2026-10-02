@@ -166,12 +166,18 @@ describe('cloudDatabase mapping & normalization', () => {
     const local: AppDatabase['weeklyDemand'] = {
       ...remote,
       updatedAt: '2026-10-01T11:59:00.000Z',
-      items: [{ ...remote.items[0], requesterId: 'requester_test_1', requesterName: 'Marcos' }]
+      items: [{
+        ...remote.items[0],
+        supplierId: 'supplier_test_1',
+        requesterId: 'requester_test_1',
+        requesterName: 'Marcos'
+      }]
     };
 
     expect(mergeWeeklyDemandSnapshots(remote, local)?.items[0]).toMatchObject({
       requesterId: 'requester_test_1',
-      requesterName: 'Marcos'
+      requesterName: 'Marcos',
+      supplierId: 'supplier_test_1'
     });
     expect(demandNeedsIdentityRepair(remote, mergeWeeklyDemandSnapshots(remote, local))).toBe(true);
   });
