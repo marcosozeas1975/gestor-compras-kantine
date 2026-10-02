@@ -335,6 +335,19 @@ export function saveQuoteResponse(
   };
 }
 
+/** Remove somente um disparo de cotação que ainda não recebeu resposta. */
+export function deleteQuoteRequestWithoutResponse(
+  db: AppDatabase,
+  quoteRequestId: string
+): AppDatabase {
+  const request = db.quoteRequests.find((item) => item.id === quoteRequestId);
+  if (!request || request.response) return db;
+  return {
+    ...db,
+    quoteRequests: db.quoteRequests.filter((item) => item.id !== quoteRequestId)
+  };
+}
+
 export function sortPurchaseHistory(entries: PurchaseHistoryEntry[]): PurchaseHistoryEntry[] {
   return [...entries].sort((left, right) => {
     const dateOrder = right.date.localeCompare(left.date);

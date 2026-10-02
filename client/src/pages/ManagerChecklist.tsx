@@ -236,8 +236,8 @@ export default function ManagerChecklist() {
         requestedQuantity: item.desiredQuantity,
         desiredQuantity: item.desiredQuantity,
         lastPurchasedQuantity: item.lastPurchasedQuantity,
-        requesterId: item.requesterId || user?.id,
-        requesterName: item.requesterName || (item.requesterId === user?.id || !item.requesterId ? requesterName : undefined),
+        requesterId: item.requesterId,
+        requesterName: item.requesterName,
         notes: item.notes || ''
       }));
     const base = getDatabase();

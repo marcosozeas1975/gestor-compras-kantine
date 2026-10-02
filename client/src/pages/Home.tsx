@@ -33,6 +33,7 @@ import {
   createSuggestionExport,
   createQuoteRequest,
   saveQuoteResponse,
+  deleteQuoteRequestWithoutResponse,
   deletePurchaseOrder,
   removeSupplierFromCatalog
 } from '../lib/storage';
@@ -316,6 +317,7 @@ export default function Home() {
   const [reviewCategory, setReviewCategory] = useState(DEFAULT_CATEGORIES[0]);
   const [reviewUnit, setReviewUnit] = useState<UnitOfMeasure>('UN');
   const [reviewSupplierIds, setReviewSupplierIds] = useState<string[]>([]);
+  const [reviewSupplierSearch, setReviewSupplierSearch] = useState('');
 
   // Busca e filtros na aba de produtos
   const [productSearch, setProductSearch] = useState('');
@@ -492,6 +494,18 @@ export default function Home() {
       supplier.deliveryDeadline
     ].some((value) => value?.toLowerCase().includes(query)));
   }, [db.suppliers, supplierSearch]);
+
+  const reviewSupplierOptions = useMemo(() => {
+    const query = reviewSupplierSearch.trim().toLowerCase();
+    const selected = new Set(reviewSupplierIds);
+    return db.suppliers
+      .filter((supplier) => !query || [supplier.name, supplier.contactName, supplier.email, supplier.phone]
+        .some((value) => value?.toLowerCase().includes(query)))
+      .sort((left, right) => {
+        const selectedOrder = Number(selected.has(left.id)) - Number(selected.has(right.id));
+        return selectedOrder || left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' });
+      });
+  }, [db.suppliers, reviewSupplierIds, reviewSupplierSearch]);
 
   // Atualizar campo de preço cotado/pago de um item do pedido
   const handleUpdateOrderItemPrice = (productId: string, val: string) => {
@@ -707,8 +721,8 @@ export default function Home() {
         const selectedBuyer = item.buyerId ? buyerOptions.find((buyer) => buyer.id === item.buyerId) : undefined;
         return {
           ...item,
-          requesterId: item.requesterId || user?.id,
-          requesterName: item.requesterName || currentRequesterName,
+          requesterId: item.requesterId,
+          requesterName: item.requesterName,
           buyerId: item.buyerId || user?.id,
           buyerName: item.buyerName || selectedBuyer?.name || currentBuyerName
         };
@@ -1046,6 +1060,15 @@ export default function Home() {
     window.open(url, '_blank');
   };
 
+  const handleRemoveCurrentOrderItem = (item: WeeklyOrderSelectionItem) => {
+    if (!confirm(`Remover "${item.productName}" desta lista de compra?`)) return;
+    setCurrentOrder((previous) => ({
+      ...previous,
+      items: previous.items.filter((current) => current.productId !== item.productId)
+    }));
+    toast.info(`"${item.productName}" removido do Pedido da Semana.`);
+  };
+
   const openQuoteResponseModal = (quoteRequestId: string) => {
     const request = db.quoteRequests.find((quote) => quote.id === quoteRequestId);
     if (!request) return;
@@ -1195,6 +1218,19 @@ export default function Home() {
     setDb(newDb);
     setIsQuoteResponseModalOpen(false);
     toast.success(`Retorno de ${supplierMap.get(request.supplierId)?.name || 'fornecedor'} salvo para conferência.`);
+  };
+
+  const handleDeletePendingQuoteRequest = (request: QuoteRequestRecord) => {
+    if (request.response) {
+      toast.warning('Esta cotação já possui retorno e não pode ser excluída por esta ação.');
+      return;
+    }
+    const supplierName = supplierMap.get(request.supplierId)?.name || 'este fornecedor';
+    if (!confirm(`Excluir o disparo de cotação para ${supplierName} sem retorno?`)) return;
+    const newDb = deleteQuoteRequestWithoutResponse(db, request.id);
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.info(`Disparo para ${supplierName} excluído.`);
   };
 
   const handleUseQuoteForOrder = (request: QuoteRequestRecord, line: QuoteResponseLine) => {
@@ -1812,6 +1848,7 @@ export default function Home() {
     setReviewCategory(suggestion.category);
     setReviewUnit(suggestion.unit);
     setReviewSupplierIds(suggestion.supplierIds);
+    setReviewSupplierSearch('');
   };
 
   const handleApproveSuggestion = (e: React.FormEvent) => {
@@ -1846,6 +1883,7 @@ export default function Home() {
     saveDatabase(newDb);
     setDb(newDb);
     setReviewSuggestion(null);
+    setReviewSupplierSearch('');
     toast.success(`Produto "${product.name}" aprovado e incluído no catálogo.`);
   };
 
@@ -2633,18 +2671,31 @@ export default function Home() {
                           {/* Prévia da lista de itens */}
                           <div className="bg-slate-50 rounded-lg p-3 text-xs space-y-1.5 border border-slate-100 max-h-48 overflow-y-auto">
                             {items.map((it) => (
-                              <div key={it.productId} className="flex items-center justify-between text-slate-700">
-                                <div>
+                              <div key={it.productId} className="flex items-center justify-between gap-2 text-slate-700">
+                                <div className="min-w-0">
                                   <span className="font-semibold text-slate-900">• {it.productName}</span>
                                   {it.notes && <span className="text-slate-400 italic ml-1">({it.notes})</span>}
                                 </div>
-                                <div className="text-right whitespace-nowrap ml-2">
-                                  <strong>{it.desiredQuantity} {it.unit}</strong>
-                                  {it.currentPrice ? (
-                                    <span className="text-slate-500 ml-1.5">
-                                      (R$ {(it.desiredQuantity! * it.currentPrice).toFixed(2)})
-                                    </span>
-                                  ) : null}
+                                <div className="flex items-center gap-1 whitespace-nowrap ml-2">
+                                  <div className="text-right">
+                                    <strong>{it.desiredQuantity} {it.unit}</strong>
+                                    {it.currentPrice ? (
+                                      <span className="text-slate-500 ml-1.5">
+                                        (R$ {(it.desiredQuantity! * it.currentPrice).toFixed(2)})
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleRemoveCurrentOrderItem(it)}
+                                    className="h-7 w-7 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                                    title="Remover item do Pedido da Semana"
+                                    aria-label={`Remover ${it.productName}`}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
                                 </div>
                               </div>
                             ))}
@@ -2780,8 +2831,9 @@ export default function Home() {
                 Carregue aqui a mensagem, arquivo ou print recebido do fornecedor, mesmo que a lista da semana já tenha sido fechada ou esteja vazia.
               </CardDescription>
             </CardHeader>
-            <CardContent className="pt-3 space-y-2">
-              {quoteRequestsForReview.slice(0, 12).map((request) => {
+            <CardContent className="pt-3">
+              <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+              {quoteRequestsForReview.map((request) => {
                 const supplier = supplierMap.get(request.supplierId);
                 const pricedLines = request.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
                 return (
@@ -2800,13 +2852,24 @@ export default function Home() {
                         <Upload className="w-3.5 h-3.5 mr-1" />
                         {request.response ? 'Revisar retorno' : 'Carregar retorno'}
                       </Button>
+                      {!request.response && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleDeletePendingQuoteRequest(request)}
+                          className="h-8 w-8 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                          title="Excluir disparo sem retorno"
+                          aria-label={`Excluir disparo para ${supplier?.name || request.supplierId}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
               })}
-              {quoteRequestsForReview.length > 12 && (
-                <p className="text-[11px] text-blue-700/75">Exibindo os 12 retornos mais recentes. As demais solicitações continuam preservadas no banco.</p>
-              )}
+              </div>
             </CardContent>
           </Card>
         )}
@@ -3929,9 +3992,23 @@ export default function Home() {
               </div>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedores que poderão cotar *</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200 bg-white p-2">
-                {db.suppliers.map((supplier) => (
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-slate-700">Fornecedores que poderão cotar *</label>
+                <span className="text-[10px] text-slate-500">{reviewSupplierIds.length} selecionado(s)</span>
+              </div>
+              <div className="relative mb-2">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                <Input
+                  value={reviewSupplierSearch}
+                  onChange={(event) => setReviewSupplierSearch(event.target.value)}
+                  placeholder="Pesquisar fornecedor por nome, contato ou telefone..."
+                  className="h-8 pl-8 text-xs bg-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[min(38vh,280px)] overflow-y-auto overscroll-contain rounded-md border border-slate-200 bg-white p-2">
+                {reviewSupplierOptions.map((supplier) => {
+                  const indicatedByRequester = reviewSuggestion?.supplierIds.includes(supplier.id);
+                  return (
                   <label key={supplier.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <input
                       type="checkbox"
@@ -3939,9 +4016,16 @@ export default function Home() {
                       onChange={(e) => setReviewSupplierIds((current) => e.target.checked ? [...current, supplier.id] : current.filter((id) => id !== supplier.id))}
                       className="h-4 w-4 accent-emerald-700"
                     />
-                    <span>{supplier.name}</span>
+                    <span className="min-w-0 flex-1 truncate">{supplier.name}</span>
+                    {indicatedByRequester && (
+                      <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800">Indicado</span>
+                    )}
                   </label>
-                ))}
+                  );
+                })}
+                {reviewSupplierOptions.length === 0 && (
+                  <p className="col-span-full px-2 py-3 text-xs text-slate-500">Nenhum fornecedor encontrado.</p>
+                )}
               </div>
               <p className="text-[11px] text-slate-500 mt-1">O produto só ficará disponível depois que houver fornecedor vinculado.</p>
             </div>

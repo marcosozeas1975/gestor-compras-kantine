@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { AppDatabase, Product, Supplier, WeeklyOrderSelectionItem } from '../types';
+import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, sortPurchaseHistory } from './storage';
+import { createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -202,5 +202,27 @@ describe('cloudDatabase mapping & normalization', () => {
     const remote = { ...local, updatedAt: '2026-10-01T12:00:02.000Z', items: [] };
 
     expect(mergeWeeklyDemandSnapshots(remote, local)?.items).toHaveLength(1);
+  });
+
+  it('permite apagar disparo sem retorno, mas preserva cotação respondida', () => {
+    const base = normalizeDatabase({ suppliers: [{ id: 'supplier_test_1', name: 'Fornecedor Teste' }] });
+    const created = createQuoteRequest(base, {
+      supplierId: 'supplier_test_1',
+      orderDate: '2026-10-02',
+      message: 'Cotação de teste',
+      items: []
+    });
+
+    expect(deleteQuoteRequestWithoutResponse(created.db, created.quoteRequest.id).quoteRequests).toHaveLength(0);
+
+    const response: QuoteResponseRecord = {
+      id: 'response_test_1',
+      receivedAt: '2026-10-02T12:00:00.000Z',
+      source: 'text',
+      rawText: 'Retorno de teste',
+      lines: []
+    };
+    const responded = saveQuoteResponse(created.db, created.quoteRequest.id, response);
+    expect(deleteQuoteRequestWithoutResponse(responded, created.quoteRequest.id).quoteRequests).toHaveLength(1);
   });
 });
