@@ -321,6 +321,28 @@ export function createQuoteRequest(
   };
 }
 
+/**
+ * Constrói o espelho da lista de compra que será enviado para um fornecedor.
+ * Preço não é critério de inclusão: a cotação inicia a negociação e pode ser
+ * criada com todas as linhas ainda sem valor informado.
+ */
+export function buildQuoteRequestItems(items: WeeklyOrderSelectionItem[]): QuoteRequestItem[] {
+  return items
+    .filter((item) => item.selected !== false)
+    .map((item) => ({
+      productId: item.productId,
+      productName: item.productName,
+      unit: item.unit,
+      quantity: item.desiredQuantity && item.desiredQuantity > 0
+        ? item.desiredQuantity
+        : item.requestedQuantity && item.requestedQuantity > 0
+          ? item.requestedQuantity
+          : 1,
+      ...(item.currentPrice !== undefined ? { unitPrice: item.currentPrice } : {}),
+      notes: item.notes?.trim() || undefined
+    }));
+}
+
 export function saveQuoteResponse(
   db: AppDatabase,
   quoteRequestId: string,

@@ -37,6 +37,7 @@ import {
   escapeHtml,
   createSuggestionExport,
   createQuoteRequest,
+  buildQuoteRequestItems,
   updateQuoteRequestMessage,
   updateQuoteRequestItems,
   saveQuoteResponse,
@@ -544,13 +545,18 @@ export default function Home() {
       toast.warning('Selecione um fornecedor com ao menos uma pendência vinculada.');
       return;
     }
+    const quoteItems = buildQuoteRequestItems(masterSupplierItems);
+    if (quoteItems.length === 0) {
+      toast.warning('Selecione ao menos um item para gerar a cotação.');
+      return;
+    }
     const message = formatSupplierOrderForWhatsApp(
       supplier,
-      masterSupplierItems.map((item) => ({
+      quoteItems.map((item) => ({
         productName: item.productName,
         unit: item.unit,
-        quantity: item.desiredQuantity || 1,
-        price: item.currentPrice,
+        quantity: item.quantity,
+        price: item.unitPrice,
         notes: item.notes
       })),
       operationDate
@@ -1259,6 +1265,7 @@ export default function Home() {
   const masterSupplierItems = useMemo(() => {
     if (!masterSupplierId) return [];
     return sortPendingWeeklyItems(currentOrder.items.filter((item) => {
+      if (item.selected === false) return false;
       const linkedSupplierIds = getSupplierIdsForProduct(db, item.productId);
       return item.supplierId === masterSupplierId || linkedSupplierIds.includes(masterSupplierId);
     }));
@@ -1319,27 +1326,34 @@ export default function Home() {
       return null;
     }
 
-    const itemKey = items.map((item) => `${item.productId}:${item.desiredQuantity || 1}`).sort().join('|');
+    const quoteItems = buildQuoteRequestItems(items);
+    if (quoteItems.length === 0) {
+      toast.warning('Selecione ao menos um item para gerar a cotação.');
+      return null;
+    }
+    const itemKey = quoteItems.map((item) => `${item.productId}:${item.quantity}`).sort().join('|');
     const existing = db.quoteRequests.find((request) =>
       request.supplierId === supplier.id &&
       request.orderDate === operationDate &&
       ['sent', 'awaiting_response'].includes(request.status) &&
       request.items.map((item) => `${item.productId}:${item.quantity}`).sort().join('|') === itemKey
     );
-    if (existing) return existing;
+    if (existing) {
+      const refreshedDb = updateQuoteRequestMessage(
+        updateQuoteRequestItems(db, existing.id, quoteItems),
+        existing.id,
+        message
+      );
+      saveDatabase(refreshedDb);
+      setDb(refreshedDb);
+      return refreshedDb.quoteRequests.find((request) => request.id === existing.id) || existing;
+    }
 
     const { db: newDb, quoteRequest } = createQuoteRequest(db, {
       supplierId: supplier.id,
       orderDate: operationDate,
       message,
-      items: items.map((item) => ({
-        productId: item.productId,
-        productName: item.productName,
-        unit: item.unit,
-        quantity: item.desiredQuantity || 1,
-        unitPrice: item.currentPrice,
-        notes: item.notes
-      }))
+      items: quoteItems
     });
     saveDatabase(newDb);
     setDb(newDb);
@@ -2682,7 +2696,7 @@ export default function Home() {
                         Cotação para {supplierMap.get(quoteEditorRequest.supplierId)?.name || 'fornecedor'}
                       </CardTitle>
                       <CardDescription className="text-xs text-blue-900/75 mt-1">
-                        Edite a mensagem, envie novamente quando necessário ou converta os itens em pedido para negociação e fechamento.
+                        Esta cotação é o espelho dos {quoteEditorRequest.items.length} item(ns) selecionados para este fornecedor. Ajuste quantidade e preço por linha, salve e gere o pedido quando estiver pronto.
                       </CardDescription>
                     </div>
                     <Badge variant="outline" className={quoteEditorRequest.response ? 'border-blue-300 bg-white text-blue-700' : 'border-amber-300 bg-amber-50 text-amber-800'}>
@@ -2694,7 +2708,7 @@ export default function Home() {
                   <div className="rounded-lg border border-blue-200 bg-white p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs font-semibold text-blue-950">Itens da cotação — ajuste antes de gerar o pedido</div>
-                      <span className="text-[11px] text-slate-500">Preço opcional; sem preço o pedido ainda pode ser gerado.</span>
+                      <span className="text-[11px] text-slate-500">Todos os itens entram mesmo sem preço. Quantidade e preço podem ser ajustados antes do pedido.</span>
                     </div>
                     {quoteDraftItems.length === 0 ? (
                       <div className="rounded border border-dashed border-amber-300 bg-amber-50 px-3 py-3 text-xs text-amber-800">Nenhum item na cotação. Exclua esta cotação ou selecione outra.</div>

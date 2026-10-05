@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
+import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -298,5 +298,43 @@ describe('cloudDatabase mapping & normalization', () => {
       unitPrice: 18.75,
       notes: 'entregar cedo'
     });
+  });
+
+  it('monta a cotação com todos os itens selecionados, inclusive sem preço', () => {
+    const items: WeeklyOrderSelectionItem[] = [
+      {
+        productId: 'prod_1',
+        productName: 'Produto com preço',
+        category: 'Geral',
+        unit: 'UN',
+        selected: true,
+        desiredQuantity: 2,
+        currentPrice: 10
+      },
+      {
+        productId: 'prod_2',
+        productName: 'Produto ainda sem preço',
+        category: 'Geral',
+        unit: 'KG',
+        selected: true,
+        requestedQuantity: 5,
+        desiredQuantity: undefined,
+        currentPrice: undefined
+      },
+      {
+        productId: 'prod_3',
+        productName: 'Item desmarcado',
+        category: 'Geral',
+        unit: 'UN',
+        selected: false,
+        desiredQuantity: 1
+      }
+    ];
+
+    expect(buildQuoteRequestItems(items)).toEqual([
+      expect.objectContaining({ productId: 'prod_1', quantity: 2, unitPrice: 10 }),
+      expect.objectContaining({ productId: 'prod_2', quantity: 5 })
+    ]);
+    expect(buildQuoteRequestItems(items)[1]).not.toHaveProperty('unitPrice');
   });
 });
