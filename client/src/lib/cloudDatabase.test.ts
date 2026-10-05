@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory } from './storage';
+import { createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -266,5 +266,21 @@ describe('cloudDatabase mapping & normalization', () => {
     };
     const responded = saveQuoteResponse(created.db, created.quoteRequest.id, response);
     expect(deleteQuoteRequestWithoutResponse(responded, created.quoteRequest.id).quoteRequests).toHaveLength(1);
+  });
+
+  it('edita a mensagem da cotação sem perder seu status ou retorno', () => {
+    const base = normalizeDatabase({ suppliers: [{ id: 'supplier_test_1', name: 'Fornecedor Teste' }] });
+    const created = createQuoteRequest(base, {
+      supplierId: 'supplier_test_1',
+      orderDate: '2026-10-05',
+      message: 'Mensagem original',
+      items: [{ productId: 'prod_test_1', productName: 'Produto Teste', unit: 'UN', quantity: 2 }]
+    });
+    const edited = updateQuoteRequestMessage(created.db, created.quoteRequest.id, 'Mensagem editada');
+    expect(edited.quoteRequests[0]).toMatchObject({
+      id: created.quoteRequest.id,
+      message: 'Mensagem editada',
+      status: 'sent'
+    });
   });
 });

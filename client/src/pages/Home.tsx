@@ -36,6 +36,7 @@ import {
   escapeHtml,
   createSuggestionExport,
   createQuoteRequest,
+  updateQuoteRequestMessage,
   saveQuoteResponse,
   deleteQuoteRequestWithoutResponse,
   deletePurchaseOrder,
@@ -175,6 +176,8 @@ export default function Home() {
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
   const [masterSupplierId, setMasterSupplierId] = useState('');
+  const [quoteEditorRequestId, setQuoteEditorRequestId] = useState<string | null>(null);
+  const [quoteDraftMessage, setQuoteDraftMessage] = useState('');
   const operationDate = new Date().toISOString().split('T')[0];
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
@@ -551,6 +554,9 @@ export default function Home() {
     );
     const quoteRequest = upsertQuoteRequest(supplier, masterSupplierItems, message);
     if (!quoteRequest) return;
+    setQuoteEditorRequestId(quoteRequest.id);
+    setQuoteDraftMessage(quoteRequest.message);
+    setMasterSupplierId('');
     if (mode === 'copy') {
       navigator.clipboard.writeText(message).then(() => {
         toast.success(`Cotação para ${supplier.name} registrada e mensagem copiada.`);
@@ -562,6 +568,99 @@ export default function Home() {
     const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
     window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`, '_blank');
     toast.success(`Cotação para ${supplier.name} registrada e WhatsApp preparado.`);
+  };
+
+  const getQuoteEditorRequest = () =>
+    quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined;
+
+  const handleSaveQuoteMessage = () => {
+    const request = getQuoteEditorRequest();
+    if (!request || !quoteDraftMessage.trim()) {
+      toast.warning('A mensagem da cotação não pode ficar vazia.');
+      return;
+    }
+    const newDb = updateQuoteRequestMessage(db, request.id, quoteDraftMessage.trim());
+    saveDatabase(newDb);
+    setDb(newDb);
+    setQuoteDraftMessage(quoteDraftMessage.trim());
+    toast.success('Mensagem da cotação atualizada.');
+  };
+
+  const handleSendEditedQuote = () => {
+    const request = getQuoteEditorRequest();
+    if (!request || !quoteDraftMessage.trim()) {
+      toast.warning('Salve ou informe a mensagem da cotação antes de enviar.');
+      return;
+    }
+    const newDb = updateQuoteRequestMessage(db, request.id, quoteDraftMessage.trim());
+    saveDatabase(newDb);
+    setDb(newDb);
+    const supplier = supplierMap.get(request.supplierId);
+    if (!supplier) return;
+    const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
+    const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
+    const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
+    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(quoteDraftMessage.trim())}`, '_blank');
+    toast.success(`Cotação para ${supplier.name} preparada no WhatsApp.`);
+  };
+
+  const handleCopyEditedQuote = async () => {
+    const request = getQuoteEditorRequest();
+    if (!request || !quoteDraftMessage.trim()) {
+      toast.warning('Informe a mensagem da cotação antes de copiar.');
+      return;
+    }
+    const newDb = updateQuoteRequestMessage(db, request.id, quoteDraftMessage.trim());
+    saveDatabase(newDb);
+    setDb(newDb);
+    await navigator.clipboard.writeText(quoteDraftMessage.trim());
+    toast.success('Mensagem da cotação copiada.');
+  };
+
+  const handleConvertQuoteToOrder = (request: QuoteRequestRecord) => {
+    const supplier = supplierMap.get(request.supplierId);
+    const items = request.items.map((quoteItem) => {
+      const existing = currentOrder.items.find((item) => item.productId === quoteItem.productId);
+      const responseLine = request.response?.lines.find((line) => line.productId === quoteItem.productId && line.quoted);
+      return {
+        productId: quoteItem.productId,
+        productName: quoteItem.productName,
+        category: productMap.get(quoteItem.productId)?.category || 'Geral',
+        unit: quoteItem.unit,
+        selected: true,
+        requestedAt: existing?.requestedAt || new Date().toISOString(),
+        requestedQuantity: quoteItem.quantity,
+        desiredQuantity: responseLine?.quotedQuantity ?? existing?.desiredQuantity ?? quoteItem.quantity,
+        currentPrice: responseLine?.unitPrice ?? existing?.currentPrice,
+        supplierId: request.supplierId,
+        requesterId: existing?.requesterId,
+        requesterName: existing?.requesterName,
+        buyerId: existing?.buyerId || user?.id,
+        buyerName: existing?.buyerName || currentBuyerName,
+        notes: responseLine?.notes || quoteItem.notes || existing?.notes
+      } satisfies WeeklyOrderSelectionItem;
+    });
+    if (items.length === 0) {
+      toast.warning('Esta cotação não possui itens para converter.');
+      return;
+    }
+    const selectedQuoteLines = { ...db.selectedQuoteLines };
+    request.response?.lines.forEach((line) => {
+      if (line.productId && line.quoted) selectedQuoteLines[line.productId] = line.id;
+    });
+    const newDb = { ...db, selectedQuoteLines };
+    saveDatabase(newDb);
+    setDb(newDb);
+    setCurrentOrder((previous) => ({
+      ...previous,
+      items: [
+        ...previous.items.filter((item) => !items.some((selected) => selected.productId === item.productId)),
+        ...items
+      ]
+    }));
+    setMasterSupplierId(request.supplierId);
+    setQuoteEditorRequestId(request.id);
+    toast.success(`Cotação de ${supplier?.name || 'fornecedor'} convertida em itens para fechamento.`);
   };
 
   // Adicionar produto manual à lista dinâmica
@@ -1108,12 +1207,31 @@ export default function Home() {
     }));
   }, [currentOrder.items, db, masterSupplierId]);
 
-  const activeMasterQuoteRequest = useMemo(() => {
-    if (!masterSupplierId) return undefined;
-    return [...db.quoteRequests]
-      .filter((request) => request.supplierId === masterSupplierId && request.orderDate === operationDate)
-      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
-  }, [db.quoteRequests, masterSupplierId, operationDate]);
+  const quoteEditorRequest = useMemo(
+    () => quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined,
+    [db.quoteRequests, quoteEditorRequestId]
+  );
+
+  const quoteStatusByProduct = useMemo(() => {
+    const statuses = new Map<string, { label: 'Em cotação' | 'Retorno recebido'; requestId: string; supplierName: string }>();
+    const requests = [...db.quoteRequests]
+      .filter((request) => request.status !== 'converted')
+      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt));
+    requests.forEach((request) => {
+      const label = request.response || request.status === 'responded' ? 'Retorno recebido' : 'Em cotação';
+      request.items.forEach((item) => {
+        const current = statuses.get(item.productId);
+        if (!current || (current.label === 'Em cotação' && label === 'Retorno recebido')) {
+          statuses.set(item.productId, {
+            label,
+            requestId: request.id,
+            supplierName: supplierMap.get(request.supplierId)?.name || 'Fornecedor'
+          });
+        }
+      });
+    });
+    return statuses;
+  }, [db.quoteRequests, supplierMap]);
 
   const pendingWeeklyItems = useMemo(
     () => sortPendingWeeklyItems(currentOrder.items),
@@ -2407,7 +2525,15 @@ export default function Home() {
                   <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1fr)_auto] gap-3 items-end rounded-lg border border-emerald-200 bg-white p-3">
                     <label className="space-y-1.5">
                       <span className="text-xs font-semibold text-slate-700">Fornecedor em operação</span>
-                      <select value={masterSupplierId} onChange={(event) => setMasterSupplierId(event.target.value)} className="w-full h-10 rounded-md border border-emerald-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                      <select value={masterSupplierId} onChange={(event) => {
+                        const nextSupplierId = event.target.value;
+                        setMasterSupplierId(nextSupplierId);
+                        const latestQuote = [...db.quoteRequests]
+                          .filter((request) => request.supplierId === nextSupplierId && request.status !== 'converted')
+                          .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
+                        setQuoteEditorRequestId(latestQuote?.id || null);
+                        setQuoteDraftMessage(latestQuote?.message || '');
+                      }} className="w-full h-10 rounded-md border border-emerald-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <option value="">Selecione um fornecedor para começar</option>
                         {[...db.suppliers].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })).map((supplier) => (
                           <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
@@ -2475,23 +2601,56 @@ export default function Home() {
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3">
                         <div className="text-xs text-slate-600">Total deste fornecedor: <strong className="text-sm text-slate-900">R$ {masterSupplierItems.reduce((total, item) => total + (item.desiredQuantity || 0) * (item.currentPrice || 0), 0).toFixed(2)}</strong></div>
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" variant="outline" size="sm" onClick={() => handleSendMasterQuote('copy')} className="h-9 text-xs gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50"><Copy className="w-3.5 h-3.5" /> Copiar cotação</Button>
-                          <Button type="button" size="sm" onClick={() => handleSendMasterQuote('whatsapp')} className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5" /> Enviar cotação no WhatsApp</Button>
+                          <Button type="button" variant="outline" size="sm" onClick={() => handleSendMasterQuote('copy')} className="h-9 text-xs gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50"><Copy className="w-3.5 h-3.5" /> Gerar cotação e copiar</Button>
+                          <Button type="button" size="sm" onClick={() => handleSendMasterQuote('whatsapp')} className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5" /> Gerar Cotação e enviar por WhatsApp</Button>
                           <Button type="button" size="sm" onClick={() => requestPurchaseConfirmation(masterSupplierId, masterSupplierItems.map((item) => ({ ...item, supplierId: masterSupplierId })), operationDate, 'operational')} className="h-9 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5" /> Fechar compra</Button>
                         </div>
                       </div>
 
-                      {activeMasterQuoteRequest && (
-                        <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div><div className="text-xs font-bold text-blue-950">Cotação enviada para {supplierMap.get(masterSupplierId)?.name}</div><div className="text-[11px] text-blue-800/80">{activeMasterQuoteRequest.sentAt ? new Date(activeMasterQuoteRequest.sentAt).toLocaleString('pt-BR') : 'data não informada'} • {activeMasterQuoteRequest.items.length} item(s)</div></div>
-                            <Badge variant="outline" className={activeMasterQuoteRequest.response ? 'border-blue-300 bg-white text-blue-700 text-[10px]' : 'border-amber-300 bg-amber-50 text-amber-800 text-[10px]'}>{activeMasterQuoteRequest.response ? 'Retorno recebido' : 'Aguardando retorno'}</Badge>
-                          </div>
-                          <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => openQuoteResponseModal(activeMasterQuoteRequest.id)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white"><Upload className="w-3.5 h-3.5 mr-1" /> {activeMasterQuoteRequest.response ? 'Revisar retorno' : 'Carregar retorno'}</Button>{!activeMasterQuoteRequest.response && <Button type="button" variant="ghost" size="sm" onClick={() => handleDeletePendingQuoteRequest(activeMasterQuoteRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação</Button>}</div>
-                        </div>
-                      )}
                     </>
                   )}
+                </CardContent>
+              </Card>
+            )}
+
+            {quoteEditorRequest && (
+              <Card className="border-blue-300 bg-blue-50/50 shadow-sm">
+                <CardHeader className="pb-3 border-b border-blue-100">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-base text-blue-950 flex items-center gap-2">
+                        <Send className="w-5 h-5 text-blue-700" />
+                        Cotação para {supplierMap.get(quoteEditorRequest.supplierId)?.name || 'fornecedor'}
+                      </CardTitle>
+                      <CardDescription className="text-xs text-blue-900/75 mt-1">
+                        Edite a mensagem, envie novamente quando necessário ou converta os itens em pedido para negociação e fechamento.
+                      </CardDescription>
+                    </div>
+                    <Badge variant="outline" className={quoteEditorRequest.response ? 'border-blue-300 bg-white text-blue-700' : 'border-amber-300 bg-amber-50 text-amber-800'}>
+                      {quoteEditorRequest.response ? 'Retorno recebido' : 'Em cotação'}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-4 space-y-3">
+                  <Textarea
+                    value={quoteDraftMessage || quoteEditorRequest.message}
+                    onChange={(event) => setQuoteDraftMessage(event.target.value)}
+                    className="min-h-36 bg-white text-xs leading-relaxed"
+                    aria-label="Mensagem da cotação"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-blue-900/70">
+                      {quoteEditorRequest.items.length} item(ns) • gerada em {new Date(quoteEditorRequest.sentAt || quoteEditorRequest.createdAt).toLocaleString('pt-BR')}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={handleSaveQuoteMessage} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white">Salvar edição</Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyEditedQuote()} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white"><Copy className="w-3.5 h-3.5 mr-1" /> Copiar</Button>
+                      <Button type="button" size="sm" onClick={handleSendEditedQuote} className="h-8 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5 mr-1" /> Enviar por WhatsApp</Button>
+                      <Button type="button" size="sm" onClick={() => handleConvertQuoteToOrder(quoteEditorRequest)} className="h-8 text-[11px] bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Converter em pedido</Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => openQuoteResponseModal(quoteEditorRequest.id)} className="h-8 text-[11px] text-blue-700 hover:bg-white"><Upload className="w-3.5 h-3.5 mr-1" /> {quoteEditorRequest.response ? 'Revisar retorno' : 'Carregar retorno'}</Button>
+                      {!quoteEditorRequest.response && <Button type="button" variant="ghost" size="sm" onClick={() => handleDeletePendingQuoteRequest(quoteEditorRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação</Button>}
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -2503,7 +2662,7 @@ export default function Home() {
                   <div className="flex items-center gap-2 no-print"><Button type="button" variant="outline" size="sm" onClick={handlePrintPendingWeeklyList} className="h-8 text-[11px] gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50"><Printer className="w-3.5 h-3.5 text-blue-600" /> Imprimir</Button><Button type="button" variant="outline" size="sm" onClick={handleCopyPendingWeeklyList} className="h-8 text-[11px] gap-1.5"><Copy className="w-3.5 h-3.5" /> Copiar lista</Button><Button type="button" variant="outline" size="sm" onClick={handleDownloadPendingWeeklyList} className="h-8 text-[11px] gap-1.5"><Download className="w-3.5 h-3.5" /> Baixar TXT</Button></div>
                 </div>
               </CardHeader>
-              <CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full text-xs text-left"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200"><tr><th className="px-4 py-2.5">Produto</th><th className="px-4 py-2.5">Categoria</th><th className="px-4 py-2.5 text-right">Quantidade</th><th className="px-4 py-2.5 text-right">Solicitado em</th></tr></thead><tbody className="divide-y divide-slate-100">{pendingWeeklyItems.map((item) => <tr key={item.productId} className="hover:bg-slate-50"><td className="px-4 py-2 font-semibold text-slate-800">{item.productName}</td><td className="px-4 py-2 text-slate-600">{item.category}</td><td className="px-4 py-2 text-right font-bold text-slate-800">{item.desiredQuantity || '—'} {item.desiredQuantity ? item.unit : ''}</td><td className="px-4 py-2 text-right whitespace-nowrap text-slate-600">{item.requestedAt ? new Date(item.requestedAt).toLocaleDateString('pt-BR') : new Date(currentOrder.date).toLocaleDateString('pt-BR')}</td></tr>)}</tbody></table></div></CardContent>
+              <CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full text-xs text-left"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200"><tr><th className="px-4 py-2.5">Produto</th><th className="px-4 py-2.5">Categoria</th><th className="px-4 py-2.5 text-right">Quantidade</th><th className="px-4 py-2.5 no-print">Status</th><th className="px-4 py-2.5 text-right">Solicitado em</th></tr></thead><tbody className="divide-y divide-slate-100">{pendingWeeklyItems.map((item) => { const quoteStatus = quoteStatusByProduct.get(item.productId); return <tr key={item.productId} className="hover:bg-slate-50"><td className="px-4 py-2 font-semibold text-slate-800">{item.productName}</td><td className="px-4 py-2 text-slate-600">{item.category}</td><td className="px-4 py-2 text-right font-bold text-slate-800">{item.desiredQuantity || '—'} {item.desiredQuantity ? item.unit : ''}</td><td className="px-4 py-2 no-print">{quoteStatus ? <Badge variant="outline" className={quoteStatus.label === 'Em cotação' ? 'border-blue-200 bg-blue-50 text-blue-700 text-[10px]' : 'border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]'}>{quoteStatus.label}</Badge> : <span className="text-slate-400">Não cotado</span>}</td><td className="px-4 py-2 text-right whitespace-nowrap text-slate-600">{item.requestedAt ? new Date(item.requestedAt).toLocaleDateString('pt-BR') : new Date(currentOrder.date).toLocaleDateString('pt-BR')}</td></tr>; })}</tbody></table></div></CardContent>
             </Card>
 
             {quoteOffersByProduct.size > 0 && (

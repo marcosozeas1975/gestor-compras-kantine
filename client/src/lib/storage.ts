@@ -335,6 +335,22 @@ export function saveQuoteResponse(
   };
 }
 
+/** Atualiza a mensagem de uma cotação já gerada sem alterar seu status ou retorno. */
+export function updateQuoteRequestMessage(
+  db: AppDatabase,
+  quoteRequestId: string,
+  message: string
+): AppDatabase {
+  return {
+    ...db,
+    quoteRequests: db.quoteRequests.map((request) =>
+      request.id === quoteRequestId
+        ? { ...request, message }
+        : request
+    )
+  };
+}
+
 /** Remove somente um disparo de cotação que ainda não recebeu resposta. */
 export function deleteQuoteRequestWithoutResponse(
   db: AppDatabase,
