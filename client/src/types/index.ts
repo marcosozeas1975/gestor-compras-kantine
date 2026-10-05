@@ -85,6 +85,8 @@ export interface QuoteRequestItem {
   productName: string;
   unit: UnitOfMeasure;
   quantity: number;
+  /** Preço unitário opcional para converter a cotação diretamente em pedido. */
+  unitPrice?: number;
   notes?: string;
 }
 

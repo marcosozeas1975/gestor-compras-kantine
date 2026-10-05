@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { findStaleIds } from './cloudDatabase';
-import { createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestMessage } from './storage';
+import { createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -281,6 +281,22 @@ describe('cloudDatabase mapping & normalization', () => {
       id: created.quoteRequest.id,
       message: 'Mensagem editada',
       status: 'sent'
+    });
+
+    const editedItems = updateQuoteRequestItems(edited, created.quoteRequest.id, [{
+      productId: 'prod_test_1',
+      productName: 'Produto renomeado',
+      unit: 'KG',
+      quantity: 3,
+      unitPrice: 18.75,
+      notes: 'entregar cedo'
+    }]);
+    expect(editedItems.quoteRequests[0].items[0]).toMatchObject({
+      productName: 'Produto renomeado',
+      unit: 'KG',
+      quantity: 3,
+      unitPrice: 18.75,
+      notes: 'entregar cedo'
     });
   });
 });

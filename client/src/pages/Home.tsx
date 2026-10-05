@@ -7,6 +7,7 @@ import {
   ProductSuggestionExport,
   SupplierProductLink,
   QuoteRequestRecord,
+  QuoteRequestItem,
   QuoteResponseLine,
   QuoteResponseRecord,
   QuoteResponseSource,
@@ -37,6 +38,7 @@ import {
   createSuggestionExport,
   createQuoteRequest,
   updateQuoteRequestMessage,
+  updateQuoteRequestItems,
   saveQuoteResponse,
   deleteQuoteRequestWithoutResponse,
   deletePurchaseOrder,
@@ -178,6 +180,7 @@ export default function Home() {
   const [masterSupplierId, setMasterSupplierId] = useState('');
   const [quoteEditorRequestId, setQuoteEditorRequestId] = useState<string | null>(null);
   const [quoteDraftMessage, setQuoteDraftMessage] = useState('');
+  const [quoteDraftItems, setQuoteDraftItems] = useState<QuoteRequestItem[]>([]);
   const operationDate = new Date().toISOString().split('T')[0];
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
@@ -556,6 +559,7 @@ export default function Home() {
     if (!quoteRequest) return;
     setQuoteEditorRequestId(quoteRequest.id);
     setQuoteDraftMessage(quoteRequest.message);
+    setQuoteDraftItems(quoteRequest.items.map((item) => ({ ...item })));
     setMasterSupplierId('');
     if (mode === 'copy') {
       navigator.clipboard.writeText(message).then(() => {
@@ -573,55 +577,107 @@ export default function Home() {
   const getQuoteEditorRequest = () =>
     quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined;
 
-  const handleSaveQuoteMessage = () => {
+  const persistQuoteDraft = (): AppDatabase | null => {
     const request = getQuoteEditorRequest();
-    if (!request || !quoteDraftMessage.trim()) {
-      toast.warning('A mensagem da cotação não pode ficar vazia.');
-      return;
+    if (!request) {
+      toast.warning('Selecione uma cotação para editar.');
+      return null;
     }
-    const newDb = updateQuoteRequestMessage(db, request.id, quoteDraftMessage.trim());
+    const draftMessage = quoteDraftMessage.trim() || request.message.trim();
+    if (!draftMessage) {
+      toast.warning('A mensagem da cotação não pode ficar vazia.');
+      return null;
+    }
+    if (quoteDraftItems.length === 0) {
+      toast.warning('A cotação precisa ter ao menos um item.');
+      return null;
+    }
+    const items = quoteDraftItems
+      .map((item) => ({
+        ...item,
+        productName: item.productName.trim(),
+        quantity: Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1,
+        notes: item.notes?.trim() || undefined
+      }))
+      .filter((item) => item.productName);
+    if (items.length === 0) {
+      toast.warning('Informe o nome de pelo menos um item.');
+      return null;
+    }
+    const itemsChanged = items.length !== request.items.length || items.some((item, index) => {
+      const previous = request.items[index];
+      return !previous || previous.productId !== item.productId || previous.productName !== item.productName || previous.unit !== item.unit || previous.quantity !== item.quantity || previous.unitPrice !== item.unitPrice || previous.notes !== item.notes;
+    });
+    const message = itemsChanged
+      ? formatSupplierOrderForWhatsApp(
+          supplierMap.get(request.supplierId) || { id: request.supplierId, name: 'Fornecedor' },
+          items.map((item) => ({ productName: item.productName, unit: item.unit, quantity: item.quantity, notes: item.notes })),
+          request.orderDate
+        )
+      : draftMessage;
+    const itemsDb = updateQuoteRequestItems(db, request.id, items);
+    const newDb = updateQuoteRequestMessage(itemsDb, request.id, message);
     saveDatabase(newDb);
     setDb(newDb);
-    setQuoteDraftMessage(quoteDraftMessage.trim());
-    toast.success('Mensagem da cotação atualizada.');
+    setQuoteDraftItems(items);
+    setQuoteDraftMessage(message);
+    return newDb;
+  };
+
+  const handleSaveQuoteDraft = () => {
+    if (!persistQuoteDraft()) return;
+    toast.success('Cotação e itens atualizados.');
   };
 
   const handleSendEditedQuote = () => {
     const request = getQuoteEditorRequest();
-    if (!request || !quoteDraftMessage.trim()) {
-      toast.warning('Salve ou informe a mensagem da cotação antes de enviar.');
+    if (!request) {
+      toast.warning('Selecione uma cotação antes de enviar.');
       return;
     }
-    const newDb = updateQuoteRequestMessage(db, request.id, quoteDraftMessage.trim());
-    saveDatabase(newDb);
-    setDb(newDb);
+    const savedDb = persistQuoteDraft();
+    if (!savedDb) return;
+    const savedRequest = savedDb.quoteRequests.find((item) => item.id === request.id);
+    const message = savedRequest?.message || quoteDraftMessage.trim();
     const supplier = supplierMap.get(request.supplierId);
     if (!supplier) return;
     const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
     const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
     const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
-    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(quoteDraftMessage.trim())}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`, '_blank');
     toast.success(`Cotação para ${supplier.name} preparada no WhatsApp.`);
   };
 
   const handleCopyEditedQuote = async () => {
     const request = getQuoteEditorRequest();
-    if (!request || !quoteDraftMessage.trim()) {
-      toast.warning('Informe a mensagem da cotação antes de copiar.');
+    if (!request) {
+      toast.warning('Selecione uma cotação antes de copiar.');
       return;
     }
-    const newDb = updateQuoteRequestMessage(db, request.id, quoteDraftMessage.trim());
-    saveDatabase(newDb);
-    setDb(newDb);
-    await navigator.clipboard.writeText(quoteDraftMessage.trim());
+    const savedDb = persistQuoteDraft();
+    if (!savedDb) return;
+    const savedRequest = savedDb.quoteRequests.find((item) => item.id === request.id);
+    await navigator.clipboard.writeText(savedRequest?.message || quoteDraftMessage.trim());
     toast.success('Mensagem da cotação copiada.');
   };
 
+  const updateQuoteDraftItem = (index: number, patch: Partial<QuoteRequestItem>) => {
+    setQuoteDraftItems((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  };
+
+  const removeQuoteDraftItem = (index: number) => {
+    setQuoteDraftItems((items) => items.filter((_, itemIndex) => itemIndex !== index));
+  };
+
   const handleConvertQuoteToOrder = (request: QuoteRequestRecord) => {
+    const savedDb = persistQuoteDraft();
+    if (!savedDb) return;
+    const savedRequest = savedDb.quoteRequests.find((item) => item.id === request.id);
+    if (!savedRequest) return;
     const supplier = supplierMap.get(request.supplierId);
-    const items = request.items.map((quoteItem) => {
+    const items = savedRequest.items.map((quoteItem) => {
       const existing = currentOrder.items.find((item) => item.productId === quoteItem.productId);
-      const responseLine = request.response?.lines.find((line) => line.productId === quoteItem.productId && line.quoted);
+      const responseLine = savedRequest.response?.lines.find((line) => line.productId === quoteItem.productId && line.quoted);
       return {
         productId: quoteItem.productId,
         productName: quoteItem.productName,
@@ -630,9 +686,9 @@ export default function Home() {
         selected: true,
         requestedAt: existing?.requestedAt || new Date().toISOString(),
         requestedQuantity: quoteItem.quantity,
-        desiredQuantity: responseLine?.quotedQuantity ?? existing?.desiredQuantity ?? quoteItem.quantity,
-        currentPrice: responseLine?.unitPrice ?? existing?.currentPrice,
-        supplierId: request.supplierId,
+        desiredQuantity: quoteItem.quantity,
+        currentPrice: quoteItem.unitPrice ?? responseLine?.unitPrice ?? existing?.currentPrice,
+        supplierId: savedRequest.supplierId,
         requesterId: existing?.requesterId,
         requesterName: existing?.requesterName,
         buyerId: existing?.buyerId || user?.id,
@@ -644,11 +700,11 @@ export default function Home() {
       toast.warning('Esta cotação não possui itens para converter.');
       return;
     }
-    const selectedQuoteLines = { ...db.selectedQuoteLines };
-    request.response?.lines.forEach((line) => {
+    const selectedQuoteLines = { ...savedDb.selectedQuoteLines };
+    savedRequest.response?.lines.forEach((line) => {
       if (line.productId && line.quoted) selectedQuoteLines[line.productId] = line.id;
     });
-    const newDb = { ...db, selectedQuoteLines };
+    const newDb = { ...savedDb, selectedQuoteLines };
     saveDatabase(newDb);
     setDb(newDb);
     setCurrentOrder((previous) => ({
@@ -658,9 +714,10 @@ export default function Home() {
         ...items
       ]
     }));
-    setMasterSupplierId(request.supplierId);
-    setQuoteEditorRequestId(request.id);
-    toast.success(`Cotação de ${supplier?.name || 'fornecedor'} convertida em itens para fechamento.`);
+    setMasterSupplierId(savedRequest.supplierId);
+    setQuoteEditorRequestId(savedRequest.id);
+    requestPurchaseConfirmation(savedRequest.supplierId, items, operationDate, 'operational');
+    toast.success(`Pedido de ${supplier?.name || 'fornecedor'} preparado para confirmação.`);
   };
 
   // Adicionar produto manual à lista dinâmica
@@ -1280,6 +1337,7 @@ export default function Home() {
         productName: item.productName,
         unit: item.unit,
         quantity: item.desiredQuantity || 1,
+        unitPrice: item.currentPrice,
         notes: item.notes
       }))
     });
@@ -2533,6 +2591,7 @@ export default function Home() {
                           .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
                         setQuoteEditorRequestId(latestQuote?.id || null);
                         setQuoteDraftMessage(latestQuote?.message || '');
+                        setQuoteDraftItems(latestQuote?.items.map((item) => ({ ...item })) || []);
                       }} className="w-full h-10 rounded-md border border-emerald-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <option value="">Selecione um fornecedor para começar</option>
                         {[...db.suppliers].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })).map((supplier) => (
@@ -2632,21 +2691,48 @@ export default function Home() {
                   </div>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-3">
-                  <Textarea
-                    value={quoteDraftMessage || quoteEditorRequest.message}
-                    onChange={(event) => setQuoteDraftMessage(event.target.value)}
-                    className="min-h-36 bg-white text-xs leading-relaxed"
-                    aria-label="Mensagem da cotação"
-                  />
+                  <div className="rounded-lg border border-blue-200 bg-white p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-blue-950">Itens da cotação — ajuste antes de gerar o pedido</div>
+                      <span className="text-[11px] text-slate-500">Preço opcional; sem preço o pedido ainda pode ser gerado.</span>
+                    </div>
+                    {quoteDraftItems.length === 0 ? (
+                      <div className="rounded border border-dashed border-amber-300 bg-amber-50 px-3 py-3 text-xs text-amber-800">Nenhum item na cotação. Exclua esta cotação ou selecione outra.</div>
+                    ) : (
+                      <div className="overflow-x-auto rounded border border-slate-200">
+                        <table className="w-full min-w-[980px] text-xs text-left">
+                          <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+                            <tr><th className="px-2 py-2">Produto</th><th className="px-2 py-2">Unidade</th><th className="px-2 py-2 text-center">Quantidade</th><th className="px-2 py-2 text-right">Preço unitário</th><th className="px-2 py-2">Observação</th><th className="px-2 py-2 text-center">Ação</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {quoteDraftItems.map((item, index) => (
+                              <tr key={`${item.productId}-${index}`}>
+                                <td className="px-2 py-2"><Input value={item.productName} onChange={(event) => updateQuoteDraftItem(index, { productName: event.target.value })} className="h-8 min-w-[220px] text-xs" aria-label={`Produto da linha ${index + 1}`} /></td>
+                                <td className="px-2 py-2"><select value={item.unit} onChange={(event) => updateQuoteDraftItem(index, { unit: event.target.value as UnitOfMeasure })} className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="UN">UN</option><option value="CX">CX</option><option value="KG">KG</option><option value="PCT">PCT</option><option value="LT">LT</option><option value="L">L</option><option value="ML">ML</option><option value="FD">FD</option><option value="LATA">LATA</option><option value="MÇ">MÇ</option></select></td>
+                                <td className="px-2 py-2"><Input type="number" min="0.001" step="any" value={item.quantity} onChange={(event) => updateQuoteDraftItem(index, { quantity: parseFloat(event.target.value) || 0 })} className="h-8 w-24 text-center text-xs font-semibold" aria-label={`Quantidade da linha ${index + 1}`} /></td>
+                                <td className="px-2 py-2"><div className="flex items-center gap-1"><span className="text-slate-400">R$</span><Input type="number" min="0" step="0.01" value={item.unitPrice ?? ''} onChange={(event) => updateQuoteDraftItem(index, { unitPrice: event.target.value === '' ? undefined : parseFloat(event.target.value) || 0 })} className="h-8 w-28 text-right text-xs" placeholder="sem preço" aria-label={`Preço da linha ${index + 1}`} /></div></td>
+                                <td className="px-2 py-2"><Input value={item.notes || ''} onChange={(event) => updateQuoteDraftItem(index, { notes: event.target.value })} className="h-8 min-w-[210px] text-xs" placeholder="Observação" aria-label={`Observação da linha ${index + 1}`} /></td>
+                                <td className="px-2 py-2 text-center"><Button type="button" variant="ghost" size="sm" onClick={() => removeQuoteDraftItem(index)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Remover</Button></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <div className="mb-1 text-xs font-semibold text-blue-950">Mensagem enviada ao fornecedor</div>
+                    <Textarea value={quoteDraftMessage || quoteEditorRequest.message} onChange={(event) => setQuoteDraftMessage(event.target.value)} className="min-h-28 bg-white text-xs leading-relaxed" aria-label="Mensagem da cotação" />
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] text-blue-900/70">
-                      {quoteEditorRequest.items.length} item(ns) • gerada em {new Date(quoteEditorRequest.sentAt || quoteEditorRequest.createdAt).toLocaleString('pt-BR')}
+                      {quoteDraftItems.length} item(ns) • gerada em {new Date(quoteEditorRequest.sentAt || quoteEditorRequest.createdAt).toLocaleString('pt-BR')}
                     </span>
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={handleSaveQuoteMessage} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white">Salvar edição</Button>
+                      <Button type="button" variant="outline" size="sm" onClick={handleSaveQuoteDraft} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white">Salvar cotação</Button>
                       <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyEditedQuote()} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white"><Copy className="w-3.5 h-3.5 mr-1" /> Copiar</Button>
                       <Button type="button" size="sm" onClick={handleSendEditedQuote} className="h-8 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5 mr-1" /> Enviar por WhatsApp</Button>
-                      <Button type="button" size="sm" onClick={() => handleConvertQuoteToOrder(quoteEditorRequest)} className="h-8 text-[11px] bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Converter em pedido</Button>
+                      <Button type="button" size="sm" onClick={() => handleConvertQuoteToOrder(quoteEditorRequest)} className="h-8 text-[11px] bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Gerar pedido direto</Button>
                       <Button type="button" variant="ghost" size="sm" onClick={() => openQuoteResponseModal(quoteEditorRequest.id)} className="h-8 text-[11px] text-blue-700 hover:bg-white"><Upload className="w-3.5 h-3.5 mr-1" /> {quoteEditorRequest.response ? 'Revisar retorno' : 'Carregar retorno'}</Button>
                       {!quoteEditorRequest.response && <Button type="button" variant="ghost" size="sm" onClick={() => handleDeletePendingQuoteRequest(quoteEditorRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação</Button>}
                     </div>

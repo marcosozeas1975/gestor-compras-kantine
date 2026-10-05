@@ -251,6 +251,7 @@ create table if not exists public.quote_request_items (
   unit text not null default 'UN'
     check (unit in ('UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ')),
   quantity numeric(14,3) not null,
+  unit_price numeric(14,4),
   notes text
 );
 

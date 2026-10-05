@@ -7,6 +7,7 @@ import {
   PurchaseOrderRecord,
   PurchaseOrderSource,
   QuoteHistoryEntry,
+  QuoteRequestItem,
   QuoteRequestRecord,
   QuoteResponseRecord,
   Supplier,
@@ -346,6 +347,22 @@ export function updateQuoteRequestMessage(
     quoteRequests: db.quoteRequests.map((request) =>
       request.id === quoteRequestId
         ? { ...request, message }
+        : request
+    )
+  };
+}
+
+/** Atualiza todos os campos editáveis de uma cotação já gerada. */
+export function updateQuoteRequestItems(
+  db: AppDatabase,
+  quoteRequestId: string,
+  items: QuoteRequestItem[]
+): AppDatabase {
+  return {
+    ...db,
+    quoteRequests: db.quoteRequests.map((request) =>
+      request.id === quoteRequestId
+        ? { ...request, items }
         : request
     )
   };

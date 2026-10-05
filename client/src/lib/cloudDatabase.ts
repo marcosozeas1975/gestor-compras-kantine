@@ -477,6 +477,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
       productName: String(row.product_name_snapshot || ''),
       unit: asUnit(row.unit),
       quantity: Number(row.quantity || 0),
+      unitPrice: row.unit_price == null ? undefined : Number(row.unit_price),
       notes: row.notes ? String(row.notes) : undefined
     });
     quoteItemsByRequest.set(String(row.quote_request_id), items);
@@ -770,15 +771,31 @@ export async function saveDatabaseToSupabase(
     message: request.message,
     created_by: userId
   })));
-  await upsertInBatches(client, 'quote_request_items', database.quoteRequests.flatMap((request) => request.items.map((item, index) => ({
+  const quoteRequestItemRows = database.quoteRequests.flatMap((request) => request.items.map((item, index) => ({
     id: `${request.id}_${item.productId}_${index}`,
     quote_request_id: request.id,
     product_id: item.productId,
     product_name_snapshot: item.productName,
     unit: item.unit,
     quantity: item.quantity,
+    unit_price: item.unitPrice ?? null,
     notes: item.notes || null
-  }))));
+  })));
+  try {
+    await upsertInBatches(client, 'quote_request_items', quoteRequestItemRows);
+  } catch (error) {
+    // Bases antigas podem ainda não ter a coluna de preço. Preserva a cotação
+    // e os demais campos até que a migração seja aplicada, sem quebrar o app.
+    if (!String(normalizeError(error).message).toLowerCase().includes('unit_price')) throw error;
+    await upsertInBatches(client, 'quote_request_items', quoteRequestItemRows.map(({ unit_price: _unitPrice, ...row }) => row));
+  }
+  await deleteByIdsNotIn(
+    client,
+    'quote_request_items',
+    'id',
+    database.quoteRequests.flatMap((request) => request.items.map((item, index) => `${request.id}_${item.productId}_${index}`)),
+    { allowEmpty: true }
+  );
 
   const responses = database.quoteRequests.filter((request) => request.response).map((request) => ({ request, response: request.response! }));
   await upsertInBatches(client, 'quote_responses', responses.map(({ request, response }) => ({
