@@ -71,7 +71,8 @@ describe('Pendências de Compra - Ordenação, Formatação e Impressão', () =>
         productName: 'Queijo Mussarela',
         category: 'Laticínios',
         unit: 'KG',
-        desiredQuantity: 12
+        desiredQuantity: 12,
+        requestedAt: '2026-10-04T12:00:00.000Z'
       },
       {
         productId: 'p2',
@@ -85,9 +86,9 @@ describe('Pendências de Compra - Ordenação, Formatação e Impressão', () =>
     const text = buildPendingWeeklyListText(items, '05/10/2026');
 
     expect(text).toContain('PENDÊNCIAS DE COMPRA - 05/10/2026');
-    expect(text).toContain('Produto | Categoria | Quantidade');
-    expect(text).toContain('• Café Torrado | Bebidas | 6 PCT');
-    expect(text).toContain('• Queijo Mussarela | Laticínios | 12 KG');
+    expect(text).toContain('Produto | Categoria | Quantidade | Solicitado em');
+    expect(text).toContain('• Café Torrado | Bebidas | 6 PCT | não informada');
+    expect(text).toContain('• Queijo Mussarela | Laticínios | 12 KG | 04/10/2026');
   });
 
   it('escapa corretamente caracteres especiais para HTML de impressão', () => {

@@ -130,7 +130,7 @@ export interface QuoteRequestRecord {
   response?: QuoteResponseRecord;
 }
 
-export type PurchaseOrderSource = 'weekly' | 'manual';
+export type PurchaseOrderSource = 'weekly' | 'manual' | 'operational';
 
 /** Registro imutável do pedido efetivamente realizado após negociação. */
 export interface PurchaseOrderRecord {
@@ -170,6 +170,8 @@ export interface WeeklyOrderSelectionItem {
   category: string;
   unit: UnitOfMeasure;
   selected: boolean;
+  /** Momento em que a necessidade foi incluída na lista dinâmica. */
+  requestedAt?: string;
   /** Quantidade originalmente solicitada pela gerente, preservada durante a negociação. */
   requestedQuantity?: number;
   desiredQuantity?: number;
@@ -196,6 +198,7 @@ export interface WeeklyOrderExport {
     category: string;
     unit: UnitOfMeasure;
     selected?: boolean;
+    requestedAt?: string;
     desiredQuantity?: number;
     lastPurchasedQuantity?: number;
     requesterId?: string;

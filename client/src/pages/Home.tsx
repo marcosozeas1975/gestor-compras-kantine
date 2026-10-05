@@ -66,7 +66,6 @@ import {
   TrendingDown,
   TrendingUp,
   Minus,
-  MessageSquare,
   Copy,
   ExternalLink,
   History,
@@ -175,6 +174,8 @@ export default function Home() {
   const [historyView, setHistoryView] = useState<'prices' | 'orders'>('prices');
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
+  const [masterSupplierId, setMasterSupplierId] = useState('');
+  const operationDate = new Date().toISOString().split('T')[0];
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
   const backupFileInputRef = useRef<HTMLInputElement>(null);
@@ -199,7 +200,7 @@ export default function Home() {
     supplierId: string;
     items: WeeklyOrderSelectionItem[];
     date: string;
-    source: 'weekly' | 'manual';
+    source: 'weekly' | 'manual' | 'operational';
   } | null>(null);
   const [isManualPurchaseModalOpen, setIsManualPurchaseModalOpen] = useState(false);
   const [manualPurchaseDate, setManualPurchaseDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -512,58 +513,58 @@ export default function Home() {
       });
   }, [db.suppliers, reviewSupplierIds, reviewSupplierSearch]);
 
-  // Atualizar campo de preço cotado/pago de um item do pedido
-  const handleUpdateOrderItemPrice = (productId: string, val: string) => {
-    const num = val === '' ? undefined : parseFloat(val);
-    setCurrentOrder((prev) => ({
-      ...prev,
-      items: prev.items.map((it) =>
-        it.productId === productId ? { ...it, currentPrice: isNaN(num as number) ? undefined : num } : it
-      )
-    }));
-  };
-
-  // Atualizar quantidade a comprar
-  const handleUpdateOrderItemQuantity = (productId: string, val: string) => {
-    const num = val === '' ? undefined : parseFloat(val);
-    setCurrentOrder((prev) => ({
-      ...prev,
-      items: prev.items.map((it) =>
-        it.productId === productId ? { ...it, desiredQuantity: isNaN(num as number) ? undefined : num } : it
-      )
-    }));
-  };
-
-  // Atualizar fornecedor do item
-  const handleUpdateOrderItemSupplier = (productId: string, supplierId: string) => {
-    setCurrentOrder((prev) => ({
-      ...prev,
-      items: prev.items.map((it) =>
-        it.productId === productId ? { ...it, supplierId } : it
-      )
-    }));
-  };
-
-  const handleUpdateOrderItemBuyer = (productId: string, buyerId: string) => {
-    const buyer = buyerOptions.find((option) => option.id === buyerId);
-    setCurrentOrder((prev) => ({
-      ...prev,
-      items: prev.items.map((it) => it.productId === productId
-        ? { ...it, buyerId: buyerId || undefined, buyerName: buyer?.name || undefined }
-        : it)
-    }));
-  };
-
   // Remover item do pedido atual
   const handleRemoveOrderItem = (productId: string) => {
     setCurrentOrder((prev) => ({
       ...prev,
       items: prev.items.filter((it) => it.productId !== productId)
     }));
-    toast.info('Item removido do pedido da semana.');
+    toast.info('Item removido da lista dinâmica.');
   };
 
-  // Adicionar produto manual ao pedido da semana
+  const handleUpdateMasterItem = (productId: string, patch: Partial<WeeklyOrderSelectionItem>) => {
+    if (!masterSupplierId) return;
+    setCurrentOrder((prev) => ({
+      ...prev,
+      items: prev.items.map((item) => item.productId === productId
+        ? { ...item, ...patch, supplierId: masterSupplierId }
+        : item)
+    }));
+  };
+
+  const handleSendMasterQuote = (mode: 'copy' | 'whatsapp') => {
+    const supplier = supplierMap.get(masterSupplierId);
+    if (!supplier || masterSupplierItems.length === 0) {
+      toast.warning('Selecione um fornecedor com ao menos uma pendência vinculada.');
+      return;
+    }
+    const message = formatSupplierOrderForWhatsApp(
+      supplier,
+      masterSupplierItems.map((item) => ({
+        productName: item.productName,
+        unit: item.unit,
+        quantity: item.desiredQuantity || 1,
+        price: item.currentPrice,
+        notes: item.notes
+      })),
+      operationDate
+    );
+    const quoteRequest = upsertQuoteRequest(supplier, masterSupplierItems, message);
+    if (!quoteRequest) return;
+    if (mode === 'copy') {
+      navigator.clipboard.writeText(message).then(() => {
+        toast.success(`Cotação para ${supplier.name} registrada e mensagem copiada.`);
+      });
+      return;
+    }
+    const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
+    const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
+    const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
+    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`, '_blank');
+    toast.success(`Cotação para ${supplier.name} registrada e WhatsApp preparado.`);
+  };
+
+  // Adicionar produto manual à lista dinâmica
   const handleAddManualProductToOrder = (product: Product) => {
     if (currentOrder.items.some((it) => it.productId === product.id)) {
       toast.warning('Este produto já está na lista do pedido.');
@@ -576,6 +577,7 @@ export default function Home() {
       category: product.category,
       unit: product.unit,
       selected: true,
+      requestedAt: new Date().toISOString(),
       requestedQuantity: last?.quantityBought || 1,
       desiredQuantity: last?.quantityBought || 1,
       lastPurchasedQuantity: last?.quantityBought,
@@ -620,7 +622,7 @@ export default function Home() {
       return;
     }
     if (currentOrder.items.some((item) => item.productId === product.id)) {
-      toast.warning('Este produto já está na compra da semana. Edite a linha existente para trocar fornecedor ou quantidade.');
+      toast.warning('Este produto já está na lista dinâmica. Edite a linha existente ou escolha outro item.');
       return;
     }
     const last = getLastPurchase(product);
@@ -631,6 +633,7 @@ export default function Home() {
       category: product.category,
       unit: product.unit,
       selected: true,
+      requestedAt: new Date().toISOString(),
       requestedQuantity: quantity,
       desiredQuantity: quantity,
       lastPurchasedQuantity: last?.quantityBought,
@@ -644,7 +647,7 @@ export default function Home() {
     };
     setCurrentOrder((previous) => ({ ...previous, items: [...previous.items, newItem] }));
     setIsWeeklyItemModalOpen(false);
-    toast.success(`${product.name} adicionado à compra da semana.`);
+    toast.success(`${product.name} adicionado à lista dinâmica.`);
   };
 
   const openManualPurchaseModal = () => {
@@ -682,6 +685,7 @@ export default function Home() {
       category: product.category,
       unit: product.unit,
       selected: true,
+      requestedAt: new Date().toISOString(),
       requestedQuantity: quantity,
       desiredQuantity: quantity,
       lastPurchasedQuantity: last?.quantityBought,
@@ -710,7 +714,7 @@ export default function Home() {
     supplierId: string,
     items: WeeklyOrderSelectionItem[],
     date: string,
-    source: 'weekly' | 'manual'
+    source: 'weekly' | 'manual' | 'operational'
   ) => {
     if (!supplierId || items.length === 0) {
       toast.warning('Selecione um fornecedor com pelo menos um item.');
@@ -740,6 +744,7 @@ export default function Home() {
       const purchasedKeys = new Set(
         purchaseConfirmation.items.map((item) => `${item.productId}:${item.supplierId}`)
       );
+      const purchasedProductIds = new Set(purchaseConfirmation.items.map((item) => item.productId));
       const newDb = {
         ...purchaseDb,
         quoteRequests: purchaseDb.quoteRequests.map((request) => {
@@ -756,10 +761,12 @@ export default function Home() {
       saveDatabase(newDb);
       setDb(newDb);
 
-      if (purchaseConfirmation.source === 'weekly') {
+      if (purchaseConfirmation.source !== 'manual') {
         setCurrentOrder((previous) => ({
           ...previous,
-          items: previous.items.filter((item) => !purchasedKeys.has(`${item.productId}:${item.supplierId}`))
+          items: previous.items.filter((item) => purchaseConfirmation.source === 'operational'
+            ? !purchasedProductIds.has(item.productId)
+            : !purchasedKeys.has(`${item.productId}:${item.supplierId}`))
         }));
       } else {
         setManualPurchaseItems([]);
@@ -924,11 +931,13 @@ export default function Home() {
 
     const rowsHtml = pendingWeeklyItems.map((item) => {
       const quantityText = item.desiredQuantity ? `${item.desiredQuantity} ${item.unit}` : '—';
+      const requestedDate = item.requestedAt ? new Date(item.requestedAt).toLocaleDateString('pt-BR') : 'não informada';
       return `
         <tr>
           <td class="product-cell">${escapeHtml(item.productName)}</td>
           <td class="category-cell">${escapeHtml(item.category || 'Geral')}</td>
           <td class="quantity-cell">${escapeHtml(quantityText)}</td>
+          <td class="date-cell">${escapeHtml(requestedDate)}</td>
         </tr>
       `;
     }).join('');
@@ -999,6 +1008,9 @@ export default function Home() {
           th.quantity-header {
             text-align: right;
           }
+          th.date-header {
+            text-align: right;
+          }
           td {
             padding: 8px 12px;
             border-bottom: 1px solid #e2e8f0;
@@ -1020,6 +1032,11 @@ export default function Home() {
             font-weight: 700;
             text-align: right;
             color: #0f172a;
+            width: 20%;
+          }
+          .date-cell {
+            text-align: right;
+            color: #475569;
             width: 20%;
           }
           .footer {
@@ -1055,6 +1072,7 @@ export default function Home() {
               <th>Produto</th>
               <th>Categoria</th>
               <th class="quantity-header">Quantidade</th>
+              <th class="date-header">Solicitado em</th>
             </tr>
           </thead>
           <tbody>
@@ -1064,7 +1082,7 @@ export default function Home() {
 
         <div class="footer">
           <span>Gestor de Compras Kantine • Relatório de Pendências</span>
-          <span>Ordenado por categoria • Itens da compra da semana</span>
+          <span>Ordenado por categoria • Itens da lista dinâmica</span>
         </div>
 
         <script>
@@ -1079,49 +1097,23 @@ export default function Home() {
     printWindow.document.close();
   };
 
-  // Agrupamento do pedido atual por fornecedor para disparo de WhatsApp
-  const ordersBySupplier = useMemo(() => {
-    const grouped: Record<string, WeeklyOrderSelectionItem[]> = {};
+  // Tela mestre: um fornecedor selecionado enxerga todas as pendências para
+  // as quais está vinculado, mesmo que a linha ainda não tenha fornecedor
+  // escolhido. A edição da linha atribui o item ao fornecedor ativo.
+  const masterSupplierItems = useMemo(() => {
+    if (!masterSupplierId) return [];
+    return sortPendingWeeklyItems(currentOrder.items.filter((item) => {
+      const linkedSupplierIds = getSupplierIdsForProduct(db, item.productId);
+      return item.supplierId === masterSupplierId || linkedSupplierIds.includes(masterSupplierId);
+    }));
+  }, [currentOrder.items, db, masterSupplierId]);
 
-    currentOrder.items.forEach((item) => {
-      const supplierIds = getSupplierIdsForProduct(db, item.productId);
-      const destinations = supplierIds.length > 0 ? supplierIds : (item.supplierId ? [item.supplierId] : ['sem_fornecedor']);
-      destinations.forEach((supId) => {
-        if (!grouped[supId]) grouped[supId] = [];
-        grouped[supId].push(item);
-      });
-    });
-
-    return Object.entries(grouped).map(([supId, items]) => {
-      const supplier = supplierMap.get(supId) || {
-        id: 'sem_fornecedor',
-        name: 'Fornecedor Não Definido',
-        phone: ''
-      };
-      return {
-        supplier,
-        items
-      };
-    });
-  }, [currentOrder.items, db, supplierMap]);
-
-  // Para o fechamento, cada item pertence a um único fornecedor escolhido.
-  // Isso é separado de ordersBySupplier, que continua enviando cotações a todos
-  // os fornecedores históricos vinculados ao produto.
-  const purchaseGroupsBySupplier = useMemo(() => {
-    const grouped = new Map<string, WeeklyOrderSelectionItem[]>();
-    currentOrder.items.forEach((item) => {
-      if (!item.supplierId) return;
-      const items = grouped.get(item.supplierId) || [];
-      items.push(item);
-      grouped.set(item.supplierId, items);
-    });
-    return Array.from(grouped.entries()).map(([supplierId, items]) => ({
-      supplier: supplierMap.get(supplierId),
-      supplierId,
-      items
-    })).filter((group) => group.supplier);
-  }, [currentOrder.items, supplierMap]);
+  const activeMasterQuoteRequest = useMemo(() => {
+    if (!masterSupplierId) return undefined;
+    return [...db.quoteRequests]
+      .filter((request) => request.supplierId === masterSupplierId && request.orderDate === operationDate)
+      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
+  }, [db.quoteRequests, masterSupplierId, operationDate]);
 
   const pendingWeeklyItems = useMemo(
     () => sortPendingWeeklyItems(currentOrder.items),
@@ -1155,7 +1147,7 @@ export default function Home() {
     const itemKey = items.map((item) => `${item.productId}:${item.desiredQuantity || 1}`).sort().join('|');
     const existing = db.quoteRequests.find((request) =>
       request.supplierId === supplier.id &&
-      request.orderDate === currentOrder.date &&
+      request.orderDate === operationDate &&
       ['sent', 'awaiting_response'].includes(request.status) &&
       request.items.map((item) => `${item.productId}:${item.quantity}`).sort().join('|') === itemKey
     );
@@ -1163,7 +1155,7 @@ export default function Home() {
 
     const { db: newDb, quoteRequest } = createQuoteRequest(db, {
       supplierId: supplier.id,
-      orderDate: currentOrder.date,
+      orderDate: operationDate,
       message,
       items: items.map((item) => ({
         productId: item.productId,
@@ -1179,56 +1171,13 @@ export default function Home() {
   };
 
   // Copiar mensagem para fornecedor
-  const handleCopySupplierMessage = (supplier: Supplier, items: WeeklyOrderSelectionItem[]) => {
-    const message = formatSupplierOrderForWhatsApp(
-      supplier,
-      items.map((it) => ({
-        productName: it.productName,
-        unit: it.unit,
-        quantity: it.desiredQuantity || 1,
-        price: it.currentPrice,
-        notes: it.notes
-      })),
-      currentOrder.date
-    );
-
-    const quoteRequest = upsertQuoteRequest(supplier, items, message);
-    if (!quoteRequest) return;
-    navigator.clipboard.writeText(message).then(() => {
-      toast.success(`Mensagem para ${supplier.name} copiada!`);
-    });
-  };
-
-  // Abrir WhatsApp do fornecedor
-  const handleOpenWhatsAppForSupplier = (supplier: Supplier, items: WeeklyOrderSelectionItem[]) => {
-    const message = formatSupplierOrderForWhatsApp(
-      supplier,
-      items.map((it) => ({
-        productName: it.productName,
-        unit: it.unit,
-        quantity: it.desiredQuantity || 1,
-        price: it.currentPrice,
-        notes: it.notes
-      })),
-      currentOrder.date
-    );
-
-    const quoteRequest = upsertQuoteRequest(supplier, items, message);
-    if (!quoteRequest) return;
-    const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
-    const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
-    const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
-    const url = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank');
-  };
-
   const handleRemoveCurrentOrderItem = (item: WeeklyOrderSelectionItem) => {
     if (!confirm(`Remover "${item.productName}" desta lista de compra?`)) return;
     setCurrentOrder((previous) => ({
       ...previous,
       items: previous.items.filter((current) => current.productId !== item.productId)
     }));
-    toast.info(`"${item.productName}" removido do Pedido da Semana.`);
+    toast.info(`"${item.productName}" removido da lista dinâmica.`);
   };
 
   const openQuoteResponseModal = (quoteRequestId: string) => {
@@ -2201,11 +2150,7 @@ export default function Home() {
 
   const filteredPurchaseOrderCount = purchaseOrdersBySupplier.reduce((total, group) => total + group.orders.length, 0);
 
-  const quoteRequestsForReview = useMemo(
-    () => [...db.quoteRequests]
-      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
-    [db.quoteRequests]
-  );
+
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
@@ -2331,7 +2276,7 @@ export default function Home() {
             }`}
           >
             <ShoppingCart className="w-4 h-4" />
-            <span>Pedido da Semana</span>
+                    <span>Compras</span>
             {currentOrder.items.length > 0 && (
               <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0 h-4">
                 {currentOrder.items.length}
@@ -2393,7 +2338,7 @@ export default function Home() {
                     </span>
                     <CardTitle className="text-base text-slate-900 mt-2">A demanda já está sendo preenchida</CardTitle>
                     <CardDescription className="text-xs text-slate-600">
-                      Cada item marcado na visão da gerente aparece automaticamente nesta lista. Não é necessário baixar, enviar ou carregar arquivos.
+                      Cada item marcado na visão de demanda aparece automaticamente nesta lista. Não é necessário baixar, enviar ou carregar arquivos.
                     </CardDescription>
                   </div>
                   <CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-600" />
@@ -2403,7 +2348,7 @@ export default function Home() {
                 <Link href="/gerente">
                   <Button variant="outline" size="sm" className="border-blue-300 text-blue-700 bg-white hover:bg-blue-50 text-xs gap-1.5 h-9">
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Abrir visão da gerente</span>
+                    <span>Abrir visão de demanda</span>
                   </Button>
                 </Link>
                 {currentOrder.items.length > 0 && (
@@ -2423,620 +2368,185 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            {/* Tabela do Pedido da Semana */}
+            {/* Resumo da lista dinâmica */}
             <Card className="border-slate-200 shadow-xs bg-white">
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-base text-slate-900">
-                      Itens para Compra desta Semana
-                    </CardTitle>
-                    <Badge variant="secondary" className="text-xs font-medium bg-slate-100 text-slate-800">
-                      {currentOrder.items.length} produto(s)
-                    </Badge>
-                  </div>
+                  <CardTitle className="text-base text-slate-900">Lista dinâmica de necessidades</CardTitle>
                   <CardDescription className="text-xs text-slate-500 mt-0.5">
-                    Data de referência: <strong>{currentOrder.date}</strong> • Feche cada fornecedor separadamente; itens não fechados permanecem como pendência.
+                    {currentOrder.items.length} item(ns) pendente(s). Selecione um fornecedor na tela mestre abaixo para negociar e fechar a compra.
                   </CardDescription>
                 </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <div className="text-right mr-1">
-                    <span className="text-[11px] text-slate-500 block">Total estimado pendente</span>
-                    <span className="text-base font-bold text-slate-900">
-                      R$ {totalOrderEstimated.toFixed(2)}
-                    </span>
-                  </div>
-                  <Button
-                    type="button"
-                    onClick={openManualPurchaseModal}
-                    size="sm"
-                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs gap-1.5 h-9 shadow-xs"
-                  >
-                    <CalendarPlus className="w-4 h-4" />
-                    <span>Nova compra manual</span>
-                  </Button>
+                <div className="flex items-center gap-3">
+                  <div className="text-right"><span className="text-[11px] text-slate-500 block">Total com preços informados</span><span className="text-base font-bold text-slate-900">R$ {totalOrderEstimated.toFixed(2)}</span></div>
+                  <Button type="button" onClick={openManualPurchaseModal} size="sm" className="bg-slate-900 hover:bg-slate-800 text-white text-xs gap-1.5 h-9 shadow-xs"><CalendarPlus className="w-4 h-4" /><span>Nova compra manual</span></Button>
                 </div>
               </CardHeader>
-
-              <CardContent className="p-0">
-                {currentOrder.items.length === 0 ? (
-                  <div className="p-10 text-center space-y-3">
-                    <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
-                      <ShoppingCart className="w-6 h-6" />
-                    </div>
-                    <p className="text-sm font-medium text-slate-700">Nenhuma demanda marcada no momento.</p>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      Quando a gerente ou uma coordenadora marcar itens, eles aparecerão automaticamente aqui para cotação e fechamento.
-                    </p>
-                    <div className="pt-2 flex items-center justify-center">
-                      <Link href="/gerente">
-                        <Button variant="outline" size="sm" className="border-blue-300 text-blue-700 text-xs gap-1.5">
-                          <ExternalLink className="w-4 h-4" />
-                          <span>Abrir lista de demanda</span>
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
-                        <tr>
-                          <th className="px-4 py-3">Produto / Categoria</th>
-                          <th className="px-3 py-3 text-center">Unidade</th>
-                          <th className="px-3 py-3 text-center">Última Qtd</th>
-                          <th className="px-3 py-3 text-center">Qtd Final</th>
-                          <th className="px-3 py-3 text-center">Último Preço</th>
-                          <th className="px-3 py-3 text-center">Preço Negociado</th>
-                          <th className="px-3 py-3 text-center">Variação</th>
-                          <th className="px-3 py-3">Fornecedor</th>
-                          <th className="px-3 py-3">Requisitante</th>
-                          <th className="px-3 py-3 text-right">Subtotal</th>
-                          <th className="px-3 py-3 text-center">Ações</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {currentOrder.items.map((item) => {
-                          const product = productMap.get(item.productId);
-                          const lastPurchase = product ? getLastPurchase(product) : null;
-                          const linkedSupplierIds = product ? getSupplierIdsForProduct(db, product.id) : [];
-                          const availableSuppliers = linkedSupplierIds.length > 0
-                            ? linkedSupplierIds.map((supplierId) => supplierMap.get(supplierId)).filter(Boolean) as Supplier[]
-                            : db.suppliers;
-                          const priceChange = calculatePriceChange(item.currentPrice, lastPurchase?.pricePaid);
-                          const subtotal = (item.desiredQuantity || 0) * (item.currentPrice || 0);
-
-                          return (
-                            <tr key={item.productId} className="hover:bg-slate-50/80 transition-colors">
-                              <td className="px-4 py-3">
-                                <div className="font-semibold text-slate-900 text-sm">
-                                  {item.productName}
-                                </div>
-                                <div className="flex items-center gap-1.5 mt-0.5">
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal text-slate-600 bg-slate-50">
-                                    {item.category}
-                                  </Badge>
-                                  {item.notes && (
-                                    <span className="text-[11px] text-amber-800 bg-amber-50 px-1.5 rounded italic">
-                                      Obs: {item.notes}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-
-                              <td className="px-3 py-3 text-center">
-                                <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-1 rounded text-xs">
-                                  {item.unit}
-                                </span>
-                              </td>
-
-                              <td className="px-3 py-3 text-center text-slate-500 font-medium">
-                                {item.lastPurchasedQuantity !== undefined ? (
-                                  <span>{item.lastPurchasedQuantity} {item.unit}</span>
-                                ) : (
-                                  <span className="text-slate-300">-</span>
-                                )}
-                              </td>
-
-                              <td className="px-3 py-3 text-center">
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  value={item.desiredQuantity ?? ''}
-                                  onChange={(e) => handleUpdateOrderItemQuantity(item.productId, e.target.value)}
-                                  className="w-20 text-center font-bold text-sm h-8 mx-auto bg-white border-slate-300"
-                                />
-                                {item.requestedQuantity !== undefined && item.requestedQuantity !== item.desiredQuantity && (
-                                  <div className="mt-1 text-[10px] text-slate-400">pedido: {item.requestedQuantity} {item.unit}</div>
-                                )}
-                              </td>
-
-                              <td className="px-3 py-3 text-center text-slate-600 font-medium">
-                                {lastPurchase?.pricePaid !== undefined ? (
-                                  <span>R$ {lastPurchase.pricePaid.toFixed(2)}</span>
-                                ) : (
-                                  <span className="text-slate-300">-</span>
-                                )}
-                              </td>
-
-                              <td className="px-3 py-3 text-center">
-                                <div className="flex items-center justify-center gap-1">
-                                  <span className="text-slate-400 text-xs">R$</span>
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={item.currentPrice ?? ''}
-                                    onChange={(e) => handleUpdateOrderItemPrice(item.productId, e.target.value)}
-                                    className="w-24 text-right font-bold text-sm h-8 bg-white border-slate-300"
-                                    placeholder="0,00"
-                                  />
-                                </div>
-                              </td>
-
-                              {/* Variação de Preço (Alerta Visual) */}
-                              <td className="px-3 py-3 text-center">
-                                {priceChange.trend === 'up' && (
-                                  <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100 border-none text-[11px] font-semibold gap-1">
-                                    <TrendingUp className="w-3 h-3 text-rose-600" />
-                                    +{priceChange.percentage.toFixed(1)}%
-                                  </Badge>
-                                )}
-                                {priceChange.trend === 'down' && (
-                                  <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none text-[11px] font-semibold gap-1">
-                                    <TrendingDown className="w-3 h-3 text-emerald-600" />
-                                    {priceChange.percentage.toFixed(1)}%
-                                  </Badge>
-                                )}
-                                {priceChange.trend === 'equal' && (
-                                  <span className="text-slate-400 text-xs flex items-center justify-center gap-0.5">
-                                    <Minus className="w-3 h-3" /> 0%
-                                  </span>
-                                )}
-                                {priceChange.trend === 'none' && (
-                                  <span className="text-slate-300 text-xs">-</span>
-                                )}
-                              </td>
-
-                              <td className="px-3 py-3">
-                                <select
-                                  value={item.supplierId || ''}
-                                  onChange={(e) => handleUpdateOrderItemSupplier(item.productId, e.target.value)}
-                                  className="w-full text-xs bg-white border border-slate-200 rounded-md py-1.5 px-2 text-slate-700 focus:outline-blue-500"
-                                >
-                                  <option value="">Selecione o fornecedor</option>
-                                  {availableSuppliers.map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                      {s.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-
-                              <td className="px-3 py-3 text-xs text-blue-800">
-                                <span className="inline-flex max-w-[180px] rounded-md bg-blue-50 border border-blue-100 px-2 py-1 font-medium truncate" title={item.requesterName || item.requesterId || 'Não informado'}>
-                                  {item.requesterName || item.requesterId || 'Não informado'}
-                                </span>
-                              </td>
-
-                              <td className="px-3 py-3 text-right font-bold text-slate-800">
-                                R$ {subtotal.toFixed(2)}
-                              </td>
-
-                              <td className="px-3 py-3 text-center">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemoveOrderItem(item.productId)}
-                                  className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </Button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </CardContent>
             </Card>
 
-            {/* Bloco 3: fechamento individual por fornecedor */}
+            {/* Bloco 3: tela mestre da operação de compras */}
             {currentOrder.items.length > 0 && (
-              <div className="space-y-4">
-                <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs">
-                  <CardHeader className="pb-3 border-b border-emerald-100">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <CardTitle className="text-base text-emerald-950 flex items-center gap-2">
-                          <CheckCircle className="w-5 h-5 text-emerald-700" />
-                          Fechar compras por fornecedor
-                        </CardTitle>
-                        <CardDescription className="text-xs text-emerald-900/75 mt-1">
-                          Cada fornecedor tem sua própria negociação e seu próprio desfecho. Ao fechar, os itens saem desta lista e entram no histórico.
-                        </CardDescription>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => openWeeklyItemModal()}
-                        className="h-9 text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
-                      >
-                        <Plus className="w-4 h-4" />
-                        Adicionar item à semana
-                      </Button>
+              <Card className="border-emerald-300 bg-emerald-50/40 shadow-sm">
+                <CardHeader className="pb-3 border-b border-emerald-100">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-base text-emerald-950 flex items-center gap-2">
+                        <CheckCircle className="w-5 h-5 text-emerald-700" />
+                        Fechar compras por fornecedor
+                      </CardTitle>
+                      <CardDescription className="text-xs text-emerald-900/75 mt-1">
+                        Esta é a tela mestre: escolha um fornecedor para ver todas as pendências vinculadas a ele, negociar valores, cotar e fechar somente o que for atendido.
+                      </CardDescription>
                     </div>
-                  </CardHeader>
-                  <CardContent className="pt-3 space-y-3">
-                    {purchaseGroupsBySupplier.length === 0 && (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-xs text-amber-900">
-                        Selecione um fornecedor nas linhas acima para liberar o fechamento desta compra.
-                      </div>
-                    )}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                      {purchaseGroupsBySupplier.map(({ supplierId, supplier, items }) => {
-                        const groupTotal = items.reduce((total, item) => total + (item.desiredQuantity || 0) * (item.currentPrice || 0), 0);
-                        return (
-                          <div key={supplierId} className="rounded-lg border border-emerald-200 bg-white p-3 space-y-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <div className="text-sm font-bold text-slate-900">{supplier?.name}</div>
-                                <div className="text-[11px] text-slate-500">{items.length} item(s) • negociação independente</div>
-                              </div>
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => requestPurchaseConfirmation(supplierId, items, currentOrder.date, 'weekly')}
-                                className="h-8 text-[11px] gap-1 bg-emerald-700 hover:bg-emerald-800 text-white"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Fechar compra
-                              </Button>
-                            </div>
-                            <div className="divide-y divide-slate-100 rounded-md border border-slate-100">
-                              {items.map((item) => (
-                                <div key={item.productId} className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
-                                  <div className="min-w-0">
-                                    <div className="font-semibold text-slate-800 truncate">{item.productName}</div>
-                                    <div className="text-[11px] text-slate-500">{item.desiredQuantity} {item.unit}{item.currentPrice !== undefined ? ` • R$ ${item.currentPrice.toFixed(2)}` : ' • sem preço'}</div>
-                                    <div className="text-[10px] text-blue-700">Requisitante: {item.requesterName || item.requesterId || 'não informado'}</div>
-                                  </div>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleRemoveOrderItem(item.productId)}
-                                    className="h-7 w-7 p-0 shrink-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                                    title="Remover item da compra semanal"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                </div>
-                              ))}
-                            </div>
-                            <div className="flex items-center justify-between text-[11px] text-slate-500">
-                              <span>Total informado</span>
-                              <strong className="text-slate-800">R$ {groupTotal.toFixed(2)}</strong>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <Button type="button" size="sm" onClick={() => openWeeklyItemModal(masterSupplierId)} className="h-9 text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white">
+                      <Plus className="w-4 h-4" /> Adicionar item à lista
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-4 space-y-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1fr)_auto] gap-3 items-end rounded-lg border border-emerald-200 bg-white p-3">
+                    <label className="space-y-1.5">
+                      <span className="text-xs font-semibold text-slate-700">Fornecedor em operação</span>
+                      <select value={masterSupplierId} onChange={(event) => setMasterSupplierId(event.target.value)} className="w-full h-10 rounded-md border border-emerald-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="">Selecione um fornecedor para começar</option>
+                        {[...db.suppliers].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })).map((supplier) => (
+                          <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="text-xs text-slate-500 lg:text-right">
+                      <div>Pendências totais: <strong className="text-slate-800">{currentOrder.items.length}</strong></div>
+                      {masterSupplierId && <div>Elegíveis para este fornecedor: <strong className="text-emerald-700">{masterSupplierItems.length}</strong></div>}
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
 
-                <Card className="border-slate-200 bg-white shadow-xs">
-                  <CardHeader className="pb-3 border-b border-slate-100">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <CardTitle className="text-sm text-slate-900 flex items-center gap-2">
-                          <ListChecks className="w-4 h-4 text-blue-600" />
-                          Pendências de compra - {todayDateFormatted}
-                        </CardTitle>
-                        <CardDescription className="text-xs mt-1">
-                          Lista sem fornecedor ou sugestão, no mesmo formato da demanda da gerente. Ela diminui conforme cada compra é fechada.
-                        </CardDescription>
-                      </div>
-                      <div className="flex items-center gap-2 no-print">
-                        <Button type="button" variant="outline" size="sm" onClick={handlePrintPendingWeeklyList} className="h-8 text-[11px] gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50" title="Imprimir lista formatada de pendências">
-                          <Printer className="w-3.5 h-3.5 text-blue-600" /> Imprimir
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={handleCopyPendingWeeklyList} className="h-8 text-[11px] gap-1.5">
-                          <Copy className="w-3.5 h-3.5" /> Copiar lista
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={handleDownloadPendingWeeklyList} className="h-8 text-[11px] gap-1.5">
-                          <Download className="w-3.5 h-3.5" /> Baixar TXT
-                        </Button>
-                      </div>
+                  {!masterSupplierId && (
+                    <div className="rounded-lg border border-dashed border-emerald-300 bg-white px-4 py-6 text-center text-sm text-slate-600">
+                      Selecione um fornecedor acima. A tela mostrará apenas produtos do catálogo vinculados a ele.
                     </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs text-left">
-                        <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                          <tr>
-                            <th className="px-4 py-2.5">Produto</th>
-                            <th className="px-4 py-2.5">Categoria</th>
-                            <th className="px-4 py-2.5 text-right">Quantidade</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {pendingWeeklyItems.map((item) => (
-                            <tr key={item.productId} className="hover:bg-slate-50">
-                              <td className="px-4 py-2 font-semibold text-slate-800">{item.productName}</td>
-                              <td className="px-4 py-2 text-slate-600">{item.category}</td>
-                              <td className="px-4 py-2 text-right font-bold text-slate-800">{item.desiredQuantity || '—'} {item.desiredQuantity ? item.unit : ''}</td>
+                  )}
+
+                  {masterSupplierId && masterSupplierItems.length === 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 text-xs text-amber-900">
+                      Não há pendências vinculadas a este fornecedor. Para incluí-lo em um produto, ajuste o vínculo no catálogo ou use “Adicionar item à lista”.
+                    </div>
+                  )}
+
+                  {masterSupplierId && masterSupplierItems.length > 0 && (
+                    <>
+                      <div className="overflow-x-auto rounded-lg border border-emerald-200 bg-white">
+                        <table className="w-full min-w-[930px] text-xs text-left">
+                          <thead className="bg-emerald-50 text-[10px] uppercase tracking-wider text-emerald-900 border-b border-emerald-200">
+                            <tr>
+                              <th className="px-3 py-2.5">Produto / Categoria</th>
+                              <th className="px-3 py-2.5 text-center">Unidade</th>
+                              <th className="px-3 py-2.5 text-center">Quantidade</th>
+                              <th className="px-3 py-2.5 text-center">Preço negociado</th>
+                              <th className="px-3 py-2.5">Requisitante</th>
+                              <th className="px-3 py-2.5">Solicitado em</th>
+                              <th className="px-3 py-2.5 text-right">Subtotal</th>
+                              <th className="px-3 py-2.5 text-center">Ação</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+                          </thead>
+                          <tbody className="divide-y divide-emerald-100">
+                            {masterSupplierItems.map((item) => (
+                              <tr key={item.productId} className="hover:bg-emerald-50/40">
+                                <td className="px-3 py-2.5">
+                                  <div className="font-semibold text-slate-900">{item.productName}</div>
+                                  <Badge variant="outline" className="mt-1 text-[10px] px-1.5 py-0 text-slate-600">{item.category}</Badge>
+                                </td>
+                                <td className="px-3 py-2.5 text-center font-semibold text-slate-700">{item.unit}</td>
+                                <td className="px-3 py-2.5 text-center">
+                                  <Input type="number" min="0" step="any" value={item.desiredQuantity ?? ''} onChange={(event) => handleUpdateMasterItem(item.productId, { desiredQuantity: event.target.value === '' ? undefined : parseFloat(event.target.value) || undefined })} className="mx-auto h-8 w-20 text-center font-bold" />
+                                </td>
+                                <td className="px-3 py-2.5 text-center">
+                                  <div className="flex items-center justify-center gap-1"><span className="text-slate-400">R$</span><Input type="number" min="0" step="0.01" value={item.currentPrice ?? ''} onChange={(event) => handleUpdateMasterItem(item.productId, { currentPrice: event.target.value === '' ? undefined : parseFloat(event.target.value) || undefined })} className="h-8 w-24 text-right font-bold" placeholder="0,00" /></div>
+                                </td>
+                                <td className="px-3 py-2.5 text-blue-800"><span className="inline-flex max-w-[140px] rounded bg-blue-50 px-2 py-1 font-medium truncate" title={item.requesterName || item.requesterId || 'Não informado'}>{item.requesterName || item.requesterId || 'Não informado'}</span></td>
+                                <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">{item.requestedAt ? new Date(item.requestedAt).toLocaleDateString('pt-BR') : new Date(currentOrder.date).toLocaleDateString('pt-BR')}</td>
+                                <td className="px-3 py-2.5 text-right font-bold text-slate-800">R$ {((item.desiredQuantity || 0) * (item.currentPrice || 0)).toFixed(2)}</td>
+                                <td className="px-3 py-2.5 text-center"><Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveOrderItem(item.productId)} className="h-7 w-7 p-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Remover da lista dinâmica"><Trash2 className="w-3.5 h-3.5" /></Button></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3">
+                        <div className="text-xs text-slate-600">Total deste fornecedor: <strong className="text-sm text-slate-900">R$ {masterSupplierItems.reduce((total, item) => total + (item.desiredQuantity || 0) * (item.currentPrice || 0), 0).toFixed(2)}</strong></div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="button" variant="outline" size="sm" onClick={() => handleSendMasterQuote('copy')} className="h-9 text-xs gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50"><Copy className="w-3.5 h-3.5" /> Copiar cotação</Button>
+                          <Button type="button" size="sm" onClick={() => handleSendMasterQuote('whatsapp')} className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5" /> Enviar cotação no WhatsApp</Button>
+                          <Button type="button" size="sm" onClick={() => requestPurchaseConfirmation(masterSupplierId, masterSupplierItems.map((item) => ({ ...item, supplierId: masterSupplierId })), operationDate, 'operational')} className="h-9 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5" /> Fechar compra</Button>
+                        </div>
+                      </div>
+
+                      {activeMasterQuoteRequest && (
+                        <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div><div className="text-xs font-bold text-blue-950">Cotação enviada para {supplierMap.get(masterSupplierId)?.name}</div><div className="text-[11px] text-blue-800/80">{activeMasterQuoteRequest.sentAt ? new Date(activeMasterQuoteRequest.sentAt).toLocaleString('pt-BR') : 'data não informada'} • {activeMasterQuoteRequest.items.length} item(s)</div></div>
+                            <Badge variant="outline" className={activeMasterQuoteRequest.response ? 'border-blue-300 bg-white text-blue-700 text-[10px]' : 'border-amber-300 bg-amber-50 text-amber-800 text-[10px]'}>{activeMasterQuoteRequest.response ? 'Retorno recebido' : 'Aguardando retorno'}</Badge>
+                          </div>
+                          <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => openQuoteResponseModal(activeMasterQuoteRequest.id)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white"><Upload className="w-3.5 h-3.5 mr-1" /> {activeMasterQuoteRequest.response ? 'Revisar retorno' : 'Carregar retorno'}</Button>{!activeMasterQuoteRequest.response && <Button type="button" variant="ghost" size="sm" onClick={() => handleDeletePendingQuoteRequest(activeMasterQuoteRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação</Button>}</div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
             )}
 
-            {/* Bloco 4: Disparo de Pedidos por Fornecedor (WhatsApp) */}
-            {currentOrder.items.length > 0 && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <MessageSquare className="w-5 h-5 text-emerald-600" />
-                      Disparo de Pedidos por Fornecedor (WhatsApp)
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Os itens do pedido foram divididos automaticamente por fornecedor com mensagem limpa pronta para envio.
-                    </p>
-                  </div>
+            <Card className="border-slate-200 bg-white shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-100">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div><CardTitle className="text-sm text-slate-900 flex items-center gap-2"><ListChecks className="w-4 h-4 text-blue-600" /> Pendências de compra</CardTitle><CardDescription className="text-xs mt-1">Itens ainda não fechados. A data registra quando cada necessidade entrou na lista dinâmica.</CardDescription></div>
+                  <div className="flex items-center gap-2 no-print"><Button type="button" variant="outline" size="sm" onClick={handlePrintPendingWeeklyList} className="h-8 text-[11px] gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50"><Printer className="w-3.5 h-3.5 text-blue-600" /> Imprimir</Button><Button type="button" variant="outline" size="sm" onClick={handleCopyPendingWeeklyList} className="h-8 text-[11px] gap-1.5"><Copy className="w-3.5 h-3.5" /> Copiar lista</Button><Button type="button" variant="outline" size="sm" onClick={handleDownloadPendingWeeklyList} className="h-8 text-[11px] gap-1.5"><Download className="w-3.5 h-3.5" /> Baixar TXT</Button></div>
                 </div>
+              </CardHeader>
+              <CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full text-xs text-left"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200"><tr><th className="px-4 py-2.5">Produto</th><th className="px-4 py-2.5">Categoria</th><th className="px-4 py-2.5 text-right">Quantidade</th><th className="px-4 py-2.5 text-right">Solicitado em</th></tr></thead><tbody className="divide-y divide-slate-100">{pendingWeeklyItems.map((item) => <tr key={item.productId} className="hover:bg-slate-50"><td className="px-4 py-2 font-semibold text-slate-800">{item.productName}</td><td className="px-4 py-2 text-slate-600">{item.category}</td><td className="px-4 py-2 text-right font-bold text-slate-800">{item.desiredQuantity || '—'} {item.desiredQuantity ? item.unit : ''}</td><td className="px-4 py-2 text-right whitespace-nowrap text-slate-600">{item.requestedAt ? new Date(item.requestedAt).toLocaleDateString('pt-BR') : new Date(currentOrder.date).toLocaleDateString('pt-BR')}</td></tr>)}</tbody></table></div></CardContent>
+            </Card>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {ordersBySupplier.map(({ supplier, items }) => {
-                    const estimatedTotal = items.reduce(
-                      (acc, it) => acc + (it.desiredQuantity || 0) * (it.currentPrice || 0),
-                      0
-                    );
-                    const quoteRequest = [...db.quoteRequests].reverse().find((request) =>
-                      request.supplierId === supplier.id && request.orderDate === currentOrder.date
-                    );
-                    const quotedLines = quoteRequest?.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
-
+            {quoteOffersByProduct.size > 0 && (
+              <Card className="border-amber-200 bg-amber-50/40 shadow-xs">
+                <CardHeader className="pb-3 border-b border-amber-100">
+                  <CardTitle className="text-sm text-amber-950 flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-600" />
+                    Comparar propostas recebidas
+                  </CardTitle>
+                  <CardDescription className="text-xs text-amber-900/75">
+                    A melhor proposta de cada item fica destacada. Escolha a oferta e ela será aplicada à linha do fornecedor ativo.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 pt-3">
+                  {Array.from(quoteOffersByProduct.entries()).map(([productId, offers]) => {
+                    const product = productMap.get(productId);
+                    const best = bestQuoteByProduct.get(productId);
                     return (
-                      <Card key={supplier.id} className="border-slate-200 bg-white shadow-xs">
-                        <CardHeader className="pb-3 border-b border-slate-100">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <CardTitle className="text-sm font-bold text-slate-900">
-                                {supplier.name}
-                              </CardTitle>
-                              <CardDescription className="text-xs text-slate-500">
-                                Contato: {supplier.contactName || 'Vendas'} • Tel: {supplier.phone || 'Não cadastrado'}
-                              </CardDescription>
-                            </div>
-                            <div className="flex flex-col items-end gap-1">
-                              <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 text-xs">
-                                {items.length} item(s)
-                              </Badge>
-                              <Badge
-                                variant="outline"
-                                className={`text-[10px] ${quoteRequest?.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : quoteRequest?.response ? 'border-blue-200 bg-blue-50 text-blue-700' : quoteRequest ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 text-slate-500'}`}
-                              >
-                                {quoteRequest?.status === 'converted' ? 'Pedido emitido' : quoteRequest?.response ? `Retorno: ${quotedLines}/${items.length}` : quoteRequest ? 'Aguardando retorno' : 'Não enviada'}
-                              </Badge>
-                            </div>
-                          </div>
-                        </CardHeader>
-
-                        <CardContent className="pt-3 space-y-3">
-                          {/* Prévia da lista de itens */}
-                          <div className="bg-slate-50 rounded-lg p-3 text-xs space-y-1.5 border border-slate-100 max-h-48 overflow-y-auto">
-                            {items.map((it) => (
-                              <div key={it.productId} className="flex items-center justify-between gap-2 text-slate-700">
-                                <div className="min-w-0">
-                                  <span className="font-semibold text-slate-900">• {it.productName}</span>
-                                  {it.notes && <span className="text-slate-400 italic ml-1">({it.notes})</span>}
-                                </div>
-                                <div className="flex items-center gap-1 whitespace-nowrap ml-2">
-                                  <div className="text-right">
-                                    <strong>{it.desiredQuantity} {it.unit}</strong>
-                                    {it.currentPrice ? (
-                                      <span className="text-slate-500 ml-1.5">
-                                        (R$ {(it.desiredQuantity! * it.currentPrice).toFixed(2)})
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleRemoveCurrentOrderItem(it)}
-                                    className="h-7 w-7 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                                    title="Remover item do Pedido da Semana"
-                                    aria-label={`Remover ${it.productName}`}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
+                      <div key={productId} className="rounded-lg border border-amber-100 bg-white p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div><div className="text-xs font-bold text-slate-900">{product?.name || offers[0]?.line.productName}</div><div className="text-[11px] text-slate-500">{offers.length} proposta(s) com preço informado</div></div>
+                          {best && <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] gap-1"><Trophy className="w-3 h-3" /> Melhor preço: R$ {best.line.unitPrice?.toFixed(2)}</Badge>}
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          {offers.map((offer, offerIndex) => {
+                            const isBest = offerIndex === 0;
+                            const isSelected = db.selectedQuoteLines[productId] === offer.line.id;
+                            return (
+                              <div key={`${offer.request.id}_${offer.line.id}`} className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 ${isBest ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 bg-slate-50/60'}`}>
+                                <div className="min-w-0"><div className="flex items-center gap-1.5">{isBest && <Trophy className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}<span className="text-[11px] font-semibold text-slate-800 truncate">{offer.supplier.name}</span></div><div className="text-[11px] text-slate-600 mt-0.5">R$ <strong>{offer.line.unitPrice?.toFixed(2)}</strong> / {offer.line.unit}{offer.line.quotedQuantity !== undefined && ` • ${offer.line.quotedQuantity} ${offer.line.unit}`}</div></div>
+                                <Button type="button" size="sm" variant={isSelected ? 'default' : 'outline'} onClick={() => handleUseQuoteForOrder(offer.request, offer.line)} className={`h-7 text-[11px] shrink-0 ${isSelected ? 'bg-blue-600 hover:bg-blue-700 text-white' : isBest ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-100' : 'border-slate-300 text-slate-700'}`}>{isSelected ? 'Selecionada' : 'Usar proposta'}</Button>
                               </div>
-                            ))}
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs pt-1">
-                            <span className="text-slate-500">Total previsto para este fornecedor:</span>
-                            <span className="font-bold text-slate-900 text-sm">
-                              R$ {estimatedTotal.toFixed(2)}
-                            </span>
-                          </div>
-
-                          <div className="rounded-md border border-blue-100 bg-blue-50/60 px-2.5 py-2 text-[11px] text-blue-800">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold">Retorno da cotação</span>
-                              <span className="text-blue-600">Texto, arquivo ou print</span>
-                            </div>
-                            <p className="mt-0.5 text-blue-700/80">
-                              O reconhecimento nunca emite o pedido sozinho: primeiro você confere os itens, preços e campos sem resposta.
-                            </p>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-                            <Button
-                              onClick={() => handleCopySupplierMessage(supplier, items)}
-                              variant="outline"
-                              size="sm"
-                              className="flex-1 min-w-[145px] text-xs gap-1.5 h-9 border-slate-300"
-                            >
-                              <Copy className="w-3.5 h-3.5 text-slate-600" />
-                              <span>Copiar Mensagem</span>
-                            </Button>
-
-                            <Button
-                              onClick={() => handleOpenWhatsAppForSupplier(supplier, items)}
-                              size="sm"
-                              className="flex-1 min-w-[145px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-9"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>Abrir WhatsApp</span>
-                            </Button>
-                            <Button
-                              onClick={() => quoteRequest && openQuoteResponseModal(quoteRequest.id)}
-                              disabled={!quoteRequest}
-                              variant="outline"
-                              size="sm"
-                              className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 text-xs gap-1.5 h-9"
-                              title={!quoteRequest ? 'Envie a cotação primeiro para registrar o retorno' : 'Carregar retorno por texto, arquivo ou print'}
-                            >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>{quoteRequest?.response ? 'Revisar retorno' : 'Carregar retorno'}</span>
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
                   })}
-                </div>
-
-                {quoteOffersByProduct.size > 0 && (
-                  <Card className="border-amber-200 bg-amber-50/40 shadow-xs">
-                    <CardHeader className="pb-3 border-b border-amber-100">
-                      <CardTitle className="text-sm text-amber-950 flex items-center gap-2">
-                        <Trophy className="w-4 h-4 text-amber-600" />
-                        Comparar propostas recebidas
-                      </CardTitle>
-                      <CardDescription className="text-xs text-amber-900/75">
-                        A melhor proposta de cada item fica destacada. Você escolhe a oferta; só depois ela entra no pedido final.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3 pt-3">
-                      {Array.from(quoteOffersByProduct.entries()).map(([productId, offers]) => {
-                        const product = productMap.get(productId);
-                        const best = bestQuoteByProduct.get(productId);
-                        return (
-                          <div key={productId} className="rounded-lg border border-amber-100 bg-white p-3 space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <div className="text-xs font-bold text-slate-900">{product?.name || offers[0]?.line.productName}</div>
-                                <div className="text-[11px] text-slate-500">{offers.length} proposta(s) com preço informado</div>
-                              </div>
-                              {best && <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] gap-1"><Trophy className="w-3 h-3" /> Melhor preço: R$ {best.line.unitPrice?.toFixed(2)}</Badge>}
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                              {offers.map((offer, offerIndex) => {
-                                const isBest = offerIndex === 0;
-                                const isSelected = db.selectedQuoteLines[productId] === offer.line.id;
-                                return (
-                                  <div key={`${offer.request.id}_${offer.line.id}`} className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 ${isBest ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 bg-slate-50/60'}`}>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5">
-                                        {isBest && <Trophy className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                                        <span className="text-[11px] font-semibold text-slate-800 truncate">{offer.supplier.name}</span>
-                                      </div>
-                                      <div className="text-[11px] text-slate-600 mt-0.5">
-                                        R$ <strong>{offer.line.unitPrice?.toFixed(2)}</strong> / {offer.line.unit}
-                                        {offer.line.quotedQuantity !== undefined && ` • ${offer.line.quotedQuantity} ${offer.line.unit}`}
-                                      </div>
-                                    </div>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant={isSelected ? 'default' : 'outline'}
-                                      onClick={() => handleUseQuoteForOrder(offer.request, offer.line)}
-                                      className={`h-7 text-[11px] shrink-0 ${isSelected ? 'bg-blue-600 hover:bg-blue-700 text-white' : isBest ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-100' : 'border-slate-300 text-slate-700'}`}
-                                    >
-                                      {isSelected ? 'Selecionada' : 'Usar proposta'}
-                                    </Button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
+                </CardContent>
+              </Card>
             )}
-          </div>
-        )}
 
-        {/* ======================================================== */}
-        {activeTab === 'order' && quoteRequestsForReview.length > 0 && (
-          <Card className="border-blue-200 bg-blue-50/40 shadow-xs">
-            <CardHeader className="pb-3 border-b border-blue-100">
-              <CardTitle className="text-sm text-blue-950 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-blue-600" />
-                Retornos de cotações
-              </CardTitle>
-              <CardDescription className="text-xs text-blue-800/80">
-                Carregue aqui a mensagem, arquivo ou print recebido do fornecedor, mesmo que a lista da semana já tenha sido fechada ou esteja vazia.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-3">
-              <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-              {quoteRequestsForReview.map((request) => {
-                const supplier = supplierMap.get(request.supplierId);
-                const pricedLines = request.response?.lines.filter((line) => line.unitPrice !== undefined).length || 0;
-                return (
-                  <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-white px-3 py-2.5">
-                    <div>
-                      <div className="text-xs font-bold text-slate-900">{supplier?.name || request.supplierId}</div>
-                      <div className="text-[11px] text-slate-500">
-                        {request.orderDate} • {request.items.length} item(s) • {request.response ? `${pricedLines} preço(s) reconhecido(s)` : 'aguardando retorno'}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className={request.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]' : request.response ? 'border-blue-200 bg-blue-50 text-blue-700 text-[10px]' : 'border-amber-200 bg-amber-50 text-amber-700 text-[10px]'}>
-                        {request.status === 'converted' ? 'Pedido emitido' : request.response ? 'Respondida' : 'Aguardando'}
-                      </Badge>
-                      <Button type="button" size="sm" variant="outline" onClick={() => openQuoteResponseModal(request.id)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-blue-50">
-                        <Upload className="w-3.5 h-3.5 mr-1" />
-                        {request.response ? 'Revisar retorno' : 'Carregar retorno'}
-                      </Button>
-                      {!request.response && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleDeletePendingQuoteRequest(request)}
-                          className="h-8 w-8 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                          title="Excluir disparo sem retorno"
-                          aria-label={`Excluir disparo para ${supplier?.name || request.supplierId}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-              </div>
-            </CardContent>
-          </Card>
+          </div>
         )}
 
         {/* ABA 2: CADASTRO DE PRODUTOS                              */}
@@ -3235,7 +2745,7 @@ export default function Home() {
                                 size="sm"
                                 onClick={() => handleAddManualProductToOrder(p)}
                                 className="h-7 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
-                                title="Incluir no pedido da semana"
+                                title="Incluir na lista dinâmica"
                               >
                                 + Pedido
                               </Button>
@@ -3496,7 +3006,7 @@ export default function Home() {
                                   {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
                                 </p>
                                 <p className="text-[11px] text-slate-500">
-                                  {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : 'compra da semana'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
+                              {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : order.source === 'operational' ? 'lista dinâmica' : 'compra antiga da semana'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
                                 </p>
                               </div>
                               <div className="flex items-center gap-2">
@@ -3659,7 +3169,7 @@ export default function Home() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
               <Plus className="w-5 h-5 text-emerald-700" />
-              Adicionar item à compra da semana
+              Adicionar item à lista dinâmica
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 pt-1">
@@ -3830,7 +3340,7 @@ export default function Home() {
             <div className="space-y-3 text-xs">
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5">
                 <div className="font-bold text-emerald-950">{supplierMap.get(purchaseConfirmation.supplierId)?.name || 'Fornecedor'}</div>
-                <div className="text-emerald-900/75">{purchaseConfirmation.source === 'manual' ? 'Compra manual' : 'Compra da semana'} • {purchaseConfirmation.date} • {purchaseConfirmation.items.length} item(s)</div>
+                <div className="text-emerald-900/75">{purchaseConfirmation.source === 'manual' ? 'Compra manual' : purchaseConfirmation.source === 'operational' ? 'Compra da lista dinâmica' : 'Compra antiga da semana'} • {purchaseConfirmation.date} • {purchaseConfirmation.items.length} item(s)</div>
               </div>
               <p className="text-slate-600">Esta ação abastece os históricos, marca a cotação como pedido emitido e abre uma confirmação com as quantidades e valores negociados no WhatsApp do fornecedor.</p>
               <div className="rounded-md border border-slate-200 divide-y divide-slate-100">

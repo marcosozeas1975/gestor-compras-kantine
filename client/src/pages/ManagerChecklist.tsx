@@ -233,6 +233,7 @@ export default function ManagerChecklist() {
         category: item.category,
         unit: item.unit,
         selected: true,
+        requestedAt: item.requestedAt || new Date().toISOString(),
         requestedQuantity: item.desiredQuantity,
         desiredQuantity: item.desiredQuantity,
         lastPurchasedQuantity: item.lastPurchasedQuantity,
@@ -297,6 +298,7 @@ export default function ManagerChecklist() {
             return {
               ...it,
               selected: !isCurrentlySelected,
+              requestedAt: isCurrentlySelected ? undefined : (it.requestedAt || new Date().toISOString()),
               desiredQuantity: isCurrentlySelected
                 ? undefined
                 : it.lastPurchasedQuantity || 1,
@@ -321,6 +323,7 @@ export default function ManagerChecklist() {
             return {
               ...it,
               desiredQuantity: isNaN(num as number) ? undefined : num,
+              requestedAt: it.requestedAt || new Date().toISOString(),
               requesterId: it.requesterId || user?.id,
               requesterName: it.requesterName || requesterName
             };
@@ -341,6 +344,7 @@ export default function ManagerChecklist() {
             return {
               ...it,
               notes: val,
+              requestedAt: isWeeklyOrderItemSelected(it) ? (it.requestedAt || new Date().toISOString()) : it.requestedAt,
               requesterId: isWeeklyOrderItemSelected(it) ? (it.requesterId || user?.id) : it.requesterId,
               requesterName: isWeeklyOrderItemSelected(it) ? (it.requesterName || requesterName) : it.requesterName
             };

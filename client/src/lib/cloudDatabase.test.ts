@@ -59,6 +59,7 @@ describe('cloudDatabase mapping & normalization', () => {
       category: 'Limpeza',
       unit: 'UN',
       selected: true,
+      requestedAt: '2026-10-05T09:30:00.000Z',
       desiredQuantity: 10,
       currentPrice: 12.5,
       supplierId: 'sup_test_1',
@@ -70,11 +71,14 @@ describe('cloudDatabase mapping & normalization', () => {
 
     const { db: updatedDb, purchaseOrder } = recordFinalPurchase(db, {
       date: '2026-09-30',
+      source: 'operational',
       supplierId: 'sup_test_1',
       items: [item]
     });
 
     expect(purchaseOrder.totalAmount).toBe(125);
+    expect(purchaseOrder.source).toBe('operational');
+    expect(purchaseOrder.weekLabel).toBe('Lista dinâmica de 30/09');
     expect(updatedDb.purchaseOrders).toHaveLength(1);
     expect(updatedDb.products[0].history).toHaveLength(1);
     expect(updatedDb.products[0].history[0]).toMatchObject({

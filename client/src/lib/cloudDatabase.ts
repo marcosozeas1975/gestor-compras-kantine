@@ -169,6 +169,7 @@ async function flushWeeklyDemandSync(): Promise<void> {
       unit: item.unit,
       desired_quantity: item.desiredQuantity ?? null,
       last_purchased_quantity: item.lastPurchasedQuantity ?? null,
+      requested_at: item.requestedAt || new Date().toISOString(),
       current_price: item.currentPrice ?? null,
       supplier_id: item.supplierId || null,
       requester_id: item.requesterId || null,
@@ -182,11 +183,11 @@ async function flushWeeklyDemandSync(): Promise<void> {
       await upsertInBatches(client, 'weekly_demand_items', rows);
     } catch (error) {
       const message = normalizeError(error).message.toLowerCase();
-      const optionalColumnMissing = message.includes('buyer_id') || message.includes('buyer_name_snapshot') || message.includes('requester_id') || message.includes('requester_name_snapshot') || message.includes('current_price') || message.includes('supplier_id');
+      const optionalColumnMissing = message.includes('buyer_id') || message.includes('buyer_name_snapshot') || message.includes('requester_id') || message.includes('requester_name_snapshot') || message.includes('requested_at') || message.includes('current_price') || message.includes('supplier_id');
       if (!optionalColumnMissing) throw error;
       // A demanda básica continua funcionando mesmo antes de o administrador
       // aplicar a migração colaborativa com os campos de negociação.
-      await upsertInBatches(client, 'weekly_demand_items', rows.map(({ current_price: _price, supplier_id: _supplier, requester_id: _requester, requester_name_snapshot: _requesterName, buyer_id: _buyer, buyer_name_snapshot: _buyerName, ...legacyRow }) => legacyRow));
+      await upsertInBatches(client, 'weekly_demand_items', rows.map(({ current_price: _price, supplier_id: _supplier, requested_at: _requestedAt, requester_id: _requester, requester_name_snapshot: _requesterName, buyer_id: _buyer, buyer_name_snapshot: _buyerName, ...legacyRow }) => legacyRow));
     }
     const { data: existing, error: existingError } = await client
       .from('weekly_demand_items')
@@ -429,7 +430,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     recordedAt: String(row.recorded_at || new Date().toISOString()),
     weekLabel: String(row.week_label || ''),
     supplierId: String(row.supplier_id),
-    source: row.source === 'manual' ? 'manual' : 'weekly',
+    source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : 'weekly',
     totalAmount: Number(row.total_amount || 0),
     items: purchaseItemsByOrder.get(String(row.id)) || []
   }));
@@ -517,6 +518,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
               category: String(row.category_snapshot || 'Geral'),
               unit: asUnit(row.unit),
               selected: true,
+              requestedAt: row.requested_at ? String(row.requested_at) : undefined,
               requestedQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
               desiredQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
               lastPurchasedQuantity: row.last_purchased_quantity == null ? undefined : Number(row.last_purchased_quantity),
@@ -709,6 +711,7 @@ export async function saveDatabaseToSupabase(
       unit: item.unit,
       desired_quantity: item.desiredQuantity ?? null,
       last_purchased_quantity: item.lastPurchasedQuantity ?? null,
+      requested_at: item.requestedAt || new Date().toISOString(),
       current_price: item.currentPrice ?? null,
       supplier_id: item.supplierId || null,
       requester_id: item.requesterId || null,
@@ -718,7 +721,13 @@ export async function saveDatabaseToSupabase(
       notes: item.notes || null,
       sort_order: index
     }));
-    await upsertInBatches(client, 'weekly_demand_items', demandItemRows);
+    try {
+      await upsertInBatches(client, 'weekly_demand_items', demandItemRows);
+    } catch (error) {
+      const message = normalizeError(error).message.toLowerCase();
+      if (!message.includes('requested_at')) throw error;
+      await upsertInBatches(client, 'weekly_demand_items', demandItemRows.map(({ requested_at: _requestedAt, ...legacyRow }) => legacyRow));
+    }
     const { data: existingDemandItems, error: existingDemandItemsError } = await client
       .from('weekly_demand_items')
       .select('id')

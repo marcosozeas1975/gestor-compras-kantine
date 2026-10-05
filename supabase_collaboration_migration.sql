@@ -19,6 +19,8 @@ alter table public.weekly_demand_items
 alter table public.weekly_demand_items
   add column if not exists current_price numeric(14,2);
 alter table public.weekly_demand_items
+  add column if not exists requested_at timestamptz not null default now();
+alter table public.weekly_demand_items
   add column if not exists buyer_id uuid references public.users(id) on delete set null;
 alter table public.weekly_demand_items
   add column if not exists requester_id uuid references public.users(id) on delete set null;

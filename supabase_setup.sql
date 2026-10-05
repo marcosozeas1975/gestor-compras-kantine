@@ -172,6 +172,7 @@ create table if not exists public.weekly_demand_items (
     check (unit in ('UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ')),
   desired_quantity numeric(14,3),
   last_purchased_quantity numeric(14,3),
+  requested_at timestamptz not null default now(),
   current_price numeric(14,2),
   supplier_id text references public.suppliers(id) on delete set null,
   requester_id uuid references auth.users(id) on delete set null,
@@ -195,7 +196,7 @@ create table if not exists public.purchase_orders (
   week_label text not null,
   supplier_id text not null references public.suppliers(id) on delete restrict,
   source text not null default 'weekly'
-    check (source in ('weekly', 'manual')),
+    check (source in ('weekly', 'manual', 'operational')),
   total_amount numeric(14,2) not null default 0,
   created_by uuid references auth.users(id) on delete set null,
   reopened_at timestamptz,

@@ -432,9 +432,12 @@ export function recordFinalPurchase(
   }
 
   const orderDate = order.date || new Date().toISOString().split('T')[0];
+  const dateLabel = orderDate.split('-').reverse().slice(0, 2).join('/');
   const weekLabel = order.source === 'manual'
-    ? `Compra manual de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`
-    : `Semana de ${orderDate.split('-').reverse().slice(0, 2).join('/')}`;
+    ? `Compra manual de ${dateLabel}`
+    : order.source === 'operational'
+      ? `Lista dinâmica de ${dateLabel}`
+      : `Semana de ${dateLabel}`;
   const purchaseOrderId = `purchase_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const recordedAt = new Date().toISOString();
 
@@ -971,7 +974,11 @@ export function formatPurchaseConfirmationForWhatsApp(
 ): string {
   const contactName = supplier.contactName ? cleanWhatsAppValue(supplier.contactName) : '';
   const orderDate = purchaseOrder.orderDate.split('-').reverse().join('/');
-  const purchaseLabel = purchaseOrder.source === 'manual' ? 'compra manual' : 'pedido da semana';
+  const purchaseLabel = purchaseOrder.source === 'manual'
+    ? 'compra manual'
+    : purchaseOrder.source === 'operational'
+      ? 'compra da lista dinâmica'
+      : 'pedido da semana';
   const currency = (value: number) => value.toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -1049,7 +1056,7 @@ export function sortPendingWeeklyItems(items: WeeklyOrderSelectionItem[]): Weekl
   });
 }
 
-/** Constrói o texto formatado para copiar ou baixar pendências de compras com data DD/MM/AAAA e Produto antes de Categoria. */
+/** Constrói o texto formatado para copiar ou baixar pendências de compras. */
 export function buildPendingWeeklyListText(
   items: WeeklyOrderSelectionItem[],
   dateFormatted: string = formatTodayBrazilianDate()
@@ -1057,10 +1064,15 @@ export function buildPendingWeeklyListText(
   const sorted = sortPendingWeeklyItems(items);
   const lines = sorted
     .filter((item) => item.desiredQuantity !== undefined && item.desiredQuantity > 0)
-    .map((item) => `• ${item.productName} | ${item.category} | ${item.desiredQuantity} ${item.unit}`);
+    .map((item) => {
+      const requestedDate = item.requestedAt
+        ? new Date(item.requestedAt).toLocaleDateString('pt-BR')
+        : 'não informada';
+      return `• ${item.productName} | ${item.category} | ${item.desiredQuantity} ${item.unit} | ${requestedDate}`;
+    });
   return [
     `🛒 *PENDÊNCIAS DE COMPRA - ${dateFormatted}*`,
-    'Produto | Categoria | Quantidade',
+    'Produto | Categoria | Quantidade | Solicitado em',
     ...lines,
     '',
     '_Itens ainda não fechados por fornecedor via Gestor de Compras Kantine_'

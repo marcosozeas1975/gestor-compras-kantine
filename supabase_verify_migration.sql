@@ -79,5 +79,5 @@ select table_name, column_name, data_type
 from information_schema.columns
 where table_schema = 'public'
   and table_name in ('weekly_demand_items', 'purchase_order_items', 'purchase_history')
-  and column_name in ('supplier_id', 'current_price', 'requester_id', 'requester_name_snapshot', 'buyer_id', 'buyer_name_snapshot')
+  and column_name in ('supplier_id', 'current_price', 'requested_at', 'requester_id', 'requester_name_snapshot', 'buyer_id', 'buyer_name_snapshot')
 order by table_name, column_name;
