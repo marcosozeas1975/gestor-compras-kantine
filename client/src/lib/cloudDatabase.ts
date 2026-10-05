@@ -510,22 +510,31 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
         items: weeklyDemandItemRows
           .filter((row) => String(row.demand_id) === String(latestDemandRow.id))
           .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
-          .map((row) => ({
-            productId: String(row.product_id),
-            productName: String(row.product_name_snapshot || ''),
-            category: String(row.category_snapshot || 'Geral'),
-            unit: asUnit(row.unit),
-            selected: true,
-            requestedQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
-            desiredQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
-            lastPurchasedQuantity: row.last_purchased_quantity == null ? undefined : Number(row.last_purchased_quantity),
-            currentPrice: row.current_price == null ? undefined : Number(row.current_price),
-            supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
-            requesterId: row.requester_id ? String(row.requester_id) : undefined,
-            requesterName: row.requester_name_snapshot ? String(row.requester_name_snapshot) : undefined,
-            buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
-            notes: row.notes ? String(row.notes) : undefined
-          }))
+          .map((row) => {
+            const item: NonNullable<AppDatabase['weeklyDemand']>['items'][number] = {
+              productId: String(row.product_id),
+              productName: String(row.product_name_snapshot || ''),
+              category: String(row.category_snapshot || 'Geral'),
+              unit: asUnit(row.unit),
+              selected: true,
+              requestedQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
+              desiredQuantity: row.desired_quantity == null ? undefined : Number(row.desired_quantity),
+              lastPurchasedQuantity: row.last_purchased_quantity == null ? undefined : Number(row.last_purchased_quantity),
+              supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
+              requesterId: row.requester_id ? String(row.requester_id) : undefined,
+              requesterName: row.requester_name_snapshot ? String(row.requester_name_snapshot) : undefined,
+              buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
+              notes: row.notes ? String(row.notes) : undefined
+            };
+            // Se a coluna ainda não existe em uma base antiga, não incluímos a
+            // propriedade. Isso permite que a mesclagem preserve o preço local.
+            // Quando a coluna existe e está NULL, incluímos undefined para
+            // respeitar uma limpeza intencional feita pelo usuário.
+            if (Object.prototype.hasOwnProperty.call(row, 'current_price')) {
+              item.currentPrice = row.current_price == null ? undefined : Number(row.current_price);
+            }
+            return item;
+          })
       }
     : undefined;
   const activeSuppliers = supplierRows

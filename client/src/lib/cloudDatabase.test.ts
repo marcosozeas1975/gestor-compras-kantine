@@ -182,6 +182,44 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(demandNeedsIdentityRepair(remote, mergeWeeklyDemandSnapshots(remote, local))).toBe(true);
   });
 
+  it('preserva o preço digitado quando o snapshot remoto ainda não o devolve', () => {
+    const remote: AppDatabase['weeklyDemand'] = {
+      id: 'weekly_demand_active',
+      orderDate: '2026-10-05',
+      title: 'Pedido da Semana',
+      status: 'draft',
+      updatedAt: '2026-10-05T12:00:02.000Z',
+      items: [{
+        productId: 'prod_test_1',
+        productName: 'Produto Teste',
+        category: 'Limpeza',
+        unit: 'UN',
+        selected: true,
+        desiredQuantity: 4,
+        supplierId: 'supplier_test_1'
+      }]
+    };
+    const local: AppDatabase['weeklyDemand'] = {
+      ...remote,
+      updatedAt: '2026-10-05T12:00:00.000Z',
+      items: [{
+        ...remote.items[0],
+        currentPrice: 18.75
+      }]
+    };
+
+    expect(mergeWeeklyDemandSnapshots(remote, local)?.items[0]).toMatchObject({
+      currentPrice: 18.75,
+      supplierId: 'supplier_test_1'
+    });
+
+    const remotelyCleared = {
+      ...remote,
+      items: [{ ...remote.items[0], currentPrice: undefined }]
+    };
+    expect(mergeWeeklyDemandSnapshots(remotelyCleared, local)?.items[0].currentPrice).toBeUndefined();
+  });
+
   it('não apaga uma seleção local quando o cloud chega vazio durante a gravação', () => {
     const local: AppDatabase['weeklyDemand'] = {
       id: 'weekly_demand_active',

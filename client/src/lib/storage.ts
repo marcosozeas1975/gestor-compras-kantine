@@ -651,6 +651,12 @@ export function mergeWeeklyDemandSnapshots(
       return {
         ...previous,
         ...item,
+        // O Supabase pode entregar a demanda antes de a linha filha com o
+        // preço terminar de ser gravada. Nunca deixe esse snapshot parcial
+        // apagar o preço que já foi digitado localmente.
+        ...(Object.prototype.hasOwnProperty.call(item, 'currentPrice')
+          ? { currentPrice: item.currentPrice }
+          : { currentPrice: previous.currentPrice }),
         supplierId: item.supplierId || previous.supplierId,
         requesterId: item.requesterId || previous.requesterId,
         requesterName: item.requesterName || previous.requesterName,
