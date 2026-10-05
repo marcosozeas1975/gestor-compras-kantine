@@ -30,6 +30,10 @@ import {
   normalizeDatabase,
   mergeWeeklyDemandSnapshots,
   demandNeedsIdentityRepair,
+  formatTodayBrazilianDate,
+  sortPendingWeeklyItems,
+  buildPendingWeeklyListText,
+  escapeHtml,
   createSuggestionExport,
   createQuoteRequest,
   saveQuoteResponse,
@@ -86,7 +90,8 @@ import {
   Settings,
   LogOut,
   Building2,
-  ShieldCheck
+  ShieldCheck,
+  Printer
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -886,35 +891,192 @@ export default function Home() {
     if (source === 'manual') setIsManualPurchaseModalOpen(true);
   };
 
-  const buildPendingWeeklyListText = () => {
-    const lines = pendingWeeklyItems
-      .filter((item) => item.desiredQuantity !== undefined && item.desiredQuantity > 0)
-      .map((item) => `• ${item.category} | ${item.productName} | ${item.desiredQuantity} ${item.unit}`);
-    return [
-      `🛒 *PENDÊNCIAS DE COMPRA - ${currentOrder.date}*`,
-      'Categoria | Produto | Quantidade',
-      ...lines,
-      '',
-      '_Itens ainda não fechados por fornecedor via Lista de Compras_'
-    ].join('\n');
-  };
+  const todayDateFormatted = useMemo(() => formatTodayBrazilianDate(), []);
 
   const handleCopyPendingWeeklyList = async () => {
     if (pendingWeeklyItems.length === 0) return;
-    await navigator.clipboard.writeText(buildPendingWeeklyListText());
+    await navigator.clipboard.writeText(buildPendingWeeklyListText(pendingWeeklyItems, todayDateFormatted));
     toast.success('Lista de pendências copiada.');
   };
 
   const handleDownloadPendingWeeklyList = () => {
     if (pendingWeeklyItems.length === 0) return;
-    const blob = new Blob([buildPendingWeeklyListText()], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([buildPendingWeeklyListText(pendingWeeklyItems, todayDateFormatted)], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `pendencias_compras_${currentOrder.date}.txt`;
+    anchor.download = `pendencias_compras_${todayDateFormatted.replace(/\//g, '-')}.txt`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success('Lista de pendências baixada.');
+  };
+
+  const handlePrintPendingWeeklyList = () => {
+    if (pendingWeeklyItems.length === 0) {
+      toast.warning('Nenhuma pendência na lista para imprimir.');
+      return;
+    }
+    const printWindow = window.open('', '_blank', 'width=850,height=750');
+    if (!printWindow) {
+      toast.error('Não foi possível abrir a janela de impressão. Permita pop-ups no navegador.');
+      return;
+    }
+
+    const rowsHtml = pendingWeeklyItems.map((item) => {
+      const quantityText = item.desiredQuantity ? `${item.desiredQuantity} ${item.unit}` : '—';
+      return `
+        <tr>
+          <td class="product-cell">${escapeHtml(item.productName)}</td>
+          <td class="category-cell">${escapeHtml(item.category || 'Geral')}</td>
+          <td class="quantity-cell">${escapeHtml(quantityText)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="utf-8">
+        <title>Pendências de Compra - ${todayDateFormatted}</title>
+        <style>
+          @page {
+            size: A4;
+            margin: 15mm;
+          }
+          * {
+            box-sizing: border-box;
+          }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #0f172a;
+            margin: 0;
+            padding: 12px;
+            font-size: 12px;
+          }
+          .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+          }
+          .brand-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 4px 0;
+          }
+          .report-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1e40af;
+            margin: 0;
+          }
+          .meta-info {
+            text-align: right;
+            font-size: 11px;
+            color: #475569;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+          }
+          th {
+            background-color: #f1f5f9;
+            color: #334155;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 8px 12px;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 2px solid #94a3b8;
+            text-align: left;
+          }
+          th.quantity-header {
+            text-align: right;
+          }
+          td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 11.5px;
+          }
+          tr:nth-child(even) td {
+            background-color: #f8fafc;
+          }
+          .product-cell {
+            font-weight: 600;
+            color: #0f172a;
+            width: 50%;
+          }
+          .category-cell {
+            color: #475569;
+            width: 30%;
+          }
+          .quantity-cell {
+            font-weight: 700;
+            text-align: right;
+            color: #0f172a;
+            width: 20%;
+          }
+          .footer {
+            margin-top: 24px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #64748b;
+          }
+          @media print {
+            body { padding: 0; }
+            tr { page-break-inside: avoid; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <h1 class="brand-title">Gestor de Compras Kantine</h1>
+            <h2 class="report-title">Pendências de Compra - ${todayDateFormatted}</h2>
+          </div>
+          <div class="meta-info">
+            <div>Data do relatório: <strong>${todayDateFormatted}</strong></div>
+            <div>Total: <strong>${pendingWeeklyItems.length} item(ns)</strong></div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th>Categoria</th>
+              <th class="quantity-header">Quantidade</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div class="footer">
+          <span>Gestor de Compras Kantine • Relatório de Pendências</span>
+          <span>Ordenado por categoria • Itens da compra da semana</span>
+        </div>
+
+        <script>
+          window.onload = function() {
+            window.focus();
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   // Agrupamento do pedido atual por fornecedor para disparo de WhatsApp
@@ -962,7 +1124,7 @@ export default function Home() {
   }, [currentOrder.items, supplierMap]);
 
   const pendingWeeklyItems = useMemo(
-    () => currentOrder.items,
+    () => sortPendingWeeklyItems(currentOrder.items),
     [currentOrder.items]
   );
 
@@ -2573,13 +2735,16 @@ export default function Home() {
                       <div>
                         <CardTitle className="text-sm text-slate-900 flex items-center gap-2">
                           <ListChecks className="w-4 h-4 text-blue-600" />
-                          Pendências de compra
+                          Pendências de compra - {todayDateFormatted}
                         </CardTitle>
                         <CardDescription className="text-xs mt-1">
                           Lista sem fornecedor ou sugestão, no mesmo formato da demanda da gerente. Ela diminui conforme cada compra é fechada.
                         </CardDescription>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 no-print">
+                        <Button type="button" variant="outline" size="sm" onClick={handlePrintPendingWeeklyList} className="h-8 text-[11px] gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50" title="Imprimir lista formatada de pendências">
+                          <Printer className="w-3.5 h-3.5 text-blue-600" /> Imprimir
+                        </Button>
                         <Button type="button" variant="outline" size="sm" onClick={handleCopyPendingWeeklyList} className="h-8 text-[11px] gap-1.5">
                           <Copy className="w-3.5 h-3.5" /> Copiar lista
                         </Button>
@@ -2594,16 +2759,16 @@ export default function Home() {
                       <table className="w-full text-xs text-left">
                         <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
                           <tr>
-                            <th className="px-4 py-2.5">Categoria</th>
                             <th className="px-4 py-2.5">Produto</th>
+                            <th className="px-4 py-2.5">Categoria</th>
                             <th className="px-4 py-2.5 text-right">Quantidade</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {pendingWeeklyItems.map((item) => (
                             <tr key={item.productId} className="hover:bg-slate-50">
-                              <td className="px-4 py-2 text-slate-600">{item.category}</td>
                               <td className="px-4 py-2 font-semibold text-slate-800">{item.productName}</td>
+                              <td className="px-4 py-2 text-slate-600">{item.category}</td>
                               <td className="px-4 py-2 text-right font-bold text-slate-800">{item.desiredQuantity || '—'} {item.desiredQuantity ? item.unit : ''}</td>
                             </tr>
                           ))}

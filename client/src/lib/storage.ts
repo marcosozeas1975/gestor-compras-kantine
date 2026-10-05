@@ -1023,3 +1023,50 @@ export function createSuggestionExport(
     }))
   };
 }
+
+/** Retorna a data atual no formato brasileiro DD/MM/AAAA. */
+export function formatTodayBrazilianDate(date: Date = new Date()): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+/** Ordena itens de pendência alfabeticamente por categoria (agrupando-os) e depois por produto. */
+export function sortPendingWeeklyItems(items: WeeklyOrderSelectionItem[]): WeeklyOrderSelectionItem[] {
+  return [...items].sort((left, right) => {
+    const catLeft = (left.category || 'Geral').trim();
+    const catRight = (right.category || 'Geral').trim();
+    const catOrder = catLeft.localeCompare(catRight, 'pt-BR', { sensitivity: 'base' });
+    if (catOrder !== 0) return catOrder;
+    return (left.productName || '').trim().localeCompare((right.productName || '').trim(), 'pt-BR', { sensitivity: 'base' });
+  });
+}
+
+/** Constrói o texto formatado para copiar ou baixar pendências de compras com data DD/MM/AAAA e Produto antes de Categoria. */
+export function buildPendingWeeklyListText(
+  items: WeeklyOrderSelectionItem[],
+  dateFormatted: string = formatTodayBrazilianDate()
+): string {
+  const sorted = sortPendingWeeklyItems(items);
+  const lines = sorted
+    .filter((item) => item.desiredQuantity !== undefined && item.desiredQuantity > 0)
+    .map((item) => `• ${item.productName} | ${item.category} | ${item.desiredQuantity} ${item.unit}`);
+  return [
+    `🛒 *PENDÊNCIAS DE COMPRA - ${dateFormatted}*`,
+    'Produto | Categoria | Quantidade',
+    ...lines,
+    '',
+    '_Itens ainda não fechados por fornecedor via Gestor de Compras Kantine_'
+  ].join('\n');
+}
+
+/** Escapa caracteres especiais para inserção segura em HTML de impressão. */
+export function escapeHtml(text: string): string {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
