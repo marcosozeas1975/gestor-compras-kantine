@@ -56,7 +56,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
+import { deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -1201,6 +1201,10 @@ export default function Home() {
     const newDb = result.db;
     saveDatabase(newDb);
     setDb(newDb);
+    void deletePurchaseOrderFromSupabase(result.purchaseOrder?.id || deletePurchaseTarget.id).catch((error) => {
+      console.error('[Supabase] Não foi possível excluir o pedido remoto:', error);
+      toast.error('O pedido foi removido localmente, mas não foi possível removê-lo do Supabase. Tente novamente.');
+    });
     if (result.purchaseOrder?.source !== 'manual' && result.purchaseOrder?.orderDate === currentOrder.date) {
       const currentIds = new Set(currentOrder.items.map((item) => item.productId));
       const productsAfterDelete = new Map(newDb.products.map((product) => [product.id, product]));
@@ -1272,6 +1276,10 @@ export default function Home() {
 
     saveDatabase(newDb);
     setDb(newDb);
+    void deletePurchaseOrderFromSupabase(reopenedOrder.id).catch((error) => {
+      console.error('[Supabase] Não foi possível remover o pedido reaberto do cloud:', error);
+      toast.error('O pedido foi reaberto localmente, mas não foi possível removê-lo do Supabase. Tente novamente.');
+    });
 
     if (reopenedOrder.source === 'manual') {
       setManualPurchaseDate(reopenedOrder.orderDate);

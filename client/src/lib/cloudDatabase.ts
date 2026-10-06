@@ -148,6 +148,24 @@ async function deleteByIdsNotIn(
   }
 }
 
+/** Exclui um pedido somente quando o usuário acionou exclusão/reabertura. */
+export async function deletePurchaseOrderFromSupabase(purchaseOrderId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !purchaseOrderId) return;
+
+  const { error: itemError } = await client
+    .from('purchase_order_items')
+    .delete()
+    .eq('purchase_order_id', purchaseOrderId);
+  if (itemError) throw itemError;
+
+  const { error: orderError } = await client
+    .from('purchase_orders')
+    .delete()
+    .eq('id', purchaseOrderId);
+  if (orderError) throw orderError;
+}
+
 export function enableCloudDatabaseSync(userId: string, role: 'admin' | 'manager' | 'coordinator'): void {
   cloudSyncUserId = userId;
   cloudSyncRole = role;
@@ -1059,9 +1077,9 @@ export async function saveDatabaseToSupabase(
       selected_by: cloudUserId
   })));
 
-  // Remove only child records that are safe to replace. Supplier/product rows are
-  // deliberately not hard-deleted, so the audit trail and foreign keys survive.
-  await deleteByIdsNotIn(client, 'purchase_orders', 'id', database.purchaseOrders.map((order) => order.id));
+  // Pedidos não são substituídos por um snapshot parcial. A exclusão de compra
+  // ocorre somente pela ação explícita do usuário, via helper acima. Fornecedores
+  // e produtos também não são hard-deletados, preservando auditoria.
   await deleteByIdsNotIn(client, 'quote_requests', 'id', database.quoteRequests.map((request) => request.id));
   await deleteByIdsNotIn(client, 'quote_history', 'id', database.quoteHistory.map((entry) => entry.id));
 }
