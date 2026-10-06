@@ -314,6 +314,7 @@ describe('cloudDatabase mapping & normalization', () => {
     });
 
     expect(second.db.quoteRequests).toHaveLength(2);
+    expect(second.db.purchaseOrders).toHaveLength(0);
     expect(second.db.quoteRequests.map((request) => request.supplierId)).toEqual([
       'supplier_riberfoods',
       'supplier_museu'

@@ -133,6 +133,8 @@ export interface QuoteRequestRecord {
 }
 
 export type PurchaseOrderSource = 'weekly' | 'manual' | 'operational';
+/** Define se o pedido participa do fluxo de recebimento do estoque. */
+export type PurchaseOrderReceiptStatus = 'pending' | 'received' | 'not_tracked';
 
 /** Registro imutável do pedido efetivamente realizado após negociação. */
 export interface PurchaseOrderRecord {
@@ -142,6 +144,8 @@ export interface PurchaseOrderRecord {
   weekLabel: string;
   supplierId?: string;
   source?: PurchaseOrderSource;
+  /** Pedidos históricos antigos não devem virar recebimentos automaticamente. */
+  receiptStatus?: PurchaseOrderReceiptStatus;
   totalAmount: number;
   items: Array<{
     productId: string;

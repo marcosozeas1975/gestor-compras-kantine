@@ -483,6 +483,9 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     weekLabel: String(row.week_label || ''),
     supplierId: String(row.supplier_id),
     source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : 'weekly',
+    receiptStatus: row.receipt_status === 'pending' || row.receipt_status === 'received' || row.receipt_status === 'not_tracked'
+      ? row.receipt_status
+      : undefined,
     totalAmount: Number(row.total_amount || 0),
     items: purchaseItemsByOrder.get(String(row.id)) || []
   }));
@@ -766,16 +769,24 @@ export async function saveDatabaseToSupabase(
     if (deleteSuggestionsError) throw deleteSuggestionsError;
   }
 
-  await upsertInBatches(client, 'purchase_orders', database.purchaseOrders.map((order) => ({
+  const purchaseOrderRows = database.purchaseOrders.map((order) => ({
     id: order.id,
     order_date: order.orderDate,
     recorded_at: order.recordedAt,
     week_label: order.weekLabel,
     supplier_id: order.supplierId,
     source: order.source || 'weekly',
+    receipt_status: order.receiptStatus || 'not_tracked',
     total_amount: order.totalAmount,
     created_by: cloudUserId
-  })));
+  }));
+  try {
+    await upsertInBatches(client, 'purchase_orders', purchaseOrderRows);
+  } catch (error) {
+    const message = normalizeError(error).message.toLowerCase();
+    if (!message.includes('receipt_status')) throw error;
+    await upsertInBatches(client, 'purchase_orders', purchaseOrderRows.map(({ receipt_status: _receiptStatus, ...legacyRow }) => legacyRow));
+  }
   const purchaseOrderItemRows = database.purchaseOrders.flatMap((order) => {
     const itemIds = buildStableChildIds(order.id, order.items.map((item) => item.productId));
     return order.items.map((item, index) => ({

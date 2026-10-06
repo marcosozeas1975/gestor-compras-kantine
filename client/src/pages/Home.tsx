@@ -41,6 +41,7 @@ import {
   getInventoryLastCostMap,
   recordInventoryCount,
   recordManualInventoryIssue,
+  markPurchaseOrderForReceiptTracking,
   createSuggestionExport,
   createQuoteRequest,
   buildQuoteRequestItems,
@@ -453,8 +454,16 @@ export default function Home() {
     [db.purchaseReceipts]
   );
   const pendingReceiptOrders = useMemo(
-    () => db.purchaseOrders.filter((order) => !receiptByOrderId.has(order.id)).sort((left, right) => right.orderDate.localeCompare(left.orderDate)),
+    () => db.purchaseOrders
+      .filter((order) => order.receiptStatus === 'pending' && !receiptByOrderId.has(order.id))
+      .sort((left, right) => right.orderDate.localeCompare(left.orderDate)),
     [db.purchaseOrders, receiptByOrderId]
+  );
+  const untrackedPurchaseOrders = useMemo(
+    () => db.purchaseOrders
+      .filter((order) => order.receiptStatus === 'not_tracked')
+      .sort((left, right) => `${right.orderDate}_${right.recordedAt}`.localeCompare(`${left.orderDate}_${left.recordedAt}`)),
+    [db.purchaseOrders]
   );
   const recentInventoryMovements = useMemo(
     () => [...(db.inventoryMovements || [])].sort((left, right) => `${right.movementDate}_${right.id}`.localeCompare(`${left.movementDate}_${left.id}`)).slice(0, 100),
@@ -1099,6 +1108,13 @@ export default function Home() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar o recebimento.');
     }
+  };
+
+  const handleTrackHistoricalPurchase = (order: PurchaseOrderRecord) => {
+    const newDb = markPurchaseOrderForReceiptTracking(db, order.id);
+    saveDatabase(newDb);
+    setDb(newDb);
+    toast.success('Pedido incluído na fila de recebimentos.');
   };
 
   const handleManualIssue = () => {
@@ -3153,6 +3169,30 @@ export default function Home() {
                 )}
               </CardContent>
             </Card>
+
+            {untrackedPurchaseOrders.length > 0 && (
+              <Card className="border-slate-200 bg-slate-50/70 shadow-xs">
+                <CardHeader className="pb-3 border-b border-slate-200">
+                  <CardTitle className="text-sm text-slate-900 flex items-center gap-2"><History className="w-4 h-4 text-slate-600" /> Histórico fora do controle de recebimento</CardTitle>
+                  <CardDescription className="text-xs text-slate-600">Pedidos importados ou antigos permanecem preservados, mas não são tratados como recebimentos automaticamente. Inclua somente os pedidos que ainda aguardam entrega.</CardDescription>
+                </CardHeader>
+                <CardContent className="pt-3 space-y-2">
+                  {untrackedPurchaseOrders.slice(0, 40).map((order) => {
+                    const supplier = order.supplierId ? supplierMap.get(order.supplierId) : undefined;
+                    return (
+                      <div key={order.id} className="rounded-lg border border-slate-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800">{supplier?.name || 'Fornecedor não informado'}</p>
+                          <p className="text-[11px] text-slate-500">Pedido de {order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns) • R$ {order.totalAmount.toFixed(2)}</p>
+                        </div>
+                        <Button type="button" size="sm" variant="outline" onClick={() => handleTrackHistoricalPurchase(order)} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-blue-50">Acompanhar recebimento</Button>
+                      </div>
+                    );
+                  })}
+                  {untrackedPurchaseOrders.length > 40 && <p className="text-[11px] text-slate-500 text-center pt-1">Exibindo os 40 pedidos mais recentes.</p>}
+                </CardContent>
+              </Card>
+            )}
 
             <Card className="border-slate-200 bg-white shadow-xs">
               <CardHeader className="pb-3 border-b border-slate-100">

@@ -22,6 +22,24 @@ union all select 'inventory_count_items', count(*) from public.inventory_count_i
 union all select 'users', count(*) from public.users
 order by entity;
 
+-- Pedidos de compra por situação no controle de recebimento.
+select receipt_status, count(*) as total
+from public.purchase_orders
+group by receipt_status
+order by receipt_status;
+
+-- Cotações nunca devem aparecer na fila de recebimentos.
+select
+  count(*) filter (where q.converted_purchase_order_id is null) as quotes_without_order,
+  count(*) filter (where q.converted_purchase_order_id is not null) as quotes_converted
+from public.quote_requests q;
+
+-- Cada pedido rastreado pode ter no máximo um recebimento.
+select purchase_order_id, count(*) as total_receipts
+from public.purchase_receipts
+group by purchase_order_id
+having count(*) > 1;
+
 -- Referências órfãs — todas devem retornar zero.
 select 'links_without_product' as check_name, count(*) as total
 from public.supplier_product_links l

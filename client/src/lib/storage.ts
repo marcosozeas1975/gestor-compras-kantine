@@ -7,6 +7,7 @@ import {
   ProductSuggestionExport,
   PurchaseHistoryEntry,
   PurchaseOrderRecord,
+  PurchaseOrderReceiptStatus,
   PurchaseOrderSource,
   PurchaseReceiptItem,
   PurchaseReceiptRecord,
@@ -25,6 +26,44 @@ import { queueCloudDatabaseSync } from './cloudDatabase';
 
 const STORAGE_KEY = 'lista_compras_db_v1';
 const IMPORTED_DATA_VERSION = 'master-catalog-2026-09-28-v4-categorized';
+
+function normalizePurchaseOrderReceiptStatus(
+  status: unknown,
+  orderId: string,
+  receiptOrderIds: Set<string>
+): PurchaseOrderReceiptStatus {
+  if (status === 'pending' || status === 'received' || status === 'not_tracked') return status;
+  return receiptOrderIds.has(orderId) ? 'received' : 'not_tracked';
+}
+
+/** Mantém no saldo somente entradas vinculadas a um recebimento de pedido real. */
+export function sanitizeInventoryRecords(input: {
+  purchaseOrders: PurchaseOrderRecord[];
+  purchaseReceipts?: PurchaseReceiptRecord[];
+  inventoryMovements?: InventoryMovementRecord[];
+}): Pick<AppDatabase, 'purchaseReceipts' | 'inventoryMovements'> {
+  const orderIds = new Set(input.purchaseOrders.map((order) => order.id));
+  const latestReceiptByOrder = new Map<string, PurchaseReceiptRecord>();
+  (input.purchaseReceipts || [])
+    .filter((receipt) => orderIds.has(receipt.purchaseOrderId))
+    .forEach((receipt) => {
+      const current = latestReceiptByOrder.get(receipt.purchaseOrderId);
+      if (!current || `${receipt.receivedAt}_${receipt.id}` > `${current.receivedAt}_${current.id}`) {
+        latestReceiptByOrder.set(receipt.purchaseOrderId, receipt);
+      }
+    });
+  const purchaseReceipts = Array.from(latestReceiptByOrder.values());
+  const receiptIds = new Set(purchaseReceipts.map((receipt) => receipt.id));
+  const receiptProducts = new Map<string, Set<string>>(
+    purchaseReceipts.map((receipt) => [receipt.id, new Set(receipt.items.map((item) => item.productId))])
+  );
+  const inventoryMovements = (input.inventoryMovements || []).filter((movement) => {
+    if (movement.movementType !== 'purchase_receipt') return true;
+    const receiptId = movement.referenceId || '';
+    return receiptIds.has(receiptId) && Boolean(receiptProducts.get(receiptId)?.has(movement.productId));
+  });
+  return { purchaseReceipts, inventoryMovements };
+}
 
 export const DEFAULT_CATEGORIES = [
   'Geral',
@@ -170,6 +209,17 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
   const archivedSuppliers = (input.archivedSuppliers || [])
     .filter((supplier) => !activeSupplierIds.has(supplier.id))
     .map(normalizeSupplier);
+  const rawPurchaseOrders = input.purchaseOrders || [];
+  const receiptOrderIds = new Set((input.purchaseReceipts || []).map((receipt) => receipt.purchaseOrderId));
+  const purchaseOrders = rawPurchaseOrders.map((order) => ({
+    ...order,
+    receiptStatus: normalizePurchaseOrderReceiptStatus(order.receiptStatus, order.id, receiptOrderIds)
+  }));
+  const sanitizedInventory = sanitizeInventoryRecords({
+    purchaseOrders,
+    purchaseReceipts: input.purchaseReceipts || [],
+    inventoryMovements: input.inventoryMovements || []
+  });
   return {
     dataVersion: input.dataVersion || IMPORTED_DATA_VERSION,
     products,
@@ -187,9 +237,9 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
         : undefined
     })),
     selectedQuoteLines: input.selectedQuoteLines || {},
-    purchaseOrders: input.purchaseOrders || [],
-    purchaseReceipts: input.purchaseReceipts || [],
-    inventoryMovements: input.inventoryMovements || [],
+    purchaseOrders,
+    purchaseReceipts: sanitizedInventory.purchaseReceipts,
+    inventoryMovements: sanitizedInventory.inventoryMovements,
     inventoryCounts: input.inventoryCounts || [],
     weeklyDemand: input.weeklyDemand
   };
@@ -271,6 +321,9 @@ export function confirmPurchaseReceipt(
   return {
     db: {
       ...db,
+      purchaseOrders: db.purchaseOrders.map((order) =>
+        order.id === input.purchaseOrder.id ? { ...order, receiptStatus: 'received' as const } : order
+      ),
       purchaseReceipts: [...(db.purchaseReceipts || []), receipt],
       inventoryMovements: [...(db.inventoryMovements || []), ...movements]
     },
@@ -764,6 +817,7 @@ export function recordFinalPurchase(
     weekLabel,
     supplierId: order.supplierId,
     source: order.source || 'weekly',
+    receiptStatus: 'pending',
     totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * (item.pricePaid || 0), 0),
     items: purchaseItems
   };
@@ -828,6 +882,21 @@ export function deletePurchaseOrder(
   };
 
   return { db: newDb, purchaseOrder };
+}
+
+/** Inclui deliberadamente um pedido histórico real na fila de recebimento. */
+export function markPurchaseOrderForReceiptTracking(
+  db: AppDatabase,
+  purchaseOrderId: string
+): AppDatabase {
+  return {
+    ...db,
+    purchaseOrders: db.purchaseOrders.map((order) =>
+      order.id === purchaseOrderId && order.receiptStatus !== 'received'
+        ? { ...order, receiptStatus: 'pending' as const }
+        : order
+    )
+  };
 }
 
 // Gera o catálogo base para a gerente preencher

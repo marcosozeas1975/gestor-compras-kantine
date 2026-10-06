@@ -22,6 +22,34 @@ create table if not exists public.purchase_receipts (
   created_at timestamptz not null default now()
 );
 
+-- Um pedido antigo não pode virar recebimento pendente apenas porque a tabela
+-- de estoque foi criada. Pedidos novos são marcados pelo app como pending;
+-- pedidos que já possuem recebimento ficam received; o restante permanece
+-- preservado como histórico, mas fora do fluxo de conferência.
+alter table public.purchase_orders
+  add column if not exists receipt_status text not null default 'not_tracked';
+
+alter table public.purchase_orders
+  drop constraint if exists purchase_orders_receipt_status_check;
+alter table public.purchase_orders
+  add constraint purchase_orders_receipt_status_check
+  check (receipt_status in ('pending', 'received', 'not_tracked'));
+
+update public.purchase_orders o
+set receipt_status = 'received'
+where exists (
+  select 1 from public.purchase_receipts r
+  where r.purchase_order_id = o.id
+);
+
+update public.purchase_orders
+set receipt_status = 'not_tracked'
+where receipt_status is distinct from 'pending'
+  and receipt_status is distinct from 'received';
+
+create index if not exists purchase_orders_receipt_status_idx
+  on public.purchase_orders (receipt_status, order_date desc);
+
 create index if not exists purchase_receipts_received_date_idx
   on public.purchase_receipts (received_date desc);
 create index if not exists purchase_receipts_order_idx
@@ -45,6 +73,30 @@ create table if not exists public.purchase_receipt_items (
 create index if not exists purchase_receipt_items_product_idx
   on public.purchase_receipt_items (product_id);
 
+create or replace function public.validate_purchase_receipt_order()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  order_receipt_status text;
+begin
+  select receipt_status into order_receipt_status
+  from public.purchase_orders
+  where id = new.purchase_order_id;
+
+  if order_receipt_status is null or order_receipt_status not in ('pending', 'received') then
+    raise exception 'Somente pedidos de compra rastreados podem receber confirmação de recebimento';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_purchase_receipt_order_trigger on public.purchase_receipts;
+create trigger validate_purchase_receipt_order_trigger
+  before insert or update on public.purchase_receipts
+  for each row execute procedure public.validate_purchase_receipt_order();
+
 create table if not exists public.inventory_movements (
   id text primary key default (gen_random_uuid()::text),
   product_id text not null references public.products(id) on delete restrict,
@@ -67,6 +119,27 @@ create index if not exists inventory_movements_product_date_idx
   on public.inventory_movements (product_id, movement_date desc, created_at desc);
 create index if not exists inventory_movements_reference_idx
   on public.inventory_movements (reference_id);
+
+create or replace function public.validate_purchase_receipt_movement()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.movement_type = 'purchase_receipt'
+     and (new.reference_id is null or not exists (
+       select 1 from public.purchase_receipts r where r.id = new.reference_id
+     )) then
+    raise exception 'Entrada de compra deve apontar para um recebimento confirmado';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_purchase_receipt_movement_trigger on public.inventory_movements;
+create trigger validate_purchase_receipt_movement_trigger
+  before insert or update on public.inventory_movements
+  for each row execute procedure public.validate_purchase_receipt_movement();
 
 create table if not exists public.inventory_counts (
   id text primary key default (gen_random_uuid()::text),

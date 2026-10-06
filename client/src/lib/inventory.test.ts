@@ -6,7 +6,8 @@ import {
   normalizeDatabase,
   recordInventoryCount,
   recordManualInventoryIssue,
-  recordFinalPurchase
+  recordFinalPurchase,
+  markPurchaseOrderForReceiptTracking
 } from './storage';
 
 describe('controle de estoque', () => {
@@ -114,5 +115,91 @@ describe('controle de estoque', () => {
       receivedDate: '2026-10-07',
       items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 10 }]
     })).toThrow('já possui recebimento');
+  });
+
+  it('marca pedidos novos como pendentes e recebimentos confirmados como recebidos', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    expect(purchaseOrder.receiptStatus).toBe('pending');
+
+    const result = confirmPurchaseReceipt(purchaseDb, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 10 }]
+    });
+
+    expect(result.db.purchaseOrders[0].receiptStatus).toBe('received');
+  });
+
+  it('não promove pedido legado sem marcador para a fila de recebimento', () => {
+    const { purchaseOrder } = buildOrder(buildDatabase());
+    const legacy = normalizeDatabase({
+      products: [product],
+      suppliers: [supplier],
+      purchaseOrders: [{ ...purchaseOrder, receiptStatus: undefined }]
+    });
+
+    expect(legacy.purchaseOrders[0].receiptStatus).toBe('not_tracked');
+  });
+
+  it('permite incluir explicitamente um pedido histórico ainda não recebido', () => {
+    const { purchaseOrder } = buildOrder(buildDatabase());
+    const legacy = normalizeDatabase({
+      products: [product],
+      suppliers: [supplier],
+      purchaseOrders: [{ ...purchaseOrder, receiptStatus: undefined }]
+    });
+    const tracked = markPurchaseOrderForReceiptTracking(legacy, purchaseOrder.id);
+
+    expect(tracked.purchaseOrders[0].receiptStatus).toBe('pending');
+  });
+
+  it('descarta recebimentos e entradas que não apontam para um pedido real', () => {
+    const { purchaseOrder } = buildOrder(buildDatabase());
+    const normalized = normalizeDatabase({
+      products: [product],
+      suppliers: [supplier],
+      purchaseOrders: [purchaseOrder],
+      purchaseReceipts: [
+        {
+          id: 'receipt_valid',
+          purchaseOrderId: purchaseOrder.id,
+          receivedDate: '2026-10-06',
+          receivedAt: '2026-10-06T12:00:00.000Z',
+          items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 8 }]
+        },
+        {
+          id: 'receipt_orphan',
+          purchaseOrderId: 'quote_request_fake',
+          receivedDate: '2026-10-06',
+          receivedAt: '2026-10-06T12:01:00.000Z',
+          items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 10 }]
+        }
+      ],
+      inventoryMovements: [
+        {
+          id: 'movement_valid',
+          productId: product.id,
+          productName: product.name,
+          unit: product.unit,
+          movementType: 'purchase_receipt',
+          quantityDelta: 8,
+          movementDate: '2026-10-06',
+          referenceId: 'receipt_valid'
+        },
+        {
+          id: 'movement_quote',
+          productId: product.id,
+          productName: product.name,
+          unit: product.unit,
+          movementType: 'purchase_receipt',
+          quantityDelta: 10,
+          movementDate: '2026-10-06',
+          referenceId: 'quote_request_fake'
+        }
+      ]
+    });
+
+    expect(normalized.purchaseReceipts.map((receipt) => receipt.id)).toEqual(['receipt_valid']);
+    expect(normalized.inventoryMovements.map((movement) => movement.id)).toEqual(['movement_valid']);
   });
 });
