@@ -56,7 +56,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
+import { deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, savePurchaseOrderToSupabase, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -231,6 +231,7 @@ export default function Home() {
     source: 'weekly' | 'manual' | 'operational';
     quoteRequestId?: string;
   } | null>(null);
+  const [isSavingPurchase, setIsSavingPurchase] = useState(false);
   const [isManualPurchaseModalOpen, setIsManualPurchaseModalOpen] = useState(false);
   const [manualPurchaseDate, setManualPurchaseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [manualPurchaseSupplierId, setManualPurchaseSupplierId] = useState('');
@@ -1012,8 +1013,10 @@ export default function Home() {
     setPurchaseConfirmation({ supplierId, items, date, source, quoteRequestId });
   };
 
-  const handleConfirmPurchase = () => {
+  const handleConfirmPurchase = async () => {
     if (!purchaseConfirmation) return;
+    if (isSavingPurchase) return;
+    setIsSavingPurchase(true);
     try {
       const purchaseItemsWithBuyer = purchaseConfirmation.items.map((item) => {
         const selectedBuyer = item.buyerId ? buyerOptions.find((buyer) => buyer.id === item.buyerId) : undefined;
@@ -1049,6 +1052,11 @@ export default function Home() {
                 : request;
             })
           };
+
+      // Grave primeiro o pedido confirmado, sem depender da demanda semanal nem
+      // do snapshot completo. O snapshot geral continua sendo enviado depois
+      // para atualizar histórico, catálogo e demais tabelas.
+      await savePurchaseOrderToSupabase(purchaseOrder, user?.id, purchaseConfirmation.quoteRequestId);
       saveDatabase(newDb);
       setDb(newDb);
 
@@ -1092,6 +1100,8 @@ export default function Home() {
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a compra.');
+    } finally {
+      setIsSavingPurchase(false);
     }
   };
 
@@ -4199,7 +4209,7 @@ export default function Home() {
           )}
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={handleCancelPurchaseConfirmation} className="text-xs h-9">Voltar e ajustar</Button>
-            <Button type="button" size="sm" onClick={handleConfirmPurchase} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><CheckCircle className="w-4 h-4" /> Confirmar, registrar e abrir WhatsApp</Button>
+            <Button type="button" size="sm" onClick={handleConfirmPurchase} disabled={isSavingPurchase} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><CheckCircle className="w-4 h-4" /> {isSavingPurchase ? 'Gravando pedido...' : 'Confirmar, registrar e abrir WhatsApp'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

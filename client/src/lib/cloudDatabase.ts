@@ -7,6 +7,8 @@ import type {
   Product,
   PurchaseHistoryEntry,
   PurchaseOrderRecord,
+  PurchaseOrderReceiptStatus,
+  PurchaseOrderSource,
   PurchaseReceiptRecord,
   QuoteHistoryEntry,
   QuoteRequestRecord,
@@ -164,6 +166,89 @@ export async function deletePurchaseOrderFromSupabase(purchaseOrderId: string): 
     .delete()
     .eq('id', purchaseOrderId);
   if (orderError) throw orderError;
+}
+
+export function buildPurchaseOrderCloudRow(
+  order: PurchaseOrderRecord,
+  userId?: string,
+  fallbacks: { source?: PurchaseOrderSource; receiptStatus?: PurchaseOrderReceiptStatus } = {}
+): Record<string, unknown> {
+  const orderDate = order.orderDate || new Date().toISOString().split('T')[0];
+  return {
+    id: order.id,
+    order_date: orderDate,
+    recorded_at: order.recordedAt || new Date().toISOString(),
+    // O banco legado mantém esta coluna obrigatória. Ela não representa mais
+    // a lógica operacional, portanto usamos um rótulo de compatibilidade.
+    week_label: order.weekLabel?.trim() || `Compra operacional de ${orderDate.split('-').reverse().join('/')}`,
+    supplier_id: order.supplierId,
+    source: order.source || fallbacks.source || 'weekly',
+    receipt_status: order.receiptStatus || fallbacks.receiptStatus || 'not_tracked',
+    total_amount: order.totalAmount || 0,
+    created_by: toNullableUuid(userId)
+  };
+}
+
+export function buildPurchaseOrderItemCloudRows(order: PurchaseOrderRecord): Record<string, unknown>[] {
+  const itemIds = buildStableChildIds(order.id, order.items.map((item) => item.productId));
+  return order.items.map((item, index) => ({
+    id: itemIds[index],
+    purchase_order_id: order.id,
+    product_id: item.productId,
+    product_name_snapshot: item.productName,
+    unit: item.unit,
+    quantity_requested: item.quantityRequested ?? null,
+    quantity_bought: item.quantityBought,
+    price_paid: item.pricePaid ?? null,
+    supplier_id: item.supplierId,
+    requester_id: toNullableUuid(item.requesterId),
+    requester_name_snapshot: item.requesterName || null,
+    buyer_id: toNullableUuid(item.buyerId),
+    buyer_name_snapshot: item.buyerName || null,
+    notes: item.notes || null
+  }));
+}
+
+/**
+ * Persiste o pedido recém-confirmado sem depender do snapshot completo.
+ *
+ * O snapshot geral continua sendo enviado para históricos e catálogo, mas não
+ * pode ser a única forma de gravar a compra: uma linha legada inválida ou uma
+ * demanda semanal incompleta não deve impedir o pedido atual de chegar ao
+ * estoque. Esta função é chamada somente depois da confirmação explícita.
+ */
+export async function savePurchaseOrderToSupabase(
+  order: PurchaseOrderRecord,
+  userId?: string,
+  quoteRequestId?: string
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  if (!order.supplierId) throw new Error('O pedido não possui fornecedor para gravação online.');
+  if (order.items.length === 0) throw new Error('O pedido não possui itens para gravação online.');
+
+  const orderRow = buildPurchaseOrderCloudRow(order, userId, {
+    source: 'operational',
+    receiptStatus: 'pending'
+  });
+  try {
+    await upsertInBatches(client, 'purchase_orders', [orderRow]);
+  } catch (error) {
+    const message = normalizeError(error).message.toLowerCase();
+    if (!message.includes('receipt_status')) throw error;
+    const { receipt_status: _receiptStatus, ...legacyRow } = orderRow;
+    await upsertInBatches(client, 'purchase_orders', [legacyRow]);
+  }
+
+  await upsertInBatches(client, 'purchase_order_items', buildPurchaseOrderItemCloudRows(order));
+
+  if (quoteRequestId) {
+    const { error } = await client
+      .from('quote_requests')
+      .update({ status: 'converted', converted_purchase_order_id: order.id })
+      .eq('id', quoteRequestId);
+    if (error) throw error;
+  }
 }
 
 export function enableCloudDatabaseSync(userId: string, role: 'admin' | 'manager' | 'coordinator'): void {
@@ -811,17 +896,7 @@ export async function saveDatabaseToSupabase(
     if (deleteSuggestionsError) throw deleteSuggestionsError;
   }
 
-  const purchaseOrderRows = database.purchaseOrders.map((order) => ({
-    id: order.id,
-    order_date: order.orderDate,
-    recorded_at: order.recordedAt,
-    week_label: order.weekLabel,
-    supplier_id: order.supplierId,
-    source: order.source || 'weekly',
-    receipt_status: order.receiptStatus || 'not_tracked',
-    total_amount: order.totalAmount,
-    created_by: cloudUserId
-  }));
+  const purchaseOrderRows = database.purchaseOrders.map((order) => buildPurchaseOrderCloudRow(order, userId));
   try {
     await upsertInBatches(client, 'purchase_orders', purchaseOrderRows);
   } catch (error) {
@@ -829,25 +904,7 @@ export async function saveDatabaseToSupabase(
     if (!message.includes('receipt_status')) throw error;
     await upsertInBatches(client, 'purchase_orders', purchaseOrderRows.map(({ receipt_status: _receiptStatus, ...legacyRow }) => legacyRow));
   }
-  const purchaseOrderItemRows = database.purchaseOrders.flatMap((order) => {
-    const itemIds = buildStableChildIds(order.id, order.items.map((item) => item.productId));
-    return order.items.map((item, index) => ({
-      id: itemIds[index],
-      purchase_order_id: order.id,
-      product_id: item.productId,
-      product_name_snapshot: item.productName,
-      unit: item.unit,
-      quantity_requested: item.quantityRequested ?? null,
-      quantity_bought: item.quantityBought,
-      price_paid: item.pricePaid ?? null,
-      supplier_id: item.supplierId,
-      requester_id: toNullableUuid(item.requesterId),
-      requester_name_snapshot: item.requesterName || null,
-      buyer_id: toNullableUuid(item.buyerId),
-      buyer_name_snapshot: item.buyerName || null,
-      notes: item.notes || null
-    }));
-  });
+  const purchaseOrderItemRows = database.purchaseOrders.flatMap(buildPurchaseOrderItemCloudRows);
   await upsertInBatches(client, 'purchase_order_items', purchaseOrderItemRows);
 
   const receiptRows = (database.purchaseReceipts || []).map((receipt) => ({

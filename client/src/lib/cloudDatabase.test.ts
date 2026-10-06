@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
-import { buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
+import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
 import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
@@ -111,6 +111,45 @@ describe('cloudDatabase mapping & normalization', () => {
       buyerId: 'buyer_test_1',
       buyerName: 'Coordenadora Teste'
     });
+  });
+
+  it('monta pedido operacional sem depender de uma demanda semanal', () => {
+    const order = {
+      id: 'purchase_operational_1',
+      orderDate: '2026-10-06',
+      recordedAt: '2026-10-06T15:00:00.000Z',
+      weekLabel: '',
+      supplierId: 'sup_test_1',
+      source: 'operational' as const,
+      receiptStatus: 'pending' as const,
+      totalAmount: 25,
+      items: [{
+        productId: 'prod_test_1',
+        productName: 'Produto Teste',
+        unit: 'UN' as const,
+        quantityRequested: 2,
+        quantityBought: 2,
+        pricePaid: 12.5,
+        supplierId: 'sup_test_1'
+      }]
+    };
+
+    expect(buildPurchaseOrderCloudRow(order, 'not-a-uuid')).toMatchObject({
+      id: 'purchase_operational_1',
+      week_label: 'Compra operacional de 06/10/2026',
+      source: 'operational',
+      receipt_status: 'pending',
+      created_by: null
+    });
+    expect(buildPurchaseOrderItemCloudRows(order)).toMatchObject([{
+      id: 'purchase_operational_1_prod_test_1',
+      purchase_order_id: 'purchase_operational_1',
+      quantity_bought: 2,
+      supplier_id: 'sup_test_1'
+    }]);
+
+    const legacyRow = buildPurchaseOrderCloudRow({ ...order, source: undefined, receiptStatus: undefined });
+    expect(legacyRow).toMatchObject({ source: 'weekly', receipt_status: 'not_tracked' });
   });
 
   it('preserva a demanda semanal online durante a normalização', () => {
