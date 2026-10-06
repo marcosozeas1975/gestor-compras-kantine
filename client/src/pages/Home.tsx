@@ -12,6 +12,7 @@ import {
   QuoteResponseRecord,
   QuoteResponseSource,
   PurchaseOrderRecord,
+  PurchaseReceiptItem,
   WeeklyOrderSelectionItem,
   UnitOfMeasure
 } from '../types';
@@ -35,6 +36,11 @@ import {
   sortPendingWeeklyItems,
   buildPendingWeeklyListText,
   escapeHtml,
+  confirmPurchaseReceipt,
+  getInventoryBalanceMap,
+  getInventoryLastCostMap,
+  recordInventoryCount,
+  recordManualInventoryIssue,
   createSuggestionExport,
   createQuoteRequest,
   buildQuoteRequestItems,
@@ -93,6 +99,9 @@ import {
   Settings,
   LogOut,
   Building2,
+  ClipboardCheck,
+  MinusCircle,
+  Warehouse,
   ShieldCheck,
   Printer
 } from 'lucide-react';
@@ -175,7 +184,7 @@ export default function Home() {
   const currentRequesterName = user?.name?.trim() || user?.email?.trim() || 'usuário não identificado';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
-  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history'>('order');
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory'>('order');
   const [historyView, setHistoryView] = useState<'prices' | 'orders'>('prices');
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
@@ -229,6 +238,24 @@ export default function Home() {
   const [deletePurchaseTarget, setDeletePurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
   const [deleteSupplierTarget, setDeleteSupplierTarget] = useState<Supplier | null>(null);
   const [reopenPurchaseTarget, setReopenPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
+
+  // Recebimento e estoque: o pedido só entra no estoque após confirmação.
+  const [receiptTarget, setReceiptTarget] = useState<PurchaseOrderRecord | null>(null);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [receiptDate, setReceiptDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [receiptItems, setReceiptItems] = useState<PurchaseReceiptItem[]>([]);
+  const [receiptNotes, setReceiptNotes] = useState('');
+  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [issueProductId, setIssueProductId] = useState('');
+  const [issueQuantity, setIssueQuantity] = useState('');
+  const [issueDate, setIssueDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [issueReason, setIssueReason] = useState('');
+  const [issueNotes, setIssueNotes] = useState('');
+  const [isCountModalOpen, setIsCountModalOpen] = useState(false);
+  const [countProductId, setCountProductId] = useState('');
+  const [countQuantity, setCountQuantity] = useState('');
+  const [countDate, setCountDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [countNotes, setCountNotes] = useState('');
 
   // Modal de inclusão rápida de um produto em um fornecedor específico da semana.
   const [isWeeklyItemModalOpen, setIsWeeklyItemModalOpen] = useState(false);
@@ -418,6 +445,21 @@ export default function Home() {
     db.products.forEach((p) => map.set(p.id, p));
     return map;
   }, [db.products]);
+
+  const inventoryBalances = useMemo(() => getInventoryBalanceMap(db), [db.inventoryMovements]);
+  const inventoryLastCosts = useMemo(() => getInventoryLastCostMap(db), [db.inventoryMovements]);
+  const receiptByOrderId = useMemo(
+    () => new Map((db.purchaseReceipts || []).map((receipt) => [receipt.purchaseOrderId, receipt])),
+    [db.purchaseReceipts]
+  );
+  const pendingReceiptOrders = useMemo(
+    () => db.purchaseOrders.filter((order) => !receiptByOrderId.has(order.id)).sort((left, right) => right.orderDate.localeCompare(left.orderDate)),
+    [db.purchaseOrders, receiptByOrderId]
+  );
+  const recentInventoryMovements = useMemo(
+    () => [...(db.inventoryMovements || [])].sort((left, right) => `${right.movementDate}_${right.id}`.localeCompare(`${left.movementDate}_${left.id}`)).slice(0, 100),
+    [db.inventoryMovements]
+  );
 
   useEffect(() => {
     if (!isCloudAuth || !user?.id) return;
@@ -1017,9 +1059,102 @@ export default function Home() {
     }
   };
 
+  const handleOpenReceipt = (order: PurchaseOrderRecord) => {
+    const existingReceipt = receiptByOrderId.get(order.id);
+    if (existingReceipt) {
+      toast.info('Este pedido já possui recebimento confirmado.');
+      return;
+    }
+    setReceiptTarget(order);
+    setReceiptDate(new Date().toISOString().split('T')[0]);
+    setReceiptNotes('');
+    setReceiptItems(order.items.map((item) => ({
+      productId: item.productId,
+      productName: item.productName,
+      unit: item.unit,
+      quantityOrdered: item.quantityBought,
+      quantityReceived: item.quantityBought,
+      ...(item.pricePaid === undefined ? {} : { orderedUnitPrice: item.pricePaid, receivedUnitPrice: item.pricePaid }),
+      notes: item.notes
+    })));
+    setIsReceiptModalOpen(true);
+  };
+
+  const handleConfirmReceipt = () => {
+    if (!receiptTarget) return;
+    try {
+      const result = confirmPurchaseReceipt(db, {
+        purchaseOrder: receiptTarget,
+        receivedDate: receiptDate,
+        confirmedBy: user?.id,
+        confirmedByName: currentBuyerName,
+        notes: receiptNotes,
+        items: receiptItems
+      });
+      saveDatabase(result.db);
+      setDb(result.db);
+      setReceiptTarget(null);
+      setIsReceiptModalOpen(false);
+      toast.success('Recebimento confirmado. As quantidades recebidas foram lançadas no estoque.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar o recebimento.');
+    }
+  };
+
+  const handleManualIssue = () => {
+    try {
+      const result = recordManualInventoryIssue(db, {
+        productId: issueProductId,
+        quantity: parseBrazilianNumber(issueQuantity) ?? Number.NaN,
+        movementDate: issueDate,
+        reason: issueReason,
+        notes: issueNotes,
+        createdBy: user?.id,
+        createdByName: currentBuyerName
+      });
+      saveDatabase(result.db);
+      setDb(result.db);
+      setIsIssueModalOpen(false);
+      setIssueProductId('');
+      setIssueQuantity('');
+      setIssueReason('');
+      setIssueNotes('');
+      toast.success('Baixa manual registrada no estoque.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a baixa.');
+    }
+  };
+
+  const handleInventoryCount = () => {
+    try {
+      const result = recordInventoryCount(db, {
+        productId: countProductId,
+        countedQuantity: parseBrazilianNumber(countQuantity) ?? Number.NaN,
+        countedDate: countDate,
+        notes: countNotes,
+        countedBy: user?.id,
+        countedByName: currentBuyerName
+      });
+      saveDatabase(result.db);
+      setDb(result.db);
+      setIsCountModalOpen(false);
+      setCountProductId('');
+      setCountQuantity('');
+      setCountNotes('');
+      toast.success(result.movement ? 'Inventário registrado e ajuste lançado no estoque.' : 'Inventário registrado. O saldo já estava correto.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível registrar o inventário.');
+    }
+  };
+
   const handleDeletePurchase = () => {
     if (!deletePurchaseTarget) return;
     const result = deletePurchaseOrder(db, deletePurchaseTarget.id);
+    if (result.blockedByReceipt) {
+      setDeletePurchaseTarget(null);
+      toast.error('Este pedido já tem recebimento confirmado e não pode ser excluído. Ajuste o estoque por inventário ou baixa manual.');
+      return;
+    }
     const newDb = result.db;
     saveDatabase(newDb);
     setDb(newDb);
@@ -1058,6 +1193,11 @@ export default function Home() {
     if (!reopenPurchaseTarget) return;
 
     const result = deletePurchaseOrder(db, reopenPurchaseTarget.id);
+    if (result.blockedByReceipt) {
+      setReopenPurchaseTarget(null);
+      toast.error('Este pedido já tem recebimento confirmado e não pode ser reaberto. Ajuste o estoque por inventário ou baixa manual.');
+      return;
+    }
     if (!result.purchaseOrder) {
       toast.error('Não foi possível localizar este pedido para reabertura.');
       setReopenPurchaseTarget(null);
@@ -2586,6 +2726,21 @@ export default function Home() {
             <History className="w-4 h-4" />
             <span>Históricos</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('inventory')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
+              activeTab === 'inventory'
+                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Warehouse className="w-4 h-4" />
+            <span>Estoque</span>
+            {pendingReceiptOrders.length > 0 && (
+              <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0 h-4">{pendingReceiptOrders.length}</Badge>
+            )}
+          </button>
         </div>
       </header>
 
@@ -2942,7 +3097,101 @@ export default function Home() {
           </div>
         )}
 
-        {/* ABA 2: CADASTRO DE PRODUTOS                              */}
+        {/* ABA 2: ESTOQUE, RECEBIMENTOS E INVENTÁRIOS                */}
+        {/* ======================================================== */}
+        {activeTab === 'inventory' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Controle de estoque</h2>
+                <p className="text-xs text-slate-500">
+                  Pedidos só entram no saldo depois da confirmação do recebimento. Baixas e inventários ficam registrados no histórico de movimentações.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => setIsIssueModalOpen(true)} className="h-9 text-xs gap-1.5">
+                  <MinusCircle className="w-4 h-4" /> Registrar baixa
+                </Button>
+                <Button type="button" size="sm" onClick={() => setIsCountModalOpen(true)} className="h-9 text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800">
+                  <ClipboardCheck className="w-4 h-4" /> Inventário periódico
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Card className="border-blue-200 bg-blue-50/50"><CardContent className="p-4"><p className="text-[11px] uppercase tracking-wide font-semibold text-blue-700">Produtos com saldo</p><p className="text-2xl font-bold text-blue-950 mt-1">{Array.from(inventoryBalances.values()).filter((value) => value > 0).length}</p></CardContent></Card>
+              <Card className="border-amber-200 bg-amber-50/50"><CardContent className="p-4"><p className="text-[11px] uppercase tracking-wide font-semibold text-amber-700">Recebimentos pendentes</p><p className="text-2xl font-bold text-amber-950 mt-1">{pendingReceiptOrders.length}</p></CardContent></Card>
+              <Card className="border-slate-200 bg-slate-50"><CardContent className="p-4"><p className="text-[11px] uppercase tracking-wide font-semibold text-slate-600">Movimentações registradas</p><p className="text-2xl font-bold text-slate-900 mt-1">{db.inventoryMovements.length}</p></CardContent></Card>
+            </div>
+
+            <Card className="border-amber-200 bg-amber-50/30 shadow-xs">
+              <CardHeader className="pb-3 border-b border-amber-100">
+                <CardTitle className="text-sm text-amber-950 flex items-center gap-2"><Package className="w-4 h-4" /> Recebimentos aguardando conferência</CardTitle>
+                <CardDescription className="text-xs text-amber-800">Confira as quantidades e os valores efetivamente recebidos. A confirmação abastece o estoque.</CardDescription>
+              </CardHeader>
+              <CardContent className="pt-3">
+                {pendingReceiptOrders.length === 0 ? (
+                  <p className="text-sm text-slate-500 py-5 text-center">Nenhum pedido aguardando recebimento.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {pendingReceiptOrders.map((order) => {
+                      const supplier = order.supplierId ? supplierMap.get(order.supplierId) : undefined;
+                      return (
+                        <div key={order.id} className="rounded-lg border border-amber-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-900">{supplier?.name || 'Fornecedor não informado'}</p>
+                            <p className="text-[11px] text-slate-500">Pedido de {order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns) • R$ {order.totalAmount.toFixed(2)}</p>
+                            <p className="text-[11px] text-slate-600 mt-1 truncate">{order.items.map((item) => `${item.productName} (${item.quantityBought} ${item.unit})`).join(' • ')}</p>
+                          </div>
+                          <Button type="button" size="sm" onClick={() => handleOpenReceipt(order)} className="h-9 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white">
+                            <ClipboardCheck className="w-4 h-4" /> Confirmar recebimento
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 bg-white shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-100">
+                <CardTitle className="text-sm text-slate-900">Saldo atual por produto</CardTitle>
+                <CardDescription className="text-xs">Saldo calculado pelas entradas confirmadas, baixas manuais e ajustes de inventário.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="max-h-[55vh] overflow-auto">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 z-20 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
+                      <tr><th className="px-3 py-2">Produto</th><th className="px-3 py-2">Categoria</th><th className="px-3 py-2">Unidade</th><th className="px-3 py-2 text-right">Saldo</th><th className="px-3 py-2 text-right">Último custo</th></tr>
+                    </thead>
+                    <tbody>
+                      {db.products
+                        .map((product) => ({ product, balance: inventoryBalances.get(product.id) || 0, cost: inventoryLastCosts.get(product.id) }))
+                        .sort((left, right) => left.product.name.localeCompare(right.product.name, 'pt-BR'))
+                        .map(({ product, balance, cost }) => (
+                          <tr key={product.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                            <td className="px-3 py-2 font-semibold text-slate-800">{product.name}</td><td className="px-3 py-2 text-slate-500">{product.category}</td><td className="px-3 py-2 text-slate-500">{product.unit}</td><td className={`px-3 py-2 text-right font-bold ${balance < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{balance.toLocaleString('pt-BR')} {product.unit}</td><td className="px-3 py-2 text-right text-slate-600">{cost !== undefined ? `R$ ${cost.toFixed(2)}` : '—'}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 bg-white shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-100"><CardTitle className="text-sm text-slate-900">Últimas movimentações</CardTitle><CardDescription className="text-xs">Registro auditável de entradas, baixas e ajustes.</CardDescription></CardHeader>
+              <CardContent className="p-0">
+                {recentInventoryMovements.length === 0 ? <p className="text-sm text-slate-500 py-7 text-center">Ainda não há movimentações de estoque.</p> : (
+                  <div className="max-h-[45vh] overflow-auto"><table className="w-full text-xs"><thead className="sticky top-0 z-20 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Produto</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Variação</th><th className="px-3 py-2">Responsável / observação</th></tr></thead><tbody>{recentInventoryMovements.map((movement) => <tr key={movement.id} className="border-t border-slate-100"><td className="px-3 py-2 text-slate-500">{movement.movementDate.split('-').reverse().join('/')}</td><td className="px-3 py-2 font-semibold text-slate-800">{movement.productName}</td><td className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{movement.movementType === 'purchase_receipt' ? 'Recebimento' : movement.movementType === 'manual_issue' ? 'Baixa manual' : 'Ajuste de inventário'}</Badge></td><td className={`px-3 py-2 text-right font-bold ${movement.quantityDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{movement.quantityDelta > 0 ? '+' : ''}{movement.quantityDelta.toLocaleString('pt-BR')} {movement.unit}</td><td className="px-3 py-2 text-slate-500">{movement.createdByName || '—'}{movement.notes ? ` • ${movement.notes}` : ''}</td></tr>)}</tbody></table></div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* ABA 3: CADASTRO DE PRODUTOS                              */}
         {/* ======================================================== */}
         {activeTab === 'products' && (
           <div className="space-y-6">
@@ -3555,6 +3804,66 @@ export default function Home() {
 
 
       </main>
+
+      {/* MODAL: CONFIRMAÇÃO DE RECEBIMENTO */}
+      <Dialog open={isReceiptModalOpen} onOpenChange={(open) => { setIsReceiptModalOpen(open); if (!open) setReceiptTarget(null); }}>
+        <DialogContent className="sm:max-w-[760px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-amber-950"><ClipboardCheck className="w-5 h-5 text-amber-600" /> Confirmar recebimento</DialogTitle>
+            <p className="text-xs text-slate-500">Ajuste quantidades e valores conferidos. Somente ao confirmar os itens recebidos serão lançados no estoque.</p>
+          </DialogHeader>
+          {receiptTarget && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
+                <div><span className="text-slate-500">Fornecedor</span><p className="font-bold text-amber-950">{supplierMap.get(receiptTarget.supplierId || receiptTarget.items[0]?.supplierId)?.name || 'Não informado'}</p></div>
+                <div><label className="text-slate-500 block mb-1">Data do recebimento</label><Input type="date" value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} className="h-8 text-xs bg-white" /></div>
+              </div>
+              <div className="rounded-lg border border-slate-200 overflow-hidden">
+                <div className="grid grid-cols-[1fr_100px_120px] gap-2 bg-slate-50 px-3 py-2 text-[10px] uppercase font-semibold tracking-wide text-slate-500"><span>Produto / pedido</span><span>Qtd. recebida</span><span>Preço recebido</span></div>
+                <div className="divide-y divide-slate-100">
+                  {receiptItems.map((item) => (
+                    <div key={item.productId} className="grid grid-cols-[1fr_100px_120px] gap-2 items-center px-3 py-2">
+                      <div className="min-w-0"><p className="text-xs font-semibold text-slate-800 truncate">{item.productName}</p><p className="text-[10px] text-slate-500">Pedido: {item.quantityOrdered} {item.unit}</p></div>
+                      <Input type="number" min="0" step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.productId === item.productId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" />
+                      <Input inputMode="decimal" value={item.receivedUnitPrice ?? ''} placeholder="sem preço" onChange={(event) => setReceiptItems((items) => items.map((current) => { if (current.productId !== item.productId) return current; const value = parseBrazilianNumber(event.target.value); const { receivedUnitPrice: _removed, ...withoutPrice } = current; return value === undefined ? withoutPrice : { ...withoutPrice, receivedUnitPrice: value }; }))} className="h-8 text-xs text-right" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <Textarea value={receiptNotes} onChange={(event) => setReceiptNotes(event.target.value)} placeholder="Observação geral do recebimento (avarias, faltas, substituições...)" className="text-xs min-h-20" />
+            </div>
+          )}
+          <DialogFooter><Button type="button" variant="outline" size="sm" onClick={() => setIsReceiptModalOpen(false)} className="text-xs h-9">Cancelar</Button><Button type="button" size="sm" onClick={handleConfirmReceipt} className="bg-amber-600 hover:bg-amber-700 text-white text-xs h-9 gap-1.5"><ClipboardCheck className="w-4 h-4" /> Confirmar e abastecer estoque</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: BAIXA MANUAL */}
+      <Dialog open={isIssueModalOpen} onOpenChange={setIsIssueModalOpen}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-base text-rose-950"><MinusCircle className="w-5 h-5 text-rose-600" /> Registrar baixa manual</DialogTitle><p className="text-xs text-slate-500">Use para consumo, perda, descarte ou qualquer saída que não veio de um pedido recebido.</p></DialogHeader>
+          <div className="space-y-3">
+            <div><label className="text-xs font-semibold text-slate-700 block mb-1">Produto</label><select value={issueProductId} onChange={(event) => setIssueProductId(event.target.value)} className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="">Selecione o produto</option>{db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => <option key={product.id} value={product.id}>{product.name} • saldo {inventoryBalances.get(product.id) || 0} {product.unit}</option>)}</select></div>
+            <div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-semibold text-slate-700 block mb-1">Quantidade</label><Input type="number" min="0.01" step="any" value={issueQuantity} onChange={(event) => setIssueQuantity(event.target.value)} className="h-9 text-xs" /></div><div><label className="text-xs font-semibold text-slate-700 block mb-1">Data da baixa</label><Input type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} className="h-9 text-xs" /></div></div>
+            <div><label className="text-xs font-semibold text-slate-700 block mb-1">Motivo *</label><Input value={issueReason} onChange={(event) => setIssueReason(event.target.value)} placeholder="Ex.: consumo da produção, perda, vencimento..." className="h-9 text-xs" /></div>
+            <Textarea value={issueNotes} onChange={(event) => setIssueNotes(event.target.value)} placeholder="Observação opcional" className="text-xs min-h-20" />
+          </div>
+          <DialogFooter><Button type="button" variant="outline" size="sm" onClick={() => setIsIssueModalOpen(false)} className="text-xs h-9">Cancelar</Button><Button type="button" size="sm" onClick={handleManualIssue} className="bg-rose-700 hover:bg-rose-800 text-white text-xs h-9 gap-1.5"><MinusCircle className="w-4 h-4" /> Registrar saída</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: INVENTÁRIO PERIÓDICO */}
+      <Dialog open={isCountModalOpen} onOpenChange={setIsCountModalOpen}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-base text-emerald-950"><ClipboardCheck className="w-5 h-5 text-emerald-600" /> Registrar inventário periódico</DialogTitle><p className="text-xs text-slate-500">Informe a quantidade encontrada. A diferença será registrada como ajuste auditável.</p></DialogHeader>
+          <div className="space-y-3">
+            <div><label className="text-xs font-semibold text-slate-700 block mb-1">Produto</label><select value={countProductId} onChange={(event) => setCountProductId(event.target.value)} className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="">Selecione o produto</option>{db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => <option key={product.id} value={product.id}>{product.name} • saldo sistema {inventoryBalances.get(product.id) || 0} {product.unit}</option>)}</select></div>
+            <div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-semibold text-slate-700 block mb-1">Quantidade encontrada</label><Input type="number" min="0" step="any" value={countQuantity} onChange={(event) => setCountQuantity(event.target.value)} className="h-9 text-xs" /></div><div><label className="text-xs font-semibold text-slate-700 block mb-1">Data da contagem</label><Input type="date" value={countDate} onChange={(event) => setCountDate(event.target.value)} className="h-9 text-xs" /></div></div>
+            {countProductId && <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Saldo atual do sistema: <strong>{inventoryBalances.get(countProductId) || 0} {productMap.get(countProductId)?.unit}</strong></div>}
+            <Textarea value={countNotes} onChange={(event) => setCountNotes(event.target.value)} placeholder="Observação opcional" className="text-xs min-h-20" />
+          </div>
+          <DialogFooter><Button type="button" variant="outline" size="sm" onClick={() => setIsCountModalOpen(false)} className="text-xs h-9">Cancelar</Button><Button type="button" size="sm" onClick={handleInventoryCount} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 gap-1.5"><ClipboardCheck className="w-4 h-4" /> Salvar inventário</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL: INCLUIR ITEM NA COMPRA DA SEMANA */}
       <Dialog open={isWeeklyItemModalOpen} onOpenChange={setIsWeeklyItemModalOpen}>

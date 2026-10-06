@@ -159,6 +159,65 @@ export interface PurchaseOrderRecord {
   }>;
 }
 
+export interface PurchaseReceiptItem {
+  productId: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  quantityOrdered: number;
+  quantityReceived: number;
+  orderedUnitPrice?: number;
+  receivedUnitPrice?: number;
+  notes?: string;
+}
+
+export interface PurchaseReceiptRecord {
+  id: string;
+  purchaseOrderId: string;
+  receivedDate: string;
+  receivedAt: string;
+  confirmedBy?: string;
+  confirmedByName?: string;
+  notes?: string;
+  items: PurchaseReceiptItem[];
+}
+
+export type InventoryMovementType = 'purchase_receipt' | 'manual_issue' | 'inventory_adjustment';
+
+export interface InventoryMovementRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  movementType: InventoryMovementType;
+  quantityDelta: number;
+  unitCost?: number;
+  movementDate: string;
+  referenceId?: string;
+  notes?: string;
+  createdBy?: string;
+  createdByName?: string;
+}
+
+export interface InventoryCountItem {
+  productId: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  systemQuantity: number;
+  countedQuantity: number;
+  adjustmentQuantity: number;
+  notes?: string;
+}
+
+export interface InventoryCountRecord {
+  id: string;
+  countedDate: string;
+  countedAt: string;
+  countedBy?: string;
+  countedByName?: string;
+  notes?: string;
+  items: InventoryCountItem[];
+}
+
 export interface ProductSuggestionExport {
   version: '1.0';
   type: 'product-suggestions';
@@ -224,6 +283,9 @@ export interface AppDatabase {
   /** Escolha atual do usuário: productId -> quote response line id. */
   selectedQuoteLines: Record<string, string>;
   purchaseOrders: PurchaseOrderRecord[];
+  purchaseReceipts: PurchaseReceiptRecord[];
+  inventoryMovements: InventoryMovementRecord[];
+  inventoryCounts: InventoryCountRecord[];
   weeklyDemand?: {
     id: string;
     orderDate: string;

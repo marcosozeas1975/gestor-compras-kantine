@@ -1,10 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AppDatabase,
+  InventoryCountRecord,
+  InventoryMovementRecord,
   PendingProductSuggestion,
   Product,
   PurchaseHistoryEntry,
   PurchaseOrderRecord,
+  PurchaseReceiptRecord,
   QuoteHistoryEntry,
   QuoteRequestRecord,
   QuoteResponseLine,
@@ -34,7 +37,12 @@ export const CLOUD_REALTIME_TABLES = [
   'quote_request_items',
   'quote_responses',
   'quote_response_lines',
-  'selected_quote_lines'
+  'selected_quote_lines',
+  'purchase_receipts',
+  'purchase_receipt_items',
+  'inventory_movements',
+  'inventory_counts',
+  'inventory_count_items'
 ] as const;
 
 export type CloudRealtimeTable = typeof CLOUD_REALTIME_TABLES[number];
@@ -91,6 +99,15 @@ async function selectAll<T>(client: SupabaseClient, table: string): Promise<T[]>
   const { data, error } = await client.from(table).select('*');
   if (error) throw error;
   return (data || []) as T[];
+}
+
+async function selectAllOptional<T>(client: SupabaseClient, table: string): Promise<T[] | null> {
+  try {
+    return await selectAll<T>(client, table);
+  } catch (error) {
+    console.warn(`[Supabase] Tabela opcional ainda indisponível: ${table}`, normalizeError(error).message);
+    return null;
+  }
 }
 
 async function upsertInBatches(client: SupabaseClient, table: string, rows: Record<string, unknown>[]): Promise<void> {
@@ -331,7 +348,12 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     quoteLineRows,
     selectedQuoteRows,
     weeklyDemandRows,
-    weeklyDemandItemRows
+    weeklyDemandItemRows,
+    purchaseReceiptRows,
+    purchaseReceiptItemRows,
+    inventoryMovementRows,
+    inventoryCountRows,
+    inventoryCountItemRows
   ] = await Promise.all([
     selectAll<Record<string, unknown>>(client, 'suppliers'),
     selectAll<Record<string, unknown>>(client, 'products'),
@@ -348,7 +370,12 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     selectAll<Record<string, unknown>>(client, 'quote_response_lines'),
     selectAll<Record<string, unknown>>(client, 'selected_quote_lines'),
     selectAll<Record<string, unknown>>(client, 'weekly_demands'),
-    selectAll<Record<string, unknown>>(client, 'weekly_demand_items')
+    selectAll<Record<string, unknown>>(client, 'weekly_demand_items'),
+    selectAllOptional<Record<string, unknown>>(client, 'purchase_receipts'),
+    selectAllOptional<Record<string, unknown>>(client, 'purchase_receipt_items'),
+    selectAllOptional<Record<string, unknown>>(client, 'inventory_movements'),
+    selectAllOptional<Record<string, unknown>>(client, 'inventory_counts'),
+    selectAllOptional<Record<string, unknown>>(client, 'inventory_count_items')
   ]);
 
   const supplierMap = new Map<string, Supplier>();
@@ -458,6 +485,69 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : 'weekly',
     totalAmount: Number(row.total_amount || 0),
     items: purchaseItemsByOrder.get(String(row.id)) || []
+  }));
+
+  const receiptItemsByReceipt = new Map<string, PurchaseReceiptRecord['items']>();
+  (purchaseReceiptItemRows || []).forEach((row) => {
+    const items = receiptItemsByReceipt.get(String(row.receipt_id)) || [];
+    items.push({
+      productId: String(row.product_id),
+      productName: String(row.product_name_snapshot || ''),
+      unit: asUnit(row.unit),
+      quantityOrdered: Number(row.quantity_ordered || 0),
+      quantityReceived: Number(row.quantity_received || 0),
+      orderedUnitPrice: row.ordered_unit_price == null ? undefined : Number(row.ordered_unit_price),
+      receivedUnitPrice: row.received_unit_price == null ? undefined : Number(row.received_unit_price),
+      notes: row.notes ? String(row.notes) : undefined
+    });
+    receiptItemsByReceipt.set(String(row.receipt_id), items);
+  });
+  const purchaseReceipts: PurchaseReceiptRecord[] | undefined = purchaseReceiptRows?.map((row) => ({
+    id: String(row.id),
+    purchaseOrderId: String(row.purchase_order_id),
+    receivedDate: String(row.received_date),
+    receivedAt: String(row.received_at || new Date().toISOString()),
+    confirmedBy: row.confirmed_by ? String(row.confirmed_by) : undefined,
+    confirmedByName: row.confirmed_by_name_snapshot ? String(row.confirmed_by_name_snapshot) : undefined,
+    notes: row.notes ? String(row.notes) : undefined,
+    items: receiptItemsByReceipt.get(String(row.id)) || []
+  }));
+  const inventoryMovements: InventoryMovementRecord[] | undefined = inventoryMovementRows?.map((row) => ({
+    id: String(row.id),
+    productId: String(row.product_id),
+    productName: String(row.product_name_snapshot || ''),
+    unit: asUnit(row.unit),
+    movementType: (row.movement_type === 'manual_issue' || row.movement_type === 'inventory_adjustment' ? row.movement_type : 'purchase_receipt') as InventoryMovementRecord['movementType'],
+    quantityDelta: Number(row.quantity_delta || 0),
+    unitCost: row.unit_cost == null ? undefined : Number(row.unit_cost),
+    movementDate: String(row.movement_date),
+    referenceId: row.reference_id ? String(row.reference_id) : undefined,
+    notes: row.notes ? String(row.notes) : undefined,
+    createdBy: row.created_by ? String(row.created_by) : undefined,
+    createdByName: row.created_by_name_snapshot ? String(row.created_by_name_snapshot) : undefined
+  }));
+  const countItemsByCount = new Map<string, InventoryCountRecord['items']>();
+  (inventoryCountItemRows || []).forEach((row) => {
+    const items = countItemsByCount.get(String(row.inventory_count_id)) || [];
+    items.push({
+      productId: String(row.product_id),
+      productName: String(row.product_name_snapshot || ''),
+      unit: asUnit(row.unit),
+      systemQuantity: Number(row.system_quantity || 0),
+      countedQuantity: Number(row.counted_quantity || 0),
+      adjustmentQuantity: Number(row.adjustment_quantity || 0),
+      notes: row.notes ? String(row.notes) : undefined
+    });
+    countItemsByCount.set(String(row.inventory_count_id), items);
+  });
+  const inventoryCounts: InventoryCountRecord[] | undefined = inventoryCountRows?.map((row) => ({
+    id: String(row.id),
+    countedDate: String(row.counted_date),
+    countedAt: String(row.counted_at || new Date().toISOString()),
+    countedBy: row.counted_by ? String(row.counted_by) : undefined,
+    countedByName: row.counted_by_name_snapshot ? String(row.counted_by_name_snapshot) : undefined,
+    notes: row.notes ? String(row.notes) : undefined,
+    items: countItemsByCount.get(String(row.id)) || []
   }));
 
   const quoteLinesByResponse = new Map<string, QuoteResponseLine[]>();
@@ -581,6 +671,9 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     supplierProductLinks: links,
     pendingProductSuggestions,
     purchaseOrders,
+    ...(purchaseReceipts === undefined ? {} : { purchaseReceipts }),
+    ...(inventoryMovements === undefined ? {} : { inventoryMovements }),
+    ...(inventoryCounts === undefined ? {} : { inventoryCounts }),
     quoteHistory: quoteHistoryRows.map((row) => ({
       id: String(row.id),
       productId: String(row.product_id),
@@ -703,6 +796,73 @@ export async function saveDatabaseToSupabase(
     }));
   });
   await upsertInBatches(client, 'purchase_order_items', purchaseOrderItemRows);
+
+  const receiptRows = (database.purchaseReceipts || []).map((receipt) => ({
+    id: receipt.id,
+    purchase_order_id: receipt.purchaseOrderId,
+    received_date: receipt.receivedDate,
+    received_at: receipt.receivedAt,
+    confirmed_by: toNullableUuid(receipt.confirmedBy),
+    confirmed_by_name_snapshot: receipt.confirmedByName || null,
+    notes: receipt.notes || null
+  }));
+  await upsertInBatches(client, 'purchase_receipts', receiptRows);
+  const receiptItemRows = (database.purchaseReceipts || []).flatMap((receipt) => receipt.items.map((item, index) => ({
+    id: `${receipt.id}_${item.productId}_${index}`,
+    receipt_id: receipt.id,
+    product_id: item.productId,
+    product_name_snapshot: item.productName,
+    unit: item.unit,
+    quantity_ordered: item.quantityOrdered,
+    quantity_received: item.quantityReceived,
+    ordered_unit_price: item.orderedUnitPrice ?? null,
+    received_unit_price: item.receivedUnitPrice ?? null,
+    notes: item.notes || null
+  })));
+  await upsertInBatches(client, 'purchase_receipt_items', receiptItemRows);
+  await deleteByIdsNotIn(client, 'purchase_receipt_items', 'id', receiptItemRows.map((row) => row.id), { allowEmpty: true });
+  await deleteByIdsNotIn(client, 'purchase_receipts', 'id', receiptRows.map((row) => row.id), { allowEmpty: true });
+
+  const inventoryMovementRows = (database.inventoryMovements || []).map((movement) => ({
+    id: movement.id,
+    product_id: movement.productId,
+    product_name_snapshot: movement.productName,
+    unit: movement.unit,
+    movement_type: movement.movementType,
+    quantity_delta: movement.quantityDelta,
+    unit_cost: movement.unitCost ?? null,
+    movement_date: movement.movementDate,
+    reference_id: movement.referenceId || null,
+    notes: movement.notes || null,
+    created_by: toNullableUuid(movement.createdBy),
+    created_by_name_snapshot: movement.createdByName || null
+  }));
+  await upsertInBatches(client, 'inventory_movements', inventoryMovementRows);
+  await deleteByIdsNotIn(client, 'inventory_movements', 'id', inventoryMovementRows.map((row) => row.id), { allowEmpty: true });
+
+  const inventoryCountRows = (database.inventoryCounts || []).map((count) => ({
+    id: count.id,
+    counted_date: count.countedDate,
+    counted_at: count.countedAt,
+    counted_by: toNullableUuid(count.countedBy),
+    counted_by_name_snapshot: count.countedByName || null,
+    notes: count.notes || null
+  }));
+  await upsertInBatches(client, 'inventory_counts', inventoryCountRows);
+  const inventoryCountItemRows = (database.inventoryCounts || []).flatMap((count) => count.items.map((item, index) => ({
+    id: `${count.id}_${item.productId}_${index}`,
+    inventory_count_id: count.id,
+    product_id: item.productId,
+    product_name_snapshot: item.productName,
+    unit: item.unit,
+    system_quantity: item.systemQuantity,
+    counted_quantity: item.countedQuantity,
+    adjustment_quantity: item.adjustmentQuantity,
+    notes: item.notes || null
+  })));
+  await upsertInBatches(client, 'inventory_count_items', inventoryCountItemRows);
+  await deleteByIdsNotIn(client, 'inventory_count_items', 'id', inventoryCountItemRows.map((row) => row.id), { allowEmpty: true });
+  await deleteByIdsNotIn(client, 'inventory_counts', 'id', inventoryCountRows.map((row) => row.id), { allowEmpty: true });
 
   const historyRows = database.products.flatMap((product) => product.history
     .filter((entry) => entry.supplierId)

@@ -1,5 +1,5 @@
 -- Conferência pós-migração do Gestor de Compras Kantine
--- Execute depois de supabase_data_migration_2026-09-30.sql.
+-- Execute depois das migrações de dados e de supabase_inventory_migration.sql.
 
 select 'suppliers' as entity, count(*) as total from public.suppliers
 union all select 'products', count(*) from public.products
@@ -14,6 +14,11 @@ union all select 'quote_responses', count(*) from public.quote_responses
 union all select 'quote_response_lines', count(*) from public.quote_response_lines
 union all select 'weekly_demands', count(*) from public.weekly_demands
 union all select 'weekly_demand_items', count(*) from public.weekly_demand_items
+union all select 'purchase_receipts', count(*) from public.purchase_receipts
+union all select 'purchase_receipt_items', count(*) from public.purchase_receipt_items
+union all select 'inventory_movements', count(*) from public.inventory_movements
+union all select 'inventory_counts', count(*) from public.inventory_counts
+union all select 'inventory_count_items', count(*) from public.inventory_count_items
 union all select 'users', count(*) from public.users
 order by entity;
 
@@ -67,6 +72,26 @@ select 'weekly_items_without_product', count(*)
 from public.weekly_demand_items i
 left join public.products p on p.id = i.product_id
 where p.id is null
+union all
+select 'receipt_items_without_receipt', count(*)
+from public.purchase_receipt_items i
+left join public.purchase_receipts r on r.id = i.receipt_id
+where r.id is null
+union all
+select 'receipt_items_without_product', count(*)
+from public.purchase_receipt_items i
+left join public.products p on p.id = i.product_id
+where p.id is null
+union all
+select 'movements_without_product', count(*)
+from public.inventory_movements m
+left join public.products p on p.id = m.product_id
+where p.id is null
+union all
+select 'count_items_without_count', count(*)
+from public.inventory_count_items i
+left join public.inventory_counts c on c.id = i.inventory_count_id
+where c.id is null
 order by check_name;
 
 -- Usuários da aplicação. Deve existir contato@mogsis.com.br como admin.

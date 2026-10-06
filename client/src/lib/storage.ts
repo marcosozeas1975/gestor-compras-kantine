@@ -1,11 +1,15 @@
 import {
   AppDatabase,
+  InventoryCountRecord,
+  InventoryMovementRecord,
   PendingProductSuggestion,
   Product,
   ProductSuggestionExport,
   PurchaseHistoryEntry,
   PurchaseOrderRecord,
   PurchaseOrderSource,
+  PurchaseReceiptItem,
+  PurchaseReceiptRecord,
   QuoteHistoryEntry,
   QuoteRequestItem,
   QuoteRequestRecord,
@@ -184,7 +188,182 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     })),
     selectedQuoteLines: input.selectedQuoteLines || {},
     purchaseOrders: input.purchaseOrders || [],
+    purchaseReceipts: input.purchaseReceipts || [],
+    inventoryMovements: input.inventoryMovements || [],
+    inventoryCounts: input.inventoryCounts || [],
     weeklyDemand: input.weeklyDemand
+  };
+}
+
+export function getInventoryBalanceMap(db: AppDatabase): Map<string, number> {
+  const balances = new Map<string, number>();
+  (db.inventoryMovements || []).forEach((movement) => {
+    balances.set(movement.productId, (balances.get(movement.productId) || 0) + movement.quantityDelta);
+  });
+  return balances;
+}
+
+export function getInventoryLastCostMap(db: AppDatabase): Map<string, number> {
+  const costs = new Map<string, { date: string; value: number }>();
+  (db.inventoryMovements || [])
+    .filter((movement) => movement.unitCost !== undefined && movement.quantityDelta > 0)
+    .forEach((movement) => {
+      const current = costs.get(movement.productId);
+      if (!current || movement.movementDate >= current.date) {
+        costs.set(movement.productId, { date: movement.movementDate, value: movement.unitCost as number });
+      }
+    });
+  return new Map(Array.from(costs.entries()).map(([productId, value]) => [productId, value.value]));
+}
+
+function createInventoryMovementId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function confirmPurchaseReceipt(
+  db: AppDatabase,
+  input: {
+    purchaseOrder: PurchaseOrderRecord;
+    receivedDate: string;
+    confirmedBy?: string;
+    confirmedByName?: string;
+    notes?: string;
+    items: PurchaseReceiptItem[];
+  }
+): { db: AppDatabase; receipt: PurchaseReceiptRecord } {
+  const alreadyReceived = (db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === input.purchaseOrder.id);
+  if (alreadyReceived) throw new Error('Este pedido já possui recebimento confirmado.');
+  if (!input.items.length) throw new Error('Informe pelo menos um item recebido.');
+  const orderItemMap = new Map(input.purchaseOrder.items.map((item) => [item.productId, item]));
+  const invalid = input.items.find((item) => {
+    const orderItem = orderItemMap.get(item.productId);
+    return !orderItem || item.quantityReceived < 0 || !Number.isFinite(item.quantityReceived);
+  });
+  if (invalid) throw new Error(`Quantidade recebida inválida para ${invalid.productName}.`);
+
+  const receivedAt = new Date().toISOString();
+  const receipt: PurchaseReceiptRecord = {
+    id: createInventoryMovementId('receipt'),
+    purchaseOrderId: input.purchaseOrder.id,
+    receivedDate: input.receivedDate,
+    receivedAt,
+    confirmedBy: input.confirmedBy,
+    confirmedByName: input.confirmedByName,
+    notes: input.notes?.trim() || undefined,
+    items: input.items.map((item) => ({ ...item, notes: item.notes?.trim() || undefined }))
+  };
+  const movements: InventoryMovementRecord[] = input.items
+    .filter((item) => item.quantityReceived > 0)
+    .map((item) => ({
+      id: createInventoryMovementId('movement'),
+      productId: item.productId,
+      productName: item.productName,
+      unit: item.unit,
+      movementType: 'purchase_receipt' as const,
+      quantityDelta: item.quantityReceived,
+      unitCost: item.receivedUnitPrice ?? item.orderedUnitPrice,
+      movementDate: input.receivedDate,
+      referenceId: receipt.id,
+      notes: item.notes || input.notes?.trim() || undefined,
+      createdBy: input.confirmedBy,
+      createdByName: input.confirmedByName
+    }));
+  return {
+    db: {
+      ...db,
+      purchaseReceipts: [...(db.purchaseReceipts || []), receipt],
+      inventoryMovements: [...(db.inventoryMovements || []), ...movements]
+    },
+    receipt
+  };
+}
+
+export function recordManualInventoryIssue(
+  db: AppDatabase,
+  input: {
+    productId: string;
+    quantity: number;
+    movementDate: string;
+    reason: string;
+    notes?: string;
+    createdBy?: string;
+    createdByName?: string;
+  }
+): { db: AppDatabase; movement: InventoryMovementRecord } {
+  const product = db.products.find((item) => item.id === input.productId);
+  if (!product) throw new Error('Selecione um produto válido para a baixa.');
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0) throw new Error('Informe uma quantidade maior que zero.');
+  if (!input.reason.trim()) throw new Error('Informe o motivo da baixa manual.');
+  const movement: InventoryMovementRecord = {
+    id: createInventoryMovementId('movement'),
+    productId: product.id,
+    productName: product.name,
+    unit: product.unit,
+    movementType: 'manual_issue',
+    quantityDelta: -input.quantity,
+    movementDate: input.movementDate,
+    notes: [input.reason.trim(), input.notes?.trim()].filter(Boolean).join(' | '),
+    createdBy: input.createdBy,
+    createdByName: input.createdByName
+  };
+  return { db: { ...db, inventoryMovements: [...(db.inventoryMovements || []), movement] }, movement };
+}
+
+export function recordInventoryCount(
+  db: AppDatabase,
+  input: {
+    productId: string;
+    countedQuantity: number;
+    countedDate: string;
+    notes?: string;
+    countedBy?: string;
+    countedByName?: string;
+  }
+): { db: AppDatabase; count: InventoryCountRecord; movement?: InventoryMovementRecord } {
+  const product = db.products.find((item) => item.id === input.productId);
+  if (!product) throw new Error('Selecione um produto válido para o inventário.');
+  if (!Number.isFinite(input.countedQuantity) || input.countedQuantity < 0) throw new Error('Informe uma contagem igual ou maior que zero.');
+  const systemQuantity = getInventoryBalanceMap(db).get(product.id) || 0;
+  const adjustmentQuantity = input.countedQuantity - systemQuantity;
+  const countedAt = new Date().toISOString();
+  const count: InventoryCountRecord = {
+    id: createInventoryMovementId('count'),
+    countedDate: input.countedDate,
+    countedAt,
+    countedBy: input.countedBy,
+    countedByName: input.countedByName,
+    notes: input.notes?.trim() || undefined,
+    items: [{
+      productId: product.id,
+      productName: product.name,
+      unit: product.unit,
+      systemQuantity,
+      countedQuantity: input.countedQuantity,
+      adjustmentQuantity,
+      notes: input.notes?.trim() || undefined
+    }]
+  };
+  const movement: InventoryMovementRecord | undefined = adjustmentQuantity === 0 ? undefined : {
+    id: createInventoryMovementId('movement'),
+    productId: product.id,
+    productName: product.name,
+    unit: product.unit,
+    movementType: 'inventory_adjustment',
+    quantityDelta: adjustmentQuantity,
+    movementDate: input.countedDate,
+    referenceId: count.id,
+    notes: input.notes?.trim() || 'Ajuste de inventário periódico',
+    createdBy: input.countedBy,
+    createdByName: input.countedByName
+  };
+  return {
+    db: {
+      ...db,
+      inventoryCounts: [...(db.inventoryCounts || []), count],
+      inventoryMovements: movement ? [...(db.inventoryMovements || []), movement] : (db.inventoryMovements || [])
+    },
+    count,
+    movement
   };
 }
 
@@ -604,9 +783,12 @@ export function recordFinalPurchase(
 export function deletePurchaseOrder(
   db: AppDatabase,
   purchaseOrderId: string
-): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord } {
+): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord; blockedByReceipt?: boolean } {
   const purchaseOrder = db.purchaseOrders.find((order) => order.id === purchaseOrderId);
   if (!purchaseOrder) return { db };
+  if ((db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === purchaseOrderId)) {
+    return { db, purchaseOrder, blockedByReceipt: true };
+  }
 
   const convertedRequestIds = new Set(
     db.quoteRequests
