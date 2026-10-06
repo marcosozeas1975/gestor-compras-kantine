@@ -112,6 +112,7 @@ const SUPPLIER_CSV_COLUMNS = [
 type SupplierCsvKey = (typeof SUPPLIER_CSV_COLUMNS)[number]['key'];
 type SupplierEditableField = Exclude<SupplierCsvKey, 'id'>;
 type ProductEditableField = 'name' | 'category' | 'unit' | 'suppliers';
+const ACTIVE_QUOTE_EDITOR_STORAGE_KEY = 'kantine_active_quote_editor_v1';
 
 const PRODUCT_UNIT_OPTIONS: UnitOfMeasure[] = ['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'];
 
@@ -179,9 +180,16 @@ export default function Home() {
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
   const [masterSupplierId, setMasterSupplierId] = useState('');
-  const [quoteEditorRequestId, setQuoteEditorRequestId] = useState<string | null>(null);
+  const [quoteEditorRequestId, setQuoteEditorRequestId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
   const [quoteDraftMessage, setQuoteDraftMessage] = useState('');
   const [quoteDraftItems, setQuoteDraftItems] = useState<QuoteRequestItem[]>([]);
+  const quoteDraftInitializedRef = useRef<string | null>(null);
   const operationDate = new Date().toISOString().split('T')[0];
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
@@ -281,6 +289,53 @@ export default function Home() {
     });
     return () => { cancelled = true; };
   }, [isCloudAuth, user?.id]);
+
+  // O cartão da cotação é uma visão da última solicitação ativa, não apenas um
+  // estado efêmero da tela. Assim, um F5 ou uma troca de aba não faz a cotação
+  // desaparecer quando ela já está no localStorage ou no Supabase.
+  useEffect(() => {
+    const current = quoteEditorRequestId
+      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && request.status !== 'converted')
+      : undefined;
+    let persistedId: string | null = null;
+    try {
+      persistedId = sessionStorage.getItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY);
+    } catch {
+      persistedId = null;
+    }
+    const persisted = persistedId
+      ? db.quoteRequests.find((request) => request.id === persistedId)
+      : undefined;
+    const latestOpen = [...db.quoteRequests]
+      .filter((request) => request.status !== 'converted')
+      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
+    const request = current || persisted || latestOpen;
+
+    if (!request) {
+      if (quoteEditorRequestId) setQuoteEditorRequestId(null);
+      quoteDraftInitializedRef.current = null;
+      try {
+        sessionStorage.removeItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY);
+      } catch {
+        // sessionStorage pode estar bloqueado por políticas do navegador.
+      }
+      return;
+    }
+
+    if (quoteEditorRequestId !== request.id) {
+      setQuoteEditorRequestId(request.id);
+    }
+    if (quoteDraftInitializedRef.current !== request.id) {
+      setQuoteDraftMessage(request.message);
+      setQuoteDraftItems(request.items.map((item) => ({ ...item })));
+      quoteDraftInitializedRef.current = request.id;
+    }
+    try {
+      sessionStorage.setItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY, request.id);
+    } catch {
+      // A cotação continua disponível no snapshot remoto mesmo sem storage.
+    }
+  }, [db.quoteRequests, quoteEditorRequestId]);
 
   useEffect(() => {
     if (isCloudAuth && !cloudDemandHydratedRef.current) return;
@@ -1531,6 +1586,14 @@ export default function Home() {
     const newDb = deleteQuoteRequestWithoutResponse(db, request.id);
     saveDatabase(newDb);
     setDb(newDb);
+    if (quoteEditorRequestId === request.id) {
+      setQuoteEditorRequestId(null);
+      try {
+        sessionStorage.removeItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY);
+      } catch {
+        // A exclusão local já foi concluída mesmo sem sessionStorage.
+      }
+    }
     toast.info(`Disparo para ${supplierName} excluído.`);
   };
 
