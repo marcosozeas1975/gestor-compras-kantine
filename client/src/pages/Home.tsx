@@ -618,9 +618,7 @@ export default function Home() {
     );
     const quoteRequest = upsertQuoteRequest(supplier, masterSupplierItems, message);
     if (!quoteRequest) return;
-    setQuoteEditorRequestId(quoteRequest.id);
-    setQuoteDraftMessage(quoteRequest.message);
-    setQuoteDraftItems(quoteRequest.items.map((item) => ({ ...item })));
+    openQuoteEditor(quoteRequest);
     setMasterSupplierId('');
     if (mode === 'copy') {
       navigator.clipboard.writeText(message).then(() => {
@@ -637,6 +635,18 @@ export default function Home() {
 
   const getQuoteEditorRequest = () =>
     quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined;
+
+  const openQuoteEditor = (request: QuoteRequestRecord) => {
+    setQuoteEditorRequestId(request.id);
+    setQuoteDraftMessage(request.message);
+    setQuoteDraftItems(request.items.map((item) => ({ ...item })));
+    quoteDraftInitializedRef.current = request.id;
+    try {
+      sessionStorage.setItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY, request.id);
+    } catch {
+      // A cotação continua salva mesmo sem sessionStorage.
+    }
+  };
 
   const persistQuoteDraft = (): AppDatabase | null => {
     const request = getQuoteEditorRequest();
@@ -1329,6 +1339,13 @@ export default function Home() {
   const quoteEditorRequest = useMemo(
     () => quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined,
     [db.quoteRequests, quoteEditorRequestId]
+  );
+
+  const activeQuoteRequests = useMemo(
+    () => [...db.quoteRequests]
+      .filter((request) => request.status !== 'converted')
+      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
+    [db.quoteRequests]
   );
 
   const quoteStatusByProduct = useMemo(() => {
@@ -2666,9 +2683,14 @@ export default function Home() {
                         const latestQuote = [...db.quoteRequests]
                           .filter((request) => request.supplierId === nextSupplierId && request.status !== 'converted')
                           .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
-                        setQuoteEditorRequestId(latestQuote?.id || null);
-                        setQuoteDraftMessage(latestQuote?.message || '');
-                        setQuoteDraftItems(latestQuote?.items.map((item) => ({ ...item })) || []);
+                        if (latestQuote) {
+                          openQuoteEditor(latestQuote);
+                        } else {
+                          setQuoteEditorRequestId(null);
+                          setQuoteDraftMessage('');
+                          setQuoteDraftItems([]);
+                          quoteDraftInitializedRef.current = null;
+                        }
                       }} className="w-full h-10 rounded-md border border-emerald-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <option value="">Selecione um fornecedor para começar</option>
                         {[...db.suppliers].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })).map((supplier) => (
@@ -2745,6 +2767,53 @@ export default function Home() {
 
                     </>
                   )}
+                </CardContent>
+              </Card>
+            )}
+
+            {activeQuoteRequests.length > 0 && (
+              <Card className="border-indigo-200 bg-indigo-50/40 shadow-sm">
+                <CardHeader className="pb-3 border-b border-indigo-100">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-sm text-indigo-950 flex items-center gap-2">
+                        <Send className="w-4 h-4 text-indigo-700" />
+                        Cotações abertas
+                        <Badge variant="outline" className="border-indigo-200 bg-white text-indigo-700">{activeQuoteRequests.length}</Badge>
+                      </CardTitle>
+                      <CardDescription className="text-xs text-indigo-900/75 mt-1">
+                        Cada fornecedor mantém sua própria cotação. Iniciar uma nova cotação não exclui nem substitui as anteriores.
+                      </CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-3">
+                  <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                    {activeQuoteRequests.map((request) => {
+                      const supplier = supplierMap.get(request.supplierId);
+                      const isSelected = request.id === quoteEditorRequestId;
+                      return (
+                        <div key={request.id} className={`rounded-lg border bg-white p-3 transition-colors ${isSelected ? 'border-indigo-400 ring-1 ring-indigo-200' : 'border-indigo-100'}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-slate-900" title={supplier?.name || request.supplierId}>
+                                {supplier?.name || 'Fornecedor não encontrado'}
+                              </div>
+                              <div className="mt-1 text-[11px] text-slate-500">
+                                {request.items.length} item(ns) • {new Date(request.sentAt || request.createdAt).toLocaleString('pt-BR')}
+                              </div>
+                            </div>
+                            <Badge variant="outline" className={request.response ? 'shrink-0 border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]' : 'shrink-0 border-amber-200 bg-amber-50 text-amber-700 text-[10px]'}>
+                              {request.response ? 'Retorno recebido' : 'Em cotação'}
+                            </Badge>
+                          </div>
+                          <Button type="button" variant={isSelected ? 'default' : 'outline'} size="sm" onClick={() => openQuoteEditor(request)} className="mt-3 h-8 w-full text-[11px]">
+                            {isSelected ? 'Cotação exibida abaixo' : 'Abrir esta cotação'}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </CardContent>
               </Card>
             )}

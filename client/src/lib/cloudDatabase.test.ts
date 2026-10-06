@@ -283,6 +283,35 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(deleteQuoteRequestWithoutResponse(responded, created.quoteRequest.id).quoteRequests).toHaveLength(1);
   });
 
+  it('mantém cotações abertas de fornecedores diferentes simultaneamente', () => {
+    const base = normalizeDatabase({
+      suppliers: [
+        { id: 'supplier_riberfoods', name: 'Riberfoods' },
+        { id: 'supplier_museu', name: 'Museu da Gula' }
+      ]
+    });
+    const first = createQuoteRequest(base, {
+      supplierId: 'supplier_riberfoods',
+      orderDate: '2026-10-05',
+      message: 'Cotação Riberfoods',
+      items: [{ productId: 'prod_a', productName: 'Açúcar', unit: 'KG', quantity: 10 }]
+    });
+    const second = createQuoteRequest(first.db, {
+      supplierId: 'supplier_museu',
+      orderDate: '2026-10-05',
+      message: 'Cotação Museu da Gula',
+      items: [{ productId: 'prod_b', productName: 'Chocolate', unit: 'KG', quantity: 5 }]
+    });
+
+    expect(second.db.quoteRequests).toHaveLength(2);
+    expect(second.db.quoteRequests.map((request) => request.supplierId)).toEqual([
+      'supplier_riberfoods',
+      'supplier_museu'
+    ]);
+    expect(second.db.quoteRequests.find((request) => request.supplierId === 'supplier_riberfoods')?.items[0].productName)
+      .toBe('Açúcar');
+  });
+
   it('edita a mensagem da cotação sem perder seu status ou retorno', () => {
     const base = normalizeDatabase({ suppliers: [{ id: 'supplier_test_1', name: 'Fornecedor Teste' }] });
     const created = createQuoteRequest(base, {
