@@ -56,7 +56,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges } from '../lib/cloudDatabase';
+import { loadDatabaseFromSupabase, queueWeeklyDemandSync, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -202,6 +202,8 @@ export default function Home() {
   const [quoteDraftItems, setQuoteDraftItems] = useState<QuoteRequestItem[]>([]);
   const quoteDraftInitializedRef = useRef<string | null>(null);
   const operationDate = new Date().toISOString().split('T')[0];
+  const isQuoteConverted = (request: QuoteRequestRecord) =>
+    request.status === 'converted' || Boolean(request.convertedPurchaseOrderId);
 
   // Referências para os inputs de arquivo ocultos (corrige o bug do botão dentro de label)
   const backupFileInputRef = useRef<HTMLInputElement>(null);
@@ -325,7 +327,7 @@ export default function Home() {
   // desaparecer quando ela já está no localStorage ou no Supabase.
   useEffect(() => {
     const current = quoteEditorRequestId
-      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && request.status !== 'converted')
+      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && !isQuoteConverted(request))
       : undefined;
     let persistedId: string | null = null;
     try {
@@ -334,10 +336,10 @@ export default function Home() {
       persistedId = null;
     }
     const persisted = persistedId
-      ? db.quoteRequests.find((request) => request.id === persistedId && request.status !== 'converted')
+      ? db.quoteRequests.find((request) => request.id === persistedId && !isQuoteConverted(request))
       : undefined;
     const latestOpen = [...db.quoteRequests]
-      .filter((request) => request.status !== 'converted')
+      .filter((request) => !isQuoteConverted(request))
       .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
     const request = current || persisted || latestOpen;
 
@@ -557,6 +559,10 @@ export default function Home() {
     let cancelled = false;
     const unsubscribe = subscribeToCloudDatabaseChanges(async () => {
       try {
+        // O Supabase emite eventos por tabela. Aguarde o snapshot inteiro ser
+        // gravado para não hidratar a tela com uma cotação/pedido intermediário.
+        await waitForCloudDatabaseSync();
+        if (cancelled) return;
         const remote = await loadDatabaseFromSupabase();
         if (cancelled || !remote) return;
         const localDb = getDatabase();
@@ -688,7 +694,7 @@ export default function Home() {
 
   const getQuoteEditorRequest = () =>
     quoteEditorRequestId
-      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && request.status !== 'converted')
+      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && !isQuoteConverted(request))
       : undefined;
 
   const openQuoteEditor = (request: QuoteRequestRecord) => {
@@ -1515,21 +1521,21 @@ export default function Home() {
 
   const quoteEditorRequest = useMemo(
     () => quoteEditorRequestId
-      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && request.status !== 'converted')
+      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && !isQuoteConverted(request))
       : undefined,
     [db.quoteRequests, quoteEditorRequestId]
   );
 
   const activeQuoteRequests = useMemo(
     () => [...db.quoteRequests]
-      .filter((request) => request.status !== 'converted')
+      .filter((request) => !isQuoteConverted(request))
       .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
     [db.quoteRequests]
   );
 
   const convertedQuoteRequests = useMemo(
     () => [...db.quoteRequests]
-      .filter((request) => request.status === 'converted')
+      .filter(isQuoteConverted)
       .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
     [db.quoteRequests]
   );
@@ -1537,7 +1543,7 @@ export default function Home() {
   const quoteStatusByProduct = useMemo(() => {
     const statuses = new Map<string, { label: 'Em cotação' | 'Retorno recebido'; requestId: string; supplierName: string }>();
     const requests = [...db.quoteRequests]
-      .filter((request) => request.status !== 'converted')
+      .filter((request) => !isQuoteConverted(request))
       .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt));
     requests.forEach((request) => {
       const label = request.response || request.status === 'responded' ? 'Retorno recebido' : 'Em cotação';
@@ -2879,7 +2885,7 @@ export default function Home() {
                         const nextSupplierId = event.target.value;
                         setMasterSupplierId(nextSupplierId);
                         const latestQuote = [...db.quoteRequests]
-                          .filter((request) => request.supplierId === nextSupplierId && request.status !== 'converted')
+                          .filter((request) => request.supplierId === nextSupplierId && !isQuoteConverted(request))
                           .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt))[0];
                         if (latestQuote) {
                           openQuoteEditor(latestQuote);

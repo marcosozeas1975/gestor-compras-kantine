@@ -53,6 +53,7 @@ let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingDatabase: AppDatabase | null = null;
 let syncInFlight = false;
 let syncAgain = false;
+let cloudSyncWaiters: Array<() => void> = [];
 type WeeklyDemandSnapshot = NonNullable<AppDatabase['weeklyDemand']>;
 let pendingWeeklyDemand: { demand: WeeklyDemandSnapshot; userId: string } | null = null;
 let weeklyDemandSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -161,6 +162,9 @@ export function disableCloudDatabaseSync(): void {
   syncTimer = null;
   if (weeklyDemandSyncTimer) clearTimeout(weeklyDemandSyncTimer);
   weeklyDemandSyncTimer = null;
+  const waiters = cloudSyncWaiters;
+  cloudSyncWaiters = [];
+  waiters.forEach((resolve) => resolve());
 }
 
 export function queueCloudDatabaseSync(database: AppDatabase): void {
@@ -171,6 +175,19 @@ export function queueCloudDatabaseSync(database: AppDatabase): void {
     syncTimer = null;
     void flushCloudDatabaseSync();
   }, SYNC_DEBOUNCE_MS);
+}
+
+function resolveCloudSyncWaiters(): void {
+  if (syncTimer || pendingDatabase || syncInFlight || syncAgain) return;
+  const waiters = cloudSyncWaiters;
+  cloudSyncWaiters = [];
+  waiters.forEach((resolve) => resolve());
+}
+
+/** Aguarda o snapshot inteiro ser enviado antes de uma hidratação Realtime. */
+export function waitForCloudDatabaseSync(): Promise<void> {
+  if (!syncTimer && !pendingDatabase && !syncInFlight && !syncAgain) return Promise.resolve();
+  return new Promise((resolve) => cloudSyncWaiters.push(resolve));
 }
 
 export function queueWeeklyDemandSync(demand: WeeklyDemandSnapshot, userId: string): void {
@@ -304,7 +321,10 @@ export function subscribeToCloudDatabaseChanges(
 }
 
 export async function flushCloudDatabaseSync(): Promise<void> {
-  if (!cloudSyncUserId || !pendingDatabase) return;
+  if (!cloudSyncUserId || !pendingDatabase) {
+    resolveCloudSyncWaiters();
+    return;
+  }
   if (syncInFlight) {
     syncAgain = true;
     return;
@@ -324,6 +344,8 @@ export async function flushCloudDatabaseSync(): Promise<void> {
     if (syncAgain || pendingDatabase) {
       syncAgain = false;
       void flushCloudDatabaseSync();
+    } else {
+      resolveCloudSyncWaiters();
     }
   }
 }
@@ -606,7 +628,9 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     orderDate: String(row.order_date),
     createdAt: String(row.created_at || new Date().toISOString()),
     sentAt: row.sent_at ? String(row.sent_at) : undefined,
-    status: (row.status || 'sent') as QuoteRequestRecord['status'],
+    status: row.converted_purchase_order_id
+      ? 'converted'
+      : (row.status || 'sent') as QuoteRequestRecord['status'],
     convertedPurchaseOrderId: row.converted_purchase_order_id ? String(row.converted_purchase_order_id) : undefined,
     message: String(row.message || ''),
     items: quoteItemsByRequest.get(String(row.id)) || [],
