@@ -590,6 +590,22 @@ export function saveQuoteResponse(
   };
 }
 
+/** Marca a cotação de origem como consumida pelo pedido final, sem removê-la do histórico. */
+export function markQuoteRequestConverted(
+  db: AppDatabase,
+  quoteRequestId: string,
+  purchaseOrderId: string
+): AppDatabase {
+  return {
+    ...db,
+    quoteRequests: db.quoteRequests.map((request) =>
+      request.id === quoteRequestId
+        ? { ...request, status: 'converted' as const, convertedPurchaseOrderId: purchaseOrderId }
+        : request
+    )
+  };
+}
+
 /** Atualiza a mensagem de uma cotação já gerada sem alterar seu status ou retorno. */
 export function updateQuoteRequestMessage(
   db: AppDatabase,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
-import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
+import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -321,6 +321,24 @@ describe('cloudDatabase mapping & normalization', () => {
     ]);
     expect(second.db.quoteRequests.find((request) => request.supplierId === 'supplier_riberfoods')?.items[0].productName)
       .toBe('Açúcar');
+  });
+
+  it('consome a cotação de origem ao convertê-la em pedido, preservando o histórico', () => {
+    const base = normalizeDatabase({ suppliers: [{ id: 'supplier_test_1', name: 'Fornecedor Teste' }] });
+    const created = createQuoteRequest(base, {
+      supplierId: 'supplier_test_1',
+      orderDate: '2026-10-06',
+      message: 'Cotação sem retorno',
+      items: [{ productId: 'prod_test_1', productName: 'Produto Teste', unit: 'UN', quantity: 2 }]
+    });
+    const converted = markQuoteRequestConverted(created.db, created.quoteRequest.id, 'purchase_test_1');
+
+    expect(converted.quoteRequests).toHaveLength(1);
+    expect(converted.quoteRequests[0]).toMatchObject({
+      status: 'converted',
+      convertedPurchaseOrderId: 'purchase_test_1',
+      message: 'Cotação sem retorno'
+    });
   });
 
   it('edita a mensagem da cotação sem perder seu status ou retorno', () => {

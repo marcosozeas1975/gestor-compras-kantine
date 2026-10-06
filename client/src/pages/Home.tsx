@@ -45,6 +45,7 @@ import {
   createSuggestionExport,
   createQuoteRequest,
   buildQuoteRequestItems,
+  markQuoteRequestConverted,
   updateQuoteRequestMessage,
   updateQuoteRequestItems,
   saveQuoteResponse,
@@ -186,7 +187,7 @@ export default function Home() {
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
   const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory'>('order');
-  const [historyView, setHistoryView] = useState<'prices' | 'orders'>('prices');
+  const [historyView, setHistoryView] = useState<'prices' | 'orders' | 'quotes'>('prices');
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
   const [masterSupplierId, setMasterSupplierId] = useState('');
@@ -226,6 +227,7 @@ export default function Home() {
     items: WeeklyOrderSelectionItem[];
     date: string;
     source: 'weekly' | 'manual' | 'operational';
+    quoteRequestId?: string;
   } | null>(null);
   const [isManualPurchaseModalOpen, setIsManualPurchaseModalOpen] = useState(false);
   const [manualPurchaseDate, setManualPurchaseDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -332,7 +334,7 @@ export default function Home() {
       persistedId = null;
     }
     const persisted = persistedId
-      ? db.quoteRequests.find((request) => request.id === persistedId)
+      ? db.quoteRequests.find((request) => request.id === persistedId && request.status !== 'converted')
       : undefined;
     const latestOpen = [...db.quoteRequests]
       .filter((request) => request.status !== 'converted')
@@ -685,7 +687,9 @@ export default function Home() {
   };
 
   const getQuoteEditorRequest = () =>
-    quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined;
+    quoteEditorRequestId
+      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && request.status !== 'converted')
+      : undefined;
 
   const openQuoteEditor = (request: QuoteRequestRecord) => {
     setQuoteEditorRequestId(request.id);
@@ -838,7 +842,7 @@ export default function Home() {
     }));
     setMasterSupplierId(savedRequest.supplierId);
     setQuoteEditorRequestId(savedRequest.id);
-    requestPurchaseConfirmation(savedRequest.supplierId, items, operationDate, 'operational');
+    requestPurchaseConfirmation(savedRequest.supplierId, items, operationDate, 'operational', savedRequest.id);
     toast.success(`Pedido de ${supplier?.name || 'fornecedor'} preparado para confirmação.`);
   };
 
@@ -992,13 +996,14 @@ export default function Home() {
     supplierId: string,
     items: WeeklyOrderSelectionItem[],
     date: string,
-    source: 'weekly' | 'manual' | 'operational'
+    source: 'weekly' | 'manual' | 'operational',
+    quoteRequestId?: string
   ) => {
     if (!supplierId || items.length === 0) {
       toast.warning('Selecione um fornecedor com pelo menos um item.');
       return;
     }
-    setPurchaseConfirmation({ supplierId, items, date, source });
+    setPurchaseConfirmation({ supplierId, items, date, source, quoteRequestId });
   };
 
   const handleConfirmPurchase = () => {
@@ -1023,19 +1028,21 @@ export default function Home() {
         purchaseConfirmation.items.map((item) => `${item.productId}:${item.supplierId}`)
       );
       const purchasedProductIds = new Set(purchaseConfirmation.items.map((item) => item.productId));
-      const newDb = {
-        ...purchaseDb,
-        quoteRequests: purchaseDb.quoteRequests.map((request) => {
-          const wasConverted = request.response?.lines.some((line) =>
-            line.productId &&
-            db.selectedQuoteLines[line.productId] === line.id &&
-            purchasedKeys.has(`${line.productId}:${request.supplierId}`)
-          );
-          return wasConverted
-            ? { ...request, status: 'converted' as const, convertedPurchaseOrderId: purchaseOrder.id }
-            : request;
-        })
-      };
+      const newDb = purchaseConfirmation.quoteRequestId
+        ? markQuoteRequestConverted(purchaseDb, purchaseConfirmation.quoteRequestId, purchaseOrder.id)
+        : {
+            ...purchaseDb,
+            quoteRequests: purchaseDb.quoteRequests.map((request) => {
+              const wasConverted = request.response?.lines.some((line) =>
+                line.productId &&
+                db.selectedQuoteLines[line.productId] === line.id &&
+                purchasedKeys.has(`${line.productId}:${request.supplierId}`)
+              );
+              return wasConverted
+                ? { ...request, status: 'converted' as const, convertedPurchaseOrderId: purchaseOrder.id }
+                : request;
+            })
+          };
       saveDatabase(newDb);
       setDb(newDb);
 
@@ -1051,6 +1058,20 @@ export default function Home() {
         setIsManualPurchaseModalOpen(false);
       }
       setPurchaseConfirmation(null);
+      if (purchaseConfirmation.quoteRequestId) {
+        setQuoteEditorRequestId(null);
+        setQuoteDraftMessage('');
+        setQuoteDraftItems([]);
+        quoteDraftInitializedRef.current = null;
+        setMasterSupplierId('');
+        setActiveTab('history');
+        setHistoryView('quotes');
+        try {
+          sessionStorage.removeItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY);
+        } catch {
+          // A cotação já foi consumida no banco; o storage é apenas conveniência visual.
+        }
+      }
 
       if (supplier) {
         const message = formatPurchaseConfirmationForWhatsApp(supplier, purchaseOrder);
@@ -1493,13 +1514,22 @@ export default function Home() {
   }, [currentOrder.items, db, masterSupplierId]);
 
   const quoteEditorRequest = useMemo(
-    () => quoteEditorRequestId ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId) : undefined,
+    () => quoteEditorRequestId
+      ? db.quoteRequests.find((request) => request.id === quoteEditorRequestId && request.status !== 'converted')
+      : undefined,
     [db.quoteRequests, quoteEditorRequestId]
   );
 
   const activeQuoteRequests = useMemo(
     () => [...db.quoteRequests]
       .filter((request) => request.status !== 'converted')
+      .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
+    [db.quoteRequests]
+  );
+
+  const convertedQuoteRequests = useMemo(
+    () => [...db.quoteRequests]
+      .filter((request) => request.status === 'converted')
       .sort((left, right) => (right.sentAt || right.createdAt).localeCompare(left.sentAt || left.createdAt)),
     [db.quoteRequests]
   );
@@ -3618,6 +3648,14 @@ export default function Home() {
                 <Building2 className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
                 Pedidos por fornecedor
               </button>
+              <button
+                type="button"
+                onClick={() => setHistoryView('quotes')}
+                className={`flex-1 sm:flex-none px-3 py-2 rounded-md text-xs font-semibold transition-colors ${historyView === 'quotes' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}`}
+              >
+                <Send className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
+                Cotações convertidas
+              </button>
             </div>
 
             <Card className="border-slate-200 bg-white shadow-xs">
@@ -3657,9 +3695,53 @@ export default function Home() {
                     </Button>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-2">Os filtros se aplicam às duas visões: preços por produto e pedidos por fornecedor.</p>
+                <p className="text-[11px] text-slate-500 mt-2">Os filtros se aplicam às visões de preços por produto e pedidos por fornecedor. O histórico de cotações convertidas exibe todas as conversões.</p>
               </CardContent>
             </Card>
+
+            {historyView === 'quotes' && convertedQuoteRequests.length > 0 && (
+              <Card className="border-indigo-200 bg-indigo-50/40 shadow-xs">
+                <CardHeader className="pb-3 border-b border-indigo-100">
+                  <CardTitle className="text-sm text-indigo-950 flex items-center gap-2">
+                    <Send className="w-4 h-4 text-indigo-700" /> Histórico de cotações convertidas
+                    <Badge variant="outline" className="border-indigo-200 bg-white text-indigo-700">{convertedQuoteRequests.length}</Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-indigo-900/75">Estas cotações foram consumidas por um pedido de compra. Elas permanecem disponíveis para auditoria e não voltam para a tela de cotações abertas.</CardDescription>
+                </CardHeader>
+                <CardContent className="pt-3 space-y-2">
+                  {convertedQuoteRequests.map((request) => {
+                    const supplier = supplierMap.get(request.supplierId);
+                    const purchaseOrder = request.convertedPurchaseOrderId
+                      ? db.purchaseOrders.find((order) => order.id === request.convertedPurchaseOrderId)
+                      : undefined;
+                    return (
+                      <div key={request.id} className="rounded-lg border border-indigo-100 bg-white p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-900">{supplier?.name || 'Fornecedor não encontrado'}</p>
+                            <p className="mt-1 text-[11px] text-slate-500">Cotação de {new Date(request.sentAt || request.createdAt).toLocaleString('pt-BR')} • {request.items.length} item(ns)</p>
+                            {purchaseOrder && <p className="mt-1 text-[11px] text-slate-600">Pedido: <strong>{purchaseOrder.weekLabel}</strong> • {purchaseOrder.orderDate} • R$ {purchaseOrder.totalAmount.toFixed(2)}</p>}
+                          </div>
+                          <Badge variant="outline" className="shrink-0 border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]">Convertida em pedido</Badge>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                          <span className="text-[11px] text-slate-500">Status preservado no Supabase e no histórico local.</span>
+                          {purchaseOrder && <Button type="button" variant="outline" size="sm" onClick={() => setHistoryView('orders')} className="h-8 text-[11px] border-emerald-200 text-emerald-700 hover:bg-emerald-50">Ver pedido registrado</Button>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
+
+            {historyView === 'quotes' && convertedQuoteRequests.length === 0 && (
+              <Card className="p-10 text-center border-dashed border-indigo-300 bg-indigo-50/40">
+                <Send className="w-8 h-8 mx-auto text-indigo-600 mb-3" />
+                <p className="text-sm font-semibold text-slate-800">Nenhuma cotação convertida em pedido ainda.</p>
+                <p className="text-xs text-slate-600 max-w-lg mx-auto mt-1">Quando você confirmar um pedido originado de uma cotação, ela será retirada das cotações abertas e aparecerá aqui com o status de conversão.</p>
+              </Card>
+            )}
 
             {historyView === 'orders' && filteredPurchaseOrderCount > 0 && (
               <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs">
