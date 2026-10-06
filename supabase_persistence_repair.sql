@@ -68,17 +68,51 @@ alter table public.quote_requests
 alter table public.quote_requests
   add column if not exists converted_purchase_order_id text;
 
--- 3) As tabelas de pedidos já existentes devem aceitar a operação colaborativa.
+-- 3) Completa a tabela da demanda colaborativa.
+-- Sem requested_at ou buyer_name_snapshot o snapshot atual do app retorna 400.
+do $$
+begin
+  if to_regclass('public.weekly_demand_items') is null then
+    raise exception 'A tabela public.weekly_demand_items não existe. Execute primeiro supabase_setup.sql.';
+  end if;
+end
+$$;
+
+alter table public.weekly_demand_items
+  add column if not exists supplier_id text references public.suppliers(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists current_price numeric(14,2);
+alter table public.weekly_demand_items
+  add column if not exists requested_at timestamptz not null default now();
+alter table public.weekly_demand_items
+  add column if not exists buyer_id uuid references public.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists buyer_name_snapshot text;
+alter table public.weekly_demand_items
+  add column if not exists requester_id uuid references public.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists requester_name_snapshot text;
+alter table public.weekly_demand_items
+  add column if not exists notes text;
+alter table public.weekly_demand_items
+  add column if not exists sort_order integer not null default 0;
+
+create index if not exists weekly_demand_items_demand_idx
+  on public.weekly_demand_items (demand_id, sort_order);
+
+-- 4) As tabelas de pedidos já existentes devem aceitar a operação colaborativa.
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on table public.purchase_orders to authenticated;
 grant select, insert, update, delete on table public.purchase_order_items to authenticated;
 grant select, insert, update, delete on table public.quote_requests to authenticated;
 grant select, insert, update, delete on table public.quote_request_items to authenticated;
+grant select, insert, update, delete on table public.weekly_demand_items to authenticated;
 
 alter table public.purchase_orders enable row level security;
 alter table public.purchase_order_items enable row level security;
 alter table public.quote_requests enable row level security;
 alter table public.quote_request_items enable row level security;
+alter table public.weekly_demand_items enable row level security;
 
 drop policy if exists purchase_orders_select_authenticated on public.purchase_orders;
 create policy purchase_orders_select_authenticated
@@ -128,7 +162,15 @@ create policy quote_request_items_write_manager_or_admin
   using (public.is_manager_or_admin())
   with check (public.is_manager_or_admin());
 
+drop policy if exists weekly_demand_items_all_manager_or_admin on public.weekly_demand_items;
+create policy weekly_demand_items_all_manager_or_admin
+  on public.weekly_demand_items for all to authenticated
+  using (public.is_manager_or_admin())
+  with check (public.is_manager_or_admin());
+
 commit;
+
+notify pgrst, 'reload schema';
 
 -- Verificação pós-execução:
 select table_name, column_name, data_type
@@ -137,6 +179,7 @@ where table_schema = 'public'
   and (
     (table_name = 'purchase_orders' and column_name = 'receipt_status')
     or (table_name = 'quote_requests' and column_name in ('status', 'converted_purchase_order_id'))
+    or (table_name = 'weekly_demand_items' and column_name in ('requested_at', 'buyer_name_snapshot'))
   )
 order by table_name, column_name;
 
