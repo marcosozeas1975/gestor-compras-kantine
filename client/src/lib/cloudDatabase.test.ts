@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
-import { findStaleIds } from './cloudDatabase';
+import { buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
 import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
@@ -35,6 +35,21 @@ describe('cloudDatabase mapping & normalization', () => {
       productId: 'prod_test_1',
       supplierId: 'sup_test_1'
     });
+  });
+
+  it('descarta identificadores de usuário que não são UUIDs do Supabase', () => {
+    expect(toNullableUuid('not-a-uuid')).toBeNull();
+    expect(toNullableUuid('')).toBeNull();
+    expect(toNullableUuid('550e8400-e29b-41d4-a716-446655440000')).toBe('550e8400-e29b-41d4-a716-446655440000');
+  });
+
+  it('gera IDs distintos quando o snapshot possui o mesmo produto mais de uma vez', () => {
+    expect(buildStableChildIds('demand_1', ['prod_1', 'prod_1', 'prod_2', 'prod_1'])).toEqual([
+      'demand_1_prod_1',
+      'demand_1_prod_1_1',
+      'demand_1_prod_2',
+      'demand_1_prod_1_2'
+    ]);
   });
 
   it('preserva histórico e vínculos ao registrar compra final', () => {

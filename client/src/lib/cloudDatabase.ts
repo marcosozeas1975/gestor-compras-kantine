@@ -64,6 +64,29 @@ const chunks = <T,>(items: T[], size = BATCH_SIZE): T[][] => {
 const normalizeError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(typeof error === 'string' ? error : JSON.stringify(error));
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Retorna somente UUIDs válidos para colunas que referenciam auth.users/public.users. */
+export function toNullableUuid(value: unknown): string | null {
+  const normalized = String(value ?? '').trim();
+  return UUID_PATTERN.test(normalized) ? normalized : null;
+}
+
+/**
+ * Mantém o primeiro ID compatível com versões anteriores e acrescenta um sufixo
+ * determinístico quando o snapshot local contém o mesmo filho mais de uma vez.
+ * Isso evita o erro do PostgREST 21000 durante um upsert em lote.
+ */
+export function buildStableChildIds(parentId: string, childKeys: string[]): string[] {
+  const occurrences = new Map<string, number>();
+  return childKeys.map((childKey) => {
+    const base = `${parentId}_${childKey}`;
+    const occurrence = occurrences.get(base) || 0;
+    occurrences.set(base, occurrence + 1);
+    return occurrence === 0 ? base : `${base}_${occurrence}`;
+  });
+}
+
 async function selectAll<T>(client: SupabaseClient, table: string): Promise<T[]> {
   const { data, error } = await client.from(table).select('*');
   if (error) throw error;
@@ -152,16 +175,18 @@ async function flushWeeklyDemandSync(): Promise<void> {
     const client = getSupabaseClient();
     if (!client) return;
     const { demand, userId } = next;
+    const cloudUserId = toNullableUuid(userId);
     await upsertInBatches(client, 'weekly_demands', [{
       id: demand.id,
       order_date: demand.orderDate,
       title: demand.title,
       status: demand.status,
-      generated_by: demand.generatedBy || userId,
+      generated_by: toNullableUuid(demand.generatedBy) || cloudUserId,
       updated_at: demand.updatedAt
     }]);
+    const itemIds = buildStableChildIds(demand.id, demand.items.map((item) => item.productId));
     const rows = demand.items.map((item, index) => ({
-      id: `${demand.id}_${item.productId}`,
+      id: itemIds[index],
       demand_id: demand.id,
       product_id: item.productId,
       product_name_snapshot: item.productName,
@@ -172,9 +197,9 @@ async function flushWeeklyDemandSync(): Promise<void> {
       requested_at: item.requestedAt || new Date().toISOString(),
       current_price: item.currentPrice ?? null,
       supplier_id: item.supplierId || null,
-      requester_id: item.requesterId || null,
+      requester_id: toNullableUuid(item.requesterId),
       requester_name_snapshot: item.requesterName || null,
-      buyer_id: item.buyerId || null,
+      buyer_id: toNullableUuid(item.buyerId),
       buyer_name_snapshot: item.buyerName || null,
       notes: item.notes || null,
       sort_order: index
@@ -580,6 +605,7 @@ export async function saveDatabaseToSupabase(
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
+  const cloudUserId = toNullableUuid(userId);
 
   const suppliers = [
     ...database.suppliers.map((supplier) => ({ supplier, archivedAt: null })),
@@ -595,7 +621,7 @@ export async function saveDatabaseToSupabase(
     payment_method: supplier.paymentMethod || null,
     delivery_deadline: supplier.deliveryDeadline || null,
     archived_at: archivedAt,
-    updated_by: userId
+    updated_by: cloudUserId
   })));
 
   await upsertInBatches(client, 'products', database.products.map((product) => ({
@@ -604,7 +630,7 @@ export async function saveDatabaseToSupabase(
     category: product.category,
     unit: product.unit,
     default_supplier_id: product.defaultSupplierId || product.supplierIds[0] || null,
-    updated_by: userId
+    updated_by: cloudUserId
   })));
 
   await upsertInBatches(client, 'supplier_product_links', database.supplierProductLinks.map((link) => ({
@@ -613,7 +639,7 @@ export async function saveDatabaseToSupabase(
     supplier_id: link.supplierId,
     linked_at: link.linkedAt,
     source: link.source,
-    linked_by: userId
+    linked_by: cloudUserId
   })));
 
   await upsertInBatches(client, 'pending_product_suggestions', database.pendingProductSuggestions.map((suggestion) => ({
@@ -623,7 +649,7 @@ export async function saveDatabaseToSupabase(
     unit: suggestion.unit,
     created_at: suggestion.createdAt,
     submitted_by_role: suggestion.submittedBy === 'buyer' ? 'admin' : 'manager',
-    submitted_by: userId
+    submitted_by: cloudUserId
   })));
   const suggestionIds = new Set(database.pendingProductSuggestions.map((suggestion) => suggestion.id));
   const suggestionSupplierLinks = database.pendingProductSuggestions.flatMap((suggestion) => suggestion.supplierIds.map((supplierId) => ({
@@ -655,24 +681,28 @@ export async function saveDatabaseToSupabase(
     supplier_id: order.supplierId,
     source: order.source || 'weekly',
     total_amount: order.totalAmount,
-    created_by: userId
+    created_by: cloudUserId
   })));
-  await upsertInBatches(client, 'purchase_order_items', database.purchaseOrders.flatMap((order) => order.items.map((item) => ({
-    id: `${order.id}_${item.productId}`,
-    purchase_order_id: order.id,
-    product_id: item.productId,
-    product_name_snapshot: item.productName,
-    unit: item.unit,
-    quantity_requested: item.quantityRequested ?? null,
-    quantity_bought: item.quantityBought,
-    price_paid: item.pricePaid ?? null,
-    supplier_id: item.supplierId,
-    requester_id: item.requesterId || null,
-    requester_name_snapshot: item.requesterName || null,
-    buyer_id: item.buyerId || null,
-    buyer_name_snapshot: item.buyerName || null,
-    notes: item.notes || null
-  }))));
+  const purchaseOrderItemRows = database.purchaseOrders.flatMap((order) => {
+    const itemIds = buildStableChildIds(order.id, order.items.map((item) => item.productId));
+    return order.items.map((item, index) => ({
+      id: itemIds[index],
+      purchase_order_id: order.id,
+      product_id: item.productId,
+      product_name_snapshot: item.productName,
+      unit: item.unit,
+      quantity_requested: item.quantityRequested ?? null,
+      quantity_bought: item.quantityBought,
+      price_paid: item.pricePaid ?? null,
+      supplier_id: item.supplierId,
+      requester_id: toNullableUuid(item.requesterId),
+      requester_name_snapshot: item.requesterName || null,
+      buyer_id: toNullableUuid(item.buyerId),
+      buyer_name_snapshot: item.buyerName || null,
+      notes: item.notes || null
+    }));
+  });
+  await upsertInBatches(client, 'purchase_order_items', purchaseOrderItemRows);
 
   const historyRows = database.products.flatMap((product) => product.history
     .filter((entry) => entry.supplierId)
@@ -686,9 +716,9 @@ export async function saveDatabaseToSupabase(
       quantity_requested: entry.quantityRequested ?? null,
       quantity_bought: entry.quantityBought ?? null,
       price_paid: entry.pricePaid ?? null,
-      requester_id: entry.requesterId || null,
+      requester_id: toNullableUuid(entry.requesterId),
       requester_name_snapshot: entry.requesterName || null,
-      buyer_id: entry.buyerId || null,
+      buyer_id: toNullableUuid(entry.buyerId),
       buyer_name_snapshot: entry.buyerName || null
     })));
   await upsertInBatches(client, 'purchase_history', historyRows);
@@ -700,11 +730,12 @@ export async function saveDatabaseToSupabase(
       order_date: demand.orderDate,
       title: demand.title,
       status: demand.status,
-      generated_by: demand.generatedBy || userId,
+      generated_by: toNullableUuid(demand.generatedBy) || cloudUserId,
       updated_at: demand.updatedAt
     }]);
+    const demandItemIds = buildStableChildIds(demand.id, demand.items.map((item) => item.productId));
     const demandItemRows = demand.items.map((item, index) => ({
-      id: `${demand.id}_${item.productId}`,
+      id: demandItemIds[index],
       demand_id: demand.id,
       product_id: item.productId,
       product_name_snapshot: item.productName,
@@ -715,9 +746,9 @@ export async function saveDatabaseToSupabase(
       requested_at: item.requestedAt || new Date().toISOString(),
       current_price: item.currentPrice ?? null,
       supplier_id: item.supplierId || null,
-      requester_id: item.requesterId || null,
+      requester_id: toNullableUuid(item.requesterId),
       requester_name_snapshot: item.requesterName || null,
-      buyer_id: item.buyerId || null,
+      buyer_id: toNullableUuid(item.buyerId),
       buyer_name_snapshot: item.buyerName || null,
       notes: item.notes || null,
       sort_order: index
@@ -769,7 +800,7 @@ export async function saveDatabaseToSupabase(
     status: request.status,
     converted_purchase_order_id: request.convertedPurchaseOrderId || null,
     message: request.message,
-    created_by: userId
+    created_by: cloudUserId
   })));
   const quoteRequestItemRows = database.quoteRequests.flatMap((request) => request.items.map((item, index) => ({
     id: `${request.id}_${item.productId}_${index}`,
@@ -809,7 +840,7 @@ export async function saveDatabaseToSupabase(
     payment_method: response.paymentMethod || null,
     delivery_deadline: response.deliveryDeadline || null,
     notes: response.notes || null,
-    received_by: userId
+    received_by: cloudUserId
   })));
   await upsertInBatches(client, 'quote_response_lines', responses.flatMap(({ response }) => response.lines.map((line) => ({
     id: line.id,
@@ -829,7 +860,7 @@ export async function saveDatabaseToSupabase(
   await upsertInBatches(client, 'selected_quote_lines', Object.entries(database.selectedQuoteLines).map(([productId, lineId]) => ({
     product_id: productId,
     response_line_id: lineId,
-    selected_by: userId
+      selected_by: cloudUserId
   })));
 
   // Remove only child records that are safe to replace. Supplier/product rows are
