@@ -757,8 +757,9 @@ export async function saveDatabaseToSupabase(
       await upsertInBatches(client, 'weekly_demand_items', demandItemRows);
     } catch (error) {
       const message = normalizeError(error).message.toLowerCase();
-      if (!message.includes('requested_at')) throw error;
-      await upsertInBatches(client, 'weekly_demand_items', demandItemRows.map(({ requested_at: _requestedAt, ...legacyRow }) => legacyRow));
+      const optionalColumnMissing = message.includes('buyer_id') || message.includes('buyer_name_snapshot') || message.includes('requester_id') || message.includes('requester_name_snapshot') || message.includes('requested_at') || message.includes('current_price') || message.includes('supplier_id');
+      if (!optionalColumnMissing) throw error;
+      await upsertInBatches(client, 'weekly_demand_items', demandItemRows.map(({ current_price: _price, supplier_id: _supplier, requested_at: _requestedAt, requester_id: _requester, requester_name_snapshot: _requesterName, buyer_id: _buyer, buyer_name_snapshot: _buyerName, ...legacyRow }) => legacyRow));
     }
     const { data: existingDemandItems, error: existingDemandItemsError } = await client
       .from('weekly_demand_items')

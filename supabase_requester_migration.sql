@@ -16,6 +16,10 @@ alter table public.weekly_demand_items
   add column if not exists requester_id uuid references public.users(id) on delete set null;
 alter table public.weekly_demand_items
   add column if not exists requester_name_snapshot text;
+alter table public.weekly_demand_items
+  add column if not exists buyer_id uuid references public.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists buyer_name_snapshot text;
 
 alter table public.purchase_order_items
   add column if not exists requester_id uuid references public.users(id) on delete set null;

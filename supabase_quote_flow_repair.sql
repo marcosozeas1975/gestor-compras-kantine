@@ -222,6 +222,23 @@ alter table public.selected_quote_lines
 alter table public.selected_quote_lines
   add column if not exists selected_by uuid;
 
+-- Bases que receberam apenas parte da operação colaborativa podem ainda não
+-- ter estas colunas. A geração de cotação não deve ficar bloqueada por isso.
+alter table public.weekly_demand_items
+  add column if not exists supplier_id text references public.suppliers(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists current_price numeric(14,2);
+alter table public.weekly_demand_items
+  add column if not exists requested_at timestamptz not null default now();
+alter table public.weekly_demand_items
+  add column if not exists requester_id uuid references auth.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists requester_name_snapshot text;
+alter table public.weekly_demand_items
+  add column if not exists buyer_id uuid references auth.users(id) on delete set null;
+alter table public.weekly_demand_items
+  add column if not exists buyer_name_snapshot text;
+
 -- ------------------------------------------------------------
 -- 6) Funções de autorização compatíveis com users/profiles
 -- ------------------------------------------------------------
