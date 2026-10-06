@@ -390,17 +390,30 @@ export function updateQuoteRequestItems(
   };
 }
 
-/** Remove somente um disparo de cotação que ainda não recebeu resposta. */
-export function deleteQuoteRequestWithoutResponse(
+/** Remove uma cotação, incluindo seu retorno reconhecido quando existir. */
+export function deleteQuoteRequest(
   db: AppDatabase,
   quoteRequestId: string
 ): AppDatabase {
   const request = db.quoteRequests.find((item) => item.id === quoteRequestId);
-  if (!request || request.response) return db;
+  if (!request) return db;
+  const responseLineIds = new Set((request.response?.lines || []).map((line) => line.id));
+  const selectedQuoteLines = Object.fromEntries(
+    Object.entries(db.selectedQuoteLines).filter(([, lineId]) => !responseLineIds.has(lineId))
+  );
   return {
     ...db,
-    quoteRequests: db.quoteRequests.filter((item) => item.id !== quoteRequestId)
+    quoteRequests: db.quoteRequests.filter((item) => item.id !== quoteRequestId),
+    selectedQuoteLines
   };
+}
+
+/** @deprecated Use deleteQuoteRequest. Mantido para compatibilidade com backups/testes antigos. */
+export function deleteQuoteRequestWithoutResponse(
+  db: AppDatabase,
+  quoteRequestId: string
+): AppDatabase {
+  return deleteQuoteRequest(db, quoteRequestId);
 }
 
 export function sortPurchaseHistory(entries: PurchaseHistoryEntry[]): PurchaseHistoryEntry[] {

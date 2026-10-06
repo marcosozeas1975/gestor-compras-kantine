@@ -41,7 +41,7 @@ import {
   updateQuoteRequestMessage,
   updateQuoteRequestItems,
   saveQuoteResponse,
-  deleteQuoteRequestWithoutResponse,
+  deleteQuoteRequest,
   deletePurchaseOrder,
   removeSupplierFromCatalog
 } from '../lib/storage';
@@ -1593,14 +1593,11 @@ export default function Home() {
     toast.success(`Retorno de ${supplierMap.get(request.supplierId)?.name || 'fornecedor'} salvo para conferência.`);
   };
 
-  const handleDeletePendingQuoteRequest = (request: QuoteRequestRecord) => {
-    if (request.response) {
-      toast.warning('Esta cotação já possui retorno e não pode ser excluída por esta ação.');
-      return;
-    }
+  const handleDeleteQuoteRequest = (request: QuoteRequestRecord) => {
     const supplierName = supplierMap.get(request.supplierId)?.name || 'este fornecedor';
-    if (!confirm(`Excluir o disparo de cotação para ${supplierName} sem retorno?`)) return;
-    const newDb = deleteQuoteRequestWithoutResponse(db, request.id);
+    const responseWarning = request.response ? ' O retorno recebido e suas linhas também serão excluídos.' : '';
+    if (!confirm(`Excluir a cotação para ${supplierName}?${responseWarning}`)) return;
+    const newDb = deleteQuoteRequest(db, request.id);
     saveDatabase(newDb);
     setDb(newDb);
     if (quoteEditorRequestId === request.id) {
@@ -1611,7 +1608,7 @@ export default function Home() {
         // A exclusão local já foi concluída mesmo sem sessionStorage.
       }
     }
-    toast.info(`Disparo para ${supplierName} excluído.`);
+    toast.info(`Cotação para ${supplierName} excluída.`);
   };
 
   const handleUseQuoteForOrder = (request: QuoteRequestRecord, line: QuoteResponseLine) => {
@@ -2807,9 +2804,14 @@ export default function Home() {
                               {request.response ? 'Retorno recebido' : 'Em cotação'}
                             </Badge>
                           </div>
-                          <Button type="button" variant={isSelected ? 'default' : 'outline'} size="sm" onClick={() => openQuoteEditor(request)} className="mt-3 h-8 w-full text-[11px]">
-                            {isSelected ? 'Cotação exibida abaixo' : 'Abrir esta cotação'}
-                          </Button>
+                          <div className="mt-3 flex gap-2">
+                            <Button type="button" variant={isSelected ? 'default' : 'outline'} size="sm" onClick={() => openQuoteEditor(request)} className="h-8 min-w-0 flex-1 text-[11px]">
+                              {isSelected ? 'Cotação exibida abaixo' : 'Abrir esta cotação'}
+                            </Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => handleDeleteQuoteRequest(request)} className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700" title="Excluir cotação e retorno" aria-label={`Excluir cotação de ${supplier?.name || 'fornecedor'}`}>
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
                         </div>
                       );
                     })}
@@ -2880,7 +2882,7 @@ export default function Home() {
                       <Button type="button" size="sm" onClick={handleSendEditedQuote} className="h-8 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5 mr-1" /> Enviar por WhatsApp</Button>
                       <Button type="button" size="sm" onClick={() => handleConvertQuoteToOrder(quoteEditorRequest)} className="h-8 text-[11px] bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Gerar pedido direto</Button>
                       <Button type="button" variant="ghost" size="sm" onClick={() => openQuoteResponseModal(quoteEditorRequest.id)} className="h-8 text-[11px] text-blue-700 hover:bg-white"><Upload className="w-3.5 h-3.5 mr-1" /> {quoteEditorRequest.response ? 'Revisar retorno' : 'Carregar retorno'}</Button>
-                      {!quoteEditorRequest.response && <Button type="button" variant="ghost" size="sm" onClick={() => handleDeletePendingQuoteRequest(quoteEditorRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação</Button>}
+                      <Button type="button" variant="ghost" size="sm" onClick={() => handleDeleteQuoteRequest(quoteEditorRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação{quoteEditorRequest.response ? ' e retorno' : ''}</Button>
                     </div>
                   </div>
                 </CardContent>

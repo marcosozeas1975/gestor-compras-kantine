@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
-import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequestWithoutResponse, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
+import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -261,7 +261,7 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(mergeWeeklyDemandSnapshots(remote, local)?.items).toHaveLength(1);
   });
 
-  it('permite apagar disparo sem retorno, mas preserva cotação respondida', () => {
+  it('permite apagar cotação sem retorno e também cotação respondida', () => {
     const base = normalizeDatabase({ suppliers: [{ id: 'supplier_test_1', name: 'Fornecedor Teste' }] });
     const created = createQuoteRequest(base, {
       supplierId: 'supplier_test_1',
@@ -270,7 +270,7 @@ describe('cloudDatabase mapping & normalization', () => {
       items: []
     });
 
-    expect(deleteQuoteRequestWithoutResponse(created.db, created.quoteRequest.id).quoteRequests).toHaveLength(0);
+    expect(deleteQuoteRequest(created.db, created.quoteRequest.id).quoteRequests).toHaveLength(0);
 
     const response: QuoteResponseRecord = {
       id: 'response_test_1',
@@ -279,8 +279,18 @@ describe('cloudDatabase mapping & normalization', () => {
       rawText: 'Retorno de teste',
       lines: []
     };
-    const responded = saveQuoteResponse(created.db, created.quoteRequest.id, response);
-    expect(deleteQuoteRequestWithoutResponse(responded, created.quoteRequest.id).quoteRequests).toHaveLength(1);
+    const responded = saveQuoteResponse({
+      ...created.db,
+      selectedQuoteLines: { prod_test_1: 'line_to_remove', prod_test_2: 'line_to_keep' }
+    }, created.quoteRequest.id, {
+      ...response,
+      lines: [
+        { id: 'line_to_remove', productId: 'prod_test_1', productName: 'Produto Teste', unit: 'UN', quoted: true, matchStatus: 'matched', confidence: 1 }
+      ]
+    });
+    const deleted = deleteQuoteRequest(responded, created.quoteRequest.id);
+    expect(deleted.quoteRequests).toHaveLength(0);
+    expect(deleted.selectedQuoteLines).toEqual({ prod_test_2: 'line_to_keep' });
   });
 
   it('mantém cotações abertas de fornecedores diferentes simultaneamente', () => {
