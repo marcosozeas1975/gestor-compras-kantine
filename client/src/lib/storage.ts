@@ -245,6 +245,33 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
   };
 }
 
+/**
+ * Mantém o snapshot da demanda ativa alinhado com a lista que o usuário vê.
+ *
+ * A lista dinâmica é editada por meio de currentOrder, enquanto as operações
+ * de compras/estoque usam AppDatabase. Sem esta ponte, uma ação posterior
+ * (como confirmar um recebimento) poderia salvar um db React antigo e fazer
+ * retornar itens que já tinham sido retirados da pendência.
+ */
+export function withActiveWeeklyDemand(
+  db: AppDatabase,
+  order: { date: string; items: WeeklyOrderSelectionItem[] },
+  generatedBy?: string
+): AppDatabase {
+  return normalizeDatabase({
+    ...db,
+    weeklyDemand: {
+      id: db.weeklyDemand?.id || 'weekly_demand_active',
+      orderDate: order.date,
+      title: db.weeklyDemand?.title || `Pedido da Semana - ${order.date}`,
+      status: 'draft',
+      generatedBy: db.weeklyDemand?.generatedBy || generatedBy,
+      updatedAt: new Date().toISOString(),
+      items: order.items
+    }
+  });
+}
+
 export function getInventoryBalanceMap(db: AppDatabase): Map<string, number> {
   const balances = new Map<string, number>();
   (db.inventoryMovements || []).forEach((movement) => {

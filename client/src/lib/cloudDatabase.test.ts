@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
-import { buildQuoteRequestItems, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage } from './storage';
+import { buildQuoteRequestItems, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -150,6 +150,34 @@ describe('cloudDatabase mapping & normalization', () => {
 
     const legacyRow = buildPurchaseOrderCloudRow({ ...order, source: undefined, receiptStatus: undefined });
     expect(legacyRow).toMatchObject({ source: 'weekly', receipt_status: 'not_tracked' });
+  });
+
+  it('preserva a lista de pendências atual ao confirmar recebimento', () => {
+    const supplier: Supplier = { id: 'sup_test_1', name: 'Fornecedor Teste' };
+    const products: Product[] = [
+      { id: 'prod_mel', name: 'Mel', category: 'Preparos', unit: 'KG', supplierIds: [supplier.id], history: [] },
+      { id: 'prod_arroz', name: 'Arroz', category: 'Geral', unit: 'KG', supplierIds: [supplier.id], history: [] }
+    ];
+    const base = normalizeDatabase({ suppliers: [supplier], products });
+    const melItem: WeeklyOrderSelectionItem = {
+      productId: 'prod_mel', productName: 'Mel', category: 'Preparos', unit: 'KG', selected: true,
+      desiredQuantity: 2, requestedAt: '2026-10-06T09:00:00.000Z', supplierId: supplier.id
+    };
+    const riceItem: WeeklyOrderSelectionItem = {
+      productId: 'prod_arroz', productName: 'Arroz', category: 'Geral', unit: 'KG', selected: true,
+      desiredQuantity: 5, requestedAt: '2026-10-06T09:01:00.000Z', supplierId: supplier.id
+    };
+    const { db: withOrder, purchaseOrder } = recordFinalPurchase(base, {
+      date: '2026-10-06', source: 'operational', supplierId: supplier.id, items: [melItem]
+    });
+    const synchronized = withActiveWeeklyDemand(withOrder, { date: '2026-10-06', items: [riceItem] });
+    const result = confirmPurchaseReceipt(synchronized, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{ productId: 'prod_mel', productName: 'Mel', unit: 'KG', quantityOrdered: 2, quantityReceived: 2 }]
+    });
+
+    expect(result.db.weeklyDemand?.items.map((item) => item.productId)).toEqual(['prod_arroz']);
   });
 
   it('preserva a demanda semanal online durante a normalização', () => {

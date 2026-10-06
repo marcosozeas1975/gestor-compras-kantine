@@ -30,6 +30,7 @@ import {
   DEFAULT_CATEGORIES,
   getSupplierIdsForProduct,
   normalizeDatabase,
+  withActiveWeeklyDemand,
   mergeWeeklyDemandSnapshots,
   demandNeedsIdentityRepair,
   formatTodayBrazilianDate,
@@ -377,19 +378,12 @@ export default function Home() {
       return;
     }
     const base = getDatabase();
-    const nextDb = normalizeDatabase({
-      ...base,
-      weeklyDemand: {
-        id: base.weeklyDemand?.id || 'weekly_demand_active',
-        orderDate: currentOrder.date,
-        title: `Pedido da Semana - ${currentOrder.date}`,
-        status: 'draft',
-        generatedBy: base.weeklyDemand?.generatedBy || user?.id,
-        updatedAt: new Date().toISOString(),
-        items: currentOrder.items
-      }
-    });
+    const nextDb = withActiveWeeklyDemand(base, currentOrder, user?.id);
     saveDatabase(nextDb);
+    // O db React também precisa acompanhar currentOrder. As operações de
+    // estoque usam db; manter somente o localStorage atualizado deixa uma
+    // janela para um recebimento salvar a demanda antiga novamente.
+    setDb(nextDb);
     if (isCloudAuth && user?.id && nextDb.weeklyDemand) {
       queueWeeklyDemandSync(nextDb.weeklyDemand, user.id);
     }
@@ -1129,7 +1123,10 @@ export default function Home() {
   const handleConfirmReceipt = () => {
     if (!receiptTarget) return;
     try {
-      const result = confirmPurchaseReceipt(db, {
+      // Defesa adicional contra uma ação de estoque disparada no mesmo ciclo
+      // de renderização em que currentOrder foi atualizado.
+      const demandSynchronizedDb = withActiveWeeklyDemand(db, currentOrder, user?.id);
+      const result = confirmPurchaseReceipt(demandSynchronizedDb, {
         purchaseOrder: receiptTarget,
         receivedDate: receiptDate,
         confirmedBy: user?.id,
