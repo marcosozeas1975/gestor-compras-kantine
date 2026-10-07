@@ -204,6 +204,9 @@ export const INITIAL_PRODUCTS: Product[] = [
 export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
   const products = (input.products || IMPORTED_MASTER_PRODUCTS).map((product) => ({
     ...product,
+    itemType: product.itemType === 'subproduct' ? 'subproduct' as const : 'product' as const,
+    parentProductId: product.parentProductId?.trim() || undefined,
+    inventoryOnly: product.inventoryOnly === true,
     supplierIds: product.supplierIds || (product.defaultSupplierId ? [product.defaultSupplierId] : []),
     history: (product.history || []).map((entry) => ({ ...entry }))
   }));
@@ -433,6 +436,7 @@ export function recordManualInventoryIssue(
     productId: string;
     quantity: number;
     movementDate: string;
+    destination: string;
     reason: string;
     notes?: string;
     createdBy?: string;
@@ -442,6 +446,7 @@ export function recordManualInventoryIssue(
   const product = db.products.find((item) => item.id === input.productId);
   if (!product) throw new Error('Selecione um produto válido para a baixa.');
   if (!Number.isFinite(input.quantity) || input.quantity <= 0) throw new Error('Informe uma quantidade maior que zero.');
+  if (!input.destination.trim()) throw new Error('Informe o destino do insumo.');
   if (!input.reason.trim()) throw new Error('Informe o motivo da baixa manual.');
   const movement: InventoryMovementRecord = {
     id: createInventoryMovementId('movement'),
@@ -451,7 +456,9 @@ export function recordManualInventoryIssue(
     movementType: 'manual_issue',
     quantityDelta: -input.quantity,
     movementDate: input.movementDate,
-    notes: [input.reason.trim(), input.notes?.trim()].filter(Boolean).join(' | '),
+    destination: input.destination.trim(),
+    reason: input.reason.trim(),
+    notes: input.notes?.trim() || undefined,
     createdBy: input.createdBy,
     createdByName: input.createdByName
   };
@@ -1077,7 +1084,7 @@ export function generateManagerCatalog(products: Product[]): WeeklyOrderExport {
     generatedBy: 'admin',
     orderDate: dateStr,
     title: `Checklist de Compras - ${dateStr}`,
-    items: products.map((p) => {
+    items: products.filter((p) => !p.inventoryOnly).map((p) => {
       const last = getLastPurchase(p);
       return {
         productId: p.id,

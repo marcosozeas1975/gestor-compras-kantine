@@ -5,6 +5,7 @@ import type {
   InventoryMovementRecord,
   PendingProductSuggestion,
   Product,
+  ProductItemType,
   PurchaseHistoryEntry,
   PurchaseOrderRecord,
   PurchaseOrderReceiptStatus,
@@ -118,6 +119,32 @@ async function upsertInBatches(client: SupabaseClient, table: string, rows: Reco
   for (const batch of chunks(rows)) {
     const { error } = await client.from(table).upsert(batch);
     if (error) throw error;
+  }
+}
+
+async function upsertProductRowsCompat(
+  client: SupabaseClient,
+  rows: Record<string, unknown>[]
+): Promise<void> {
+  try {
+    await upsertInBatches(client, 'products', rows);
+  } catch (error) {
+    const message = normalizeError(error).message.toLowerCase();
+    if (!message.includes('item_type') && !message.includes('parent_product_id') && !message.includes('inventory_only')) throw error;
+    await upsertInBatches(client, 'products', rows.map(({ item_type: _itemType, parent_product_id: _parentProductId, inventory_only: _inventoryOnly, ...legacyRow }) => legacyRow));
+  }
+}
+
+async function upsertInventoryMovementRowsCompat(
+  client: SupabaseClient,
+  rows: Record<string, unknown>[]
+): Promise<void> {
+  try {
+    await upsertInBatches(client, 'inventory_movements', rows);
+  } catch (error) {
+    const message = normalizeError(error).message.toLowerCase();
+    if (!message.includes('destination') && !message.includes('reason')) throw error;
+    await upsertInBatches(client, 'inventory_movements', rows.map(({ destination: _destination, reason: _reason, ...legacyRow }) => legacyRow));
   }
 }
 
@@ -615,6 +642,9 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     name: String(row.name || ''),
     category: String(row.category || 'Geral'),
     unit: asUnit(row.unit),
+    itemType: (row.item_type === 'subproduct' ? 'subproduct' : 'product') as ProductItemType,
+    parentProductId: row.parent_product_id ? String(row.parent_product_id) : undefined,
+    inventoryOnly: row.inventory_only === true,
     defaultSupplierId: row.default_supplier_id ? String(row.default_supplier_id) : undefined,
     supplierIds: Array.from(new Set(linksByProduct.get(String(row.id)) || (row.default_supplier_id ? [String(row.default_supplier_id)] : []))),
     history: historiesByProduct.get(String(row.id)) || []
@@ -711,6 +741,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     unitCost: row.unit_cost == null ? undefined : Number(row.unit_cost),
     movementDate: String(row.movement_date),
     referenceId: row.reference_id ? String(row.reference_id) : undefined,
+    destination: row.destination ? String(row.destination) : undefined,
+    reason: row.reason ? String(row.reason) : undefined,
     notes: row.notes ? String(row.notes) : undefined,
     createdBy: row.created_by ? String(row.created_by) : undefined,
     createdByName: row.created_by_name_snapshot ? String(row.created_by_name_snapshot) : undefined
@@ -908,11 +940,14 @@ export async function saveDatabaseToSupabase(
     updated_by: cloudUserId
   })));
 
-  await upsertInBatches(client, 'products', database.products.map((product) => ({
+  await upsertProductRowsCompat(client, database.products.map((product) => ({
     id: product.id,
     name: product.name,
     category: product.category,
     unit: product.unit,
+    item_type: product.itemType || 'product',
+    parent_product_id: product.parentProductId || null,
+    inventory_only: product.inventoryOnly === true,
     default_supplier_id: product.defaultSupplierId || product.supplierIds[0] || null,
     updated_by: cloudUserId
   })));
@@ -998,11 +1033,13 @@ export async function saveDatabaseToSupabase(
     unit_cost: movement.unitCost ?? null,
     movement_date: movement.movementDate,
     reference_id: movement.referenceId || null,
+    destination: movement.destination || null,
+    reason: movement.reason || null,
     notes: movement.notes || null,
     created_by: toNullableUuid(movement.createdBy),
     created_by_name_snapshot: movement.createdByName || null
   }));
-  await upsertInBatches(client, 'inventory_movements', inventoryMovementRows);
+  await upsertInventoryMovementRowsCompat(client, inventoryMovementRows);
   await deleteByIdsNotIn(client, 'inventory_movements', 'id', inventoryMovementRows.map((row) => row.id), { allowEmpty: true });
 
   const inventoryCountRows = (database.inventoryCounts || []).map((count) => ({

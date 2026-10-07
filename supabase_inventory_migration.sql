@@ -9,7 +9,25 @@
 --   2. Somente public.purchase_receipts confirmado gera entradas.
 --   3. Baixas manuais e ajustes de inventário geram movimentações
 --      auditáveis em public.inventory_movements.
+--   4. Produtos de estoque podem ser classificados como produto ou subproduto.
 -- ============================================================
+
+-- ------------------------------------------------------------
+-- Catálogo de itens do estoque
+-- ------------------------------------------------------------
+alter table public.products
+  add column if not exists item_type text not null default 'product';
+alter table public.products
+  add column if not exists parent_product_id text references public.products(id) on delete set null;
+alter table public.products
+  add column if not exists inventory_only boolean not null default false;
+alter table public.products
+  drop constraint if exists products_item_type_check;
+alter table public.products
+  add constraint products_item_type_check
+  check (item_type in ('product', 'subproduct'));
+create index if not exists products_parent_product_idx
+  on public.products (parent_product_id);
 
 create table if not exists public.purchase_receipts (
   id text primary key default (gen_random_uuid()::text),
@@ -129,16 +147,25 @@ create table if not exists public.inventory_movements (
   unit_cost numeric(14,4),
   movement_date date not null default current_date,
   reference_id text,
+  destination text,
+  reason text,
   notes text,
   created_by uuid references auth.users(id) on delete set null,
   created_by_name_snapshot text,
   created_at timestamptz not null default now()
 );
 
+alter table public.inventory_movements
+  add column if not exists destination text;
+alter table public.inventory_movements
+  add column if not exists reason text;
+
 create index if not exists inventory_movements_product_date_idx
   on public.inventory_movements (product_id, movement_date desc, created_at desc);
 create index if not exists inventory_movements_reference_idx
   on public.inventory_movements (reference_id);
+create index if not exists inventory_movements_destination_idx
+  on public.inventory_movements (destination);
 
 create or replace function public.validate_purchase_receipt_movement()
 returns trigger

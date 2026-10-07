@@ -5,6 +5,7 @@ import {
   cancelPurchaseOrder,
   getInventoryBalanceMap,
   getPurchaseOrderReceivedQuantities,
+  generateManagerCatalog,
   normalizeDatabase,
   recordInventoryCount,
   recordManualInventoryIssue,
@@ -77,12 +78,50 @@ describe('controle de estoque', () => {
       productId: product.id,
       quantity: 2.5,
       movementDate: '2026-10-07',
+      destination: 'Produção de croissant',
       reason: 'Consumo da produção',
       createdByName: 'Operação'
     });
 
     expect(result.movement.quantityDelta).toBe(-2.5);
+    expect(result.movement).toMatchObject({ destination: 'Produção de croissant', reason: 'Consumo da produção' });
     expect(getInventoryBalanceMap(result.db).get(product.id)).toBe(-2.5);
+  });
+
+  it('exige destino e justificativa na baixa manual', () => {
+    expect(() => recordManualInventoryIssue(buildDatabase(), {
+      productId: product.id,
+      quantity: 1,
+      movementDate: '2026-10-07',
+      destination: '   ',
+      reason: 'Consumo'
+    })).toThrow('destino');
+    expect(() => recordManualInventoryIssue(buildDatabase(), {
+      productId: product.id,
+      quantity: 1,
+      movementDate: '2026-10-07',
+      destination: 'Produção',
+      reason: '   '
+    })).toThrow('motivo');
+  });
+
+  it('normaliza itens de estoque como produto ou subproduto', () => {
+    const normalized = normalizeDatabase({
+      products: [{ ...product, id: 'parent_product', itemType: undefined }, {
+        ...product,
+        id: 'sub_product',
+        name: 'Subproduto de teste',
+        itemType: 'subproduct',
+        parentProductId: 'parent_product'
+      }]
+    });
+    expect(normalized.products[0].itemType).toBe('product');
+    expect(normalized.products[1]).toMatchObject({ itemType: 'subproduct', parentProductId: 'parent_product' });
+  });
+
+  it('não inclui itens exclusivos do estoque na demanda de compras', () => {
+    const normalized = normalizeDatabase({ products: [{ ...product, inventoryOnly: true }, { ...product, id: 'purchase_product', name: 'Produto comprável' }] });
+    expect(generateManagerCatalog(normalized.products).items.map((item) => item.productId)).toEqual(['purchase_product']);
   });
 
   it('registra inventário e cria ajuste pela diferença encontrada', () => {

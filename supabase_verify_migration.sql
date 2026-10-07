@@ -148,3 +148,17 @@ where table_schema = 'public'
   and table_name in ('weekly_demand_items', 'purchase_order_items', 'purchase_history')
   and column_name in ('supplier_id', 'current_price', 'requested_at', 'requester_id', 'requester_name_snapshot', 'buyer_id', 'buyer_name_snapshot')
 order by table_name, column_name;
+
+-- Catálogo de estoque: deve listar item_type, parent_product_id, destination e reason.
+select table_name, column_name, data_type
+from information_schema.columns
+where table_schema = 'public'
+  and ((table_name = 'products' and column_name in ('item_type', 'parent_product_id', 'inventory_only'))
+    or (table_name = 'inventory_movements' and column_name in ('destination', 'reason')))
+order by table_name, column_name;
+
+-- Baixas com destino ou justificativa vazios devem retornar zero.
+select count(*) as manual_issues_without_required_fields
+from public.inventory_movements
+where movement_type = 'manual_issue'
+  and (nullif(btrim(destination), '') is null or nullif(btrim(reason), '') is null);

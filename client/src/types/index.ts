@@ -15,6 +15,8 @@ export interface Supplier {
   deliveryDeadline?: string;
 }
 
+export type ProductItemType = 'product' | 'subproduct';
+
 export interface PurchaseHistoryEntry {
   id: string;
   date: string;
@@ -36,6 +38,12 @@ export interface Product {
   name: string;
   category: string;
   unit: UnitOfMeasure;
+  /** Classificação do item para compras e estoque. Produtos antigos são product. */
+  itemType?: ProductItemType;
+  /** Produto de origem, quando o item for um subproduto. */
+  parentProductId?: string;
+  /** Itens cadastrados na rotina de estoque não entram automaticamente na demanda de compras. */
+  inventoryOnly?: boolean;
   /** Mantido apenas para compatibilidade com backups antigos. Novos produtos usam supplierIds. */
   defaultSupplierId?: string;
   /** Fornecedores que já foram vinculados/cotados para este produto. */
@@ -204,6 +212,10 @@ export interface InventoryMovementRecord {
   unitCost?: number;
   movementDate: string;
   referenceId?: string;
+  /** Destino/consumo informado na baixa, por exemplo: produção de croissant. */
+  destination?: string;
+  /** Justificativa obrigatória para baixas manuais. */
+  reason?: string;
   notes?: string;
   createdBy?: string;
   createdByName?: string;

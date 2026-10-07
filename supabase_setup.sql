@@ -94,6 +94,10 @@ create table if not exists public.products (
   category text not null default 'Geral',
   unit text not null default 'UN'
     check (unit in ('UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ')),
+  item_type text not null default 'product'
+    check (item_type in ('product', 'subproduct')),
+  parent_product_id text references public.products(id) on delete set null,
+  inventory_only boolean not null default false,
   default_supplier_id text references public.suppliers(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -105,6 +109,8 @@ create index if not exists products_name_lower_idx
   on public.products (lower(name));
 create index if not exists products_category_idx
   on public.products (category);
+create index if not exists products_parent_product_idx
+  on public.products (parent_product_id);
 
 create table if not exists public.supplier_product_links (
   id text primary key default (gen_random_uuid()::text),

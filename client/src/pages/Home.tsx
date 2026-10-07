@@ -14,7 +14,8 @@ import {
   PurchaseOrderRecord,
   PurchaseReceiptItem,
   WeeklyOrderSelectionItem,
-  UnitOfMeasure
+  UnitOfMeasure,
+  ProductItemType
 } from '../types';
 import {
   getDatabase,
@@ -221,7 +222,7 @@ export default function Home() {
   const currentRequesterName = user?.name?.trim() || user?.email?.trim() || 'usuário não identificado';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
-  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory'>('order');
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory' | 'issues'>('order');
   const [historyView, setHistoryView] = useState<'prices' | 'orders' | 'quotes'>('prices');
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
@@ -293,6 +294,7 @@ export default function Home() {
   const [issueProductId, setIssueProductId] = useState('');
   const [issueQuantity, setIssueQuantity] = useState('');
   const [issueDate, setIssueDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [issueDestination, setIssueDestination] = useState('');
   const [issueReason, setIssueReason] = useState('');
   const [issueNotes, setIssueNotes] = useState('');
   const [isCountModalOpen, setIsCountModalOpen] = useState(false);
@@ -300,6 +302,14 @@ export default function Home() {
   const [countQuantity, setCountQuantity] = useState('');
   const [countDate, setCountDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [countNotes, setCountNotes] = useState('');
+
+  // Cadastro de itens usados no estoque e importação de produtos/subprodutos.
+  const inventoryCatalogFileInputRef = useRef<HTMLInputElement>(null);
+  const [catalogItemName, setCatalogItemName] = useState('');
+  const [catalogItemType, setCatalogItemType] = useState<ProductItemType>('product');
+  const [catalogParentProductId, setCatalogParentProductId] = useState('');
+  const [catalogItemCategory, setCatalogItemCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [catalogItemUnit, setCatalogItemUnit] = useState<UnitOfMeasure>('UN');
 
   // Modal de inclusão rápida de um produto em um fornecedor específico da semana.
   const [isWeeklyItemModalOpen, setIsWeeklyItemModalOpen] = useState(false);
@@ -896,6 +906,10 @@ export default function Home() {
 
   // Adicionar produto manual à lista dinâmica
   const handleAddManualProductToOrder = (product: Product) => {
+    if (product.inventoryOnly) {
+      toast.info('Este item foi cadastrado apenas para controle de estoque e não entra na lista de compras.');
+      return;
+    }
     if (currentOrder.items.some((it) => it.productId === product.id)) {
       toast.warning('Este produto já está na lista do pedido.');
       return;
@@ -1205,6 +1219,7 @@ export default function Home() {
         productId: issueProductId,
         quantity: parseBrazilianNumber(issueQuantity) ?? Number.NaN,
         movementDate: issueDate,
+        destination: issueDestination,
         reason: issueReason,
         notes: issueNotes,
         createdBy: user?.id,
@@ -1215,11 +1230,149 @@ export default function Home() {
       setIsIssueModalOpen(false);
       setIssueProductId('');
       setIssueQuantity('');
+      setIssueDestination('');
       setIssueReason('');
       setIssueNotes('');
       toast.success('Baixa manual registrada no estoque.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a baixa.');
+    }
+  };
+
+  const handleCreateInventoryCatalogItem = () => {
+    const name = catalogItemName.trim();
+    if (!name) {
+      toast.warning('Informe o nome do produto ou subproduto.');
+      return;
+    }
+    if (catalogItemType === 'subproduct' && !catalogParentProductId) {
+      toast.warning('Selecione o produto de origem do subproduto.');
+      return;
+    }
+    const duplicate = db.products.some((product) =>
+      product.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase() &&
+      (product.itemType || 'product') === catalogItemType
+    );
+    if (duplicate) {
+      toast.warning('Já existe um item com este nome e tipo no catálogo.');
+      return;
+    }
+    const item: Product = {
+      id: `prod_inventory_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      category: catalogItemCategory,
+      unit: catalogItemUnit,
+      itemType: catalogItemType,
+      parentProductId: catalogItemType === 'subproduct' ? catalogParentProductId : undefined,
+      inventoryOnly: true,
+      supplierIds: [],
+      history: []
+    };
+    const newDb = normalizeDatabase({ ...db, products: [...db.products, item] });
+    saveDatabase(newDb);
+    setDb(newDb);
+    setCatalogItemName('');
+    setCatalogItemType('product');
+    setCatalogParentProductId('');
+    setCatalogItemCategory(DEFAULT_CATEGORIES[0]);
+    setCatalogItemUnit('UN');
+    toast.success(`${item.itemType === 'subproduct' ? 'Subproduto' : 'Produto'} "${item.name}" cadastrado.`);
+  };
+
+  const handleImportInventoryCatalog = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const rows = workbook.SheetNames.flatMap((sheetName) =>
+        XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[sheetName], { defval: '' })
+      );
+      if (rows.length === 0) throw new Error('A planilha não possui linhas de dados.');
+
+      const aliases: Record<string, string[]> = {
+        name: ['nome', 'produto', 'subproduto', 'item', 'name', 'nomeproduto'],
+        type: ['tipo', 'tipoitem', 'tipodeitem', 'natureza'],
+        parent: ['produtopai', 'produtoorigem', 'origem', 'parentproduct', 'parentproductname'],
+        category: ['categoria', 'setor', 'category'],
+        unit: ['unidade', 'unidadedemedida', 'unit']
+      };
+      const readCell = (row: Record<string, unknown>, keys: string[]) => {
+        const entry = Object.entries(row).find(([key]) => keys.includes(normalizeSupplierImportKey(key)));
+        return String(entry?.[1] ?? '').trim();
+      };
+      const normalizeItemType = (value: string): ProductItemType => {
+        const normalized = normalizeSupplierImportKey(value);
+        return normalized.includes('sub') || normalized.includes('semi') ? 'subproduct' : 'product';
+      };
+      const unitValues = new Set(PRODUCT_UNIT_OPTIONS);
+      const existingByName = new Map(db.products.map((product) => [product.name.trim().toLocaleLowerCase(), product]));
+      const planned: Array<{ row: Record<string, unknown>; name: string; itemType: ProductItemType; parentToken: string; category: string; unit: UnitOfMeasure }> = [];
+      rows.forEach((row) => {
+        const name = readCell(row, aliases.name);
+        if (!name) return;
+        const rawUnit = readCell(row, aliases.unit).toUpperCase() as UnitOfMeasure;
+        planned.push({
+          row,
+          name,
+          itemType: normalizeItemType(readCell(row, aliases.type)),
+          parentToken: readCell(row, aliases.parent),
+          category: readCell(row, aliases.category) || 'Geral',
+          unit: unitValues.has(rawUnit) ? rawUnit : 'UN'
+        });
+      });
+      if (planned.length === 0) throw new Error('Não encontrei uma coluna de nome/produto preenchida.');
+
+      const incomingByName = new Map<string, string>();
+      planned.forEach((entry) => incomingByName.set(entry.name.toLocaleLowerCase(), `prod_inventory_import_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`));
+      const imported: Product[] = [];
+      let updated = 0;
+      let skipped = 0;
+      planned.forEach((entry) => {
+        const key = entry.name.toLocaleLowerCase();
+        const existing = existingByName.get(key);
+        const parentToken = entry.parentToken.toLocaleLowerCase();
+        const parentProductId = entry.itemType === 'subproduct'
+          ? (existingByName.get(parentToken)?.id || incomingByName.get(parentToken))
+          : undefined;
+        if (entry.itemType === 'subproduct' && entry.parentToken && !parentProductId) {
+          skipped += 1;
+          return;
+        }
+        if (existing && (existing.itemType || 'product') === entry.itemType) {
+          imported.push({
+            ...existing,
+            category: entry.category,
+            unit: entry.unit,
+            inventoryOnly: existing.inventoryOnly === true,
+            parentProductId: parentProductId || existing.parentProductId
+          });
+          updated += 1;
+          return;
+        }
+        imported.push({
+          id: incomingByName.get(key)!,
+          name: entry.name,
+          category: entry.category,
+          unit: entry.unit,
+          itemType: entry.itemType,
+          parentProductId,
+          inventoryOnly: true,
+          supplierIds: [],
+          history: []
+        });
+      });
+      if (imported.length === 0) throw new Error('Nenhum item válido foi encontrado para importar.');
+      const importedIds = new Set(imported.map((product) => product.id));
+      const newDb = normalizeDatabase({
+        ...db,
+        products: [...db.products.filter((product) => !importedIds.has(product.id)), ...imported]
+      });
+      saveDatabase(newDb);
+      setDb(newDb);
+      toast.success(`${imported.length} item(ns) processado(s): ${updated} atualizado(s)${skipped ? ` e ${skipped} ignorado(s) por produto-pai não encontrado` : ''}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível importar a planilha.');
     }
   };
 
@@ -1737,8 +1890,9 @@ export default function Home() {
 
   const manualPurchaseProductOptions = useMemo(() => {
     const query = manualPurchaseProductSearch.trim().toLowerCase();
-    if (!query) return db.products.slice(0, 80);
-    return db.products.filter((product) =>
+    const purchasableProducts = db.products.filter((product) => !product.inventoryOnly);
+    if (!query) return purchasableProducts.slice(0, 80);
+    return purchasableProducts.filter((product) =>
       `${product.name} ${product.category}`.toLowerCase().includes(query)
     ).slice(0, 80);
   }, [db.products, manualPurchaseProductSearch]);
@@ -1746,7 +1900,7 @@ export default function Home() {
   const weeklyItemProductOptions = useMemo(() => {
     const query = weeklyItemProductSearch.trim().toLowerCase();
     const alreadyAdded = new Set(currentOrder.items.map((item) => item.productId));
-    const products = db.products.filter((product) => !alreadyAdded.has(product.id));
+    const products = db.products.filter((product) => !product.inventoryOnly && !alreadyAdded.has(product.id));
     if (!query) return products.slice(0, 80);
     return products.filter((product) =>
       `${product.name} ${product.category}`.toLowerCase().includes(query)
@@ -2962,6 +3116,23 @@ export default function Home() {
               <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0 h-4">{pendingReceiptOrders.length}</Badge>
             )}
           </button>
+
+          <button
+            onClick={() => setActiveTab('issues')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
+              activeTab === 'issues'
+                ? 'border-rose-600 text-rose-700 bg-rose-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <MinusCircle className="w-4 h-4" />
+            <span>Baixas de estoque</span>
+            {db.inventoryMovements.filter((movement) => movement.movementType === 'manual_issue').length > 0 && (
+              <Badge className="bg-rose-600 text-white text-[10px] px-1.5 py-0 h-4">
+                {db.inventoryMovements.filter((movement) => movement.movementType === 'manual_issue').length}
+              </Badge>
+            )}
+          </button>
         </div>
       </header>
 
@@ -3337,8 +3508,8 @@ export default function Home() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => setIsIssueModalOpen(true)} className="h-9 text-xs gap-1.5">
-                  <MinusCircle className="w-4 h-4" /> Registrar baixa
+                <Button type="button" size="sm" variant="outline" onClick={() => setActiveTab('issues')} className="h-9 text-xs gap-1.5 border-rose-200 text-rose-700 hover:bg-rose-50">
+                  <MinusCircle className="w-4 h-4" /> Lançar baixa de estoque
                 </Button>
                 <Button type="button" size="sm" onClick={() => setIsCountModalOpen(true)} className="h-9 text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800">
                   <ClipboardCheck className="w-4 h-4" /> Inventário periódico
@@ -3469,7 +3640,164 @@ export default function Home() {
               <CardHeader className="pb-3 border-b border-slate-100"><CardTitle className="text-sm text-slate-900">Últimas movimentações</CardTitle><CardDescription className="text-xs">Registro auditável de entradas, baixas e ajustes.</CardDescription></CardHeader>
               <CardContent className="p-0">
                 {recentInventoryMovements.length === 0 ? <p className="text-sm text-slate-500 py-7 text-center">Ainda não há movimentações de estoque.</p> : (
-                  <div className="max-h-[45vh] overflow-auto"><table className="w-full text-xs"><thead className="sticky top-0 z-20 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Produto</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Variação</th><th className="px-3 py-2">Responsável / observação</th></tr></thead><tbody>{recentInventoryMovements.map((movement) => <tr key={movement.id} className="border-t border-slate-100"><td className="px-3 py-2 text-slate-500">{movement.movementDate.split('-').reverse().join('/')}</td><td className="px-3 py-2 font-semibold text-slate-800">{movement.productName}</td><td className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{movement.movementType === 'purchase_receipt' ? 'Recebimento' : movement.movementType === 'manual_issue' ? 'Baixa manual' : 'Ajuste de inventário'}</Badge></td><td className={`px-3 py-2 text-right font-bold ${movement.quantityDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{movement.quantityDelta > 0 ? '+' : ''}{movement.quantityDelta.toLocaleString('pt-BR')} {movement.unit}</td><td className="px-3 py-2 text-slate-500">{movement.createdByName || '—'}{movement.notes ? ` • ${movement.notes}` : ''}</td></tr>)}</tbody></table></div>
+                  <div className="max-h-[45vh] overflow-auto"><table className="w-full text-xs"><thead className="sticky top-0 z-20 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Produto</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Variação</th><th className="px-3 py-2">Destino / justificativa</th><th className="px-3 py-2">Responsável</th></tr></thead><tbody>{recentInventoryMovements.map((movement) => <tr key={movement.id} className="border-t border-slate-100"><td className="px-3 py-2 text-slate-500">{movement.movementDate.split('-').reverse().join('/')}</td><td className="px-3 py-2 font-semibold text-slate-800">{movement.productName}</td><td className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{movement.movementType === 'purchase_receipt' ? 'Recebimento' : movement.movementType === 'manual_issue' ? 'Baixa manual' : 'Ajuste de inventário'}</Badge></td><td className={`px-3 py-2 text-right font-bold ${movement.quantityDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{movement.quantityDelta > 0 ? '+' : ''}{movement.quantityDelta.toLocaleString('pt-BR')} {movement.unit}</td><td className="px-3 py-2 text-slate-500">{movement.destination || movement.reason || movement.notes || '—'}{movement.destination && movement.reason ? ` • ${movement.reason}` : ''}{movement.notes ? ` • ${movement.notes}` : ''}</td><td className="px-3 py-2 text-slate-500">{movement.createdByName || '—'}</td></tr>)}</tbody></table></div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* ABA 2B: BAIXAS DE ESTOQUE E CADASTRO DE ITENS                  */}
+        {/* ======================================================== */}
+        {activeTab === 'issues' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <MinusCircle className="w-5 h-5 text-rose-600" />
+                  Lançamento de baixa de estoque
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 max-w-3xl">
+                  Registre a retirada de insumos feita no dia a dia. Produto, quantidade, destino e justificativa ficam gravados no histórico auditável; por exemplo: 5 KG de farinha T50 para fazer croissant.
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('inventory')} className="h-9 text-xs gap-1.5">
+                <Warehouse className="w-4 h-4" /> Voltar ao estoque
+              </Button>
+            </div>
+
+            <Card className="border-rose-200 bg-rose-50/40 shadow-xs">
+              <CardHeader className="pb-3 border-b border-rose-100">
+                <CardTitle className="text-sm text-rose-950">Nova baixa</CardTitle>
+                <CardDescription className="text-xs text-rose-900/75">Os campos marcados com * são obrigatórios. O saldo é atualizado assim que a baixa for salva.</CardDescription>
+              </CardHeader>
+              <CardContent className="pt-4 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_140px_160px] gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Produto / subproduto *</label>
+                    <select value={issueProductId} onChange={(event) => setIssueProductId(event.target.value)} className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800">
+                      <option value="">Selecione o item retirado</option>
+                      {db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name} • {(product.itemType || 'product') === 'subproduct' ? 'Subproduto' : 'Produto'} • saldo {inventoryBalances.get(product.id) || 0} {product.unit}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Quantidade *</label>
+                    <Input type="number" min="0.01" step="any" value={issueQuantity} onChange={(event) => setIssueQuantity(event.target.value)} placeholder="5" className="h-9 text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Data da baixa *</label>
+                    <Input type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} className="h-9 text-xs bg-white" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Destino / uso *</label>
+                    <Input value={issueDestination} onChange={(event) => setIssueDestination(event.target.value)} placeholder="Ex.: produção de croissant" className="h-9 text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Justificativa *</label>
+                    <Input value={issueReason} onChange={(event) => setIssueReason(event.target.value)} placeholder="Ex.: requisição da produção" className="h-9 text-xs bg-white" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Observação adicional</label>
+                    <Textarea value={issueNotes} onChange={(event) => setIssueNotes(event.target.value)} placeholder="Ex.: solicitante, ordem de produção ou observação complementar" className="text-xs min-h-20 bg-white" />
+                  </div>
+                  <Button type="button" onClick={handleManualIssue} className="h-10 bg-rose-700 hover:bg-rose-800 text-white text-xs gap-1.5">
+                    <MinusCircle className="w-4 h-4" /> Registrar baixa
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-blue-200 bg-blue-50/30 shadow-xs">
+              <CardHeader className="pb-3 border-b border-blue-100">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-sm text-blue-950 flex items-center gap-2"><Package className="w-4 h-4 text-blue-600" /> Cadastro de produtos e subprodutos</CardTitle>
+                    <CardDescription className="text-xs text-blue-900/70">Cadastre itens próprios do estoque ou importe uma planilha Excel. Subprodutos podem ser vinculados ao produto de origem.</CardDescription>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input ref={inventoryCatalogFileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImportInventoryCatalog} />
+                    <Button type="button" variant="outline" size="sm" onClick={() => inventoryCatalogFileInputRef.current?.click()} className="h-8 text-[11px] gap-1.5 border-blue-200 text-blue-700 bg-white hover:bg-blue-50"><Upload className="w-3.5 h-3.5" /> Importar Excel</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => {
+                      const template = '\uFEFFNome;Tipo;Produto Pai;Categoria;Unidade\r\nFarinha T50;produto;;Farinhas;KG\r\nMassa de croissant;subproduto;Farinha T50;Preparos;KG\r\n';
+                      const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const anchor = document.createElement('a');
+                      anchor.href = url;
+                      anchor.download = 'modelo_produtos_subprodutos.csv';
+                      anchor.click();
+                      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      toast.success('Modelo de cadastro baixado. Abra no Excel e salve como .xlsx ou .csv.');
+                    }} className="h-8 text-[11px] gap-1.5 border-blue-200 text-blue-700 bg-white hover:bg-blue-50"><Download className="w-3.5 h-3.5" /> Baixar modelo</Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-[2fr_150px_1.5fr_1fr_100px_auto] gap-2 items-end">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">Nome *</label>
+                    <Input value={catalogItemName} onChange={(event) => setCatalogItemName(event.target.value)} placeholder="Ex.: Farinha T50" className="h-8 text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">Tipo *</label>
+                    <select value={catalogItemType} onChange={(event) => { const value = event.target.value as ProductItemType; setCatalogItemType(value); if (value === 'product') setCatalogParentProductId(''); }} className="w-full h-8 rounded-md border border-slate-200 bg-white px-2 text-xs">
+                      <option value="product">Produto</option>
+                      <option value="subproduct">Subproduto</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">Produto pai {catalogItemType === 'subproduct' ? '*' : '(opcional)'}</label>
+                    <select value={catalogParentProductId} onChange={(event) => setCatalogParentProductId(event.target.value)} disabled={catalogItemType !== 'subproduct'} className="w-full h-8 rounded-md border border-slate-200 bg-white px-2 text-xs disabled:bg-slate-100">
+                      <option value="">Selecione o produto de origem</option>
+                      {db.products.filter((product) => (product.itemType || 'product') === 'product').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">Categoria</label>
+                    <select value={catalogItemCategory} onChange={(event) => setCatalogItemCategory(event.target.value)} className="w-full h-8 rounded-md border border-slate-200 bg-white px-2 text-xs">
+                      {DEFAULT_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">Unidade</label>
+                    <select value={catalogItemUnit} onChange={(event) => setCatalogItemUnit(event.target.value as UnitOfMeasure)} className="w-full h-8 rounded-md border border-slate-200 bg-white px-2 text-xs">
+                      {PRODUCT_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                    </select>
+                  </div>
+                  <Button type="button" size="sm" onClick={handleCreateInventoryCatalogItem} className="h-8 text-[11px] bg-blue-700 hover:bg-blue-800 text-white gap-1"><Plus className="w-3.5 h-3.5" /> Cadastrar</Button>
+                </div>
+                <div className="max-h-[34vh] overflow-auto rounded-lg border border-blue-100 bg-white">
+                  <table className="w-full min-w-[680px] text-xs text-left">
+                    <thead className="sticky top-0 z-10 bg-blue-50 text-[10px] uppercase tracking-wide text-blue-900/70"><tr><th className="px-3 py-2">Item</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Produto pai</th><th className="px-3 py-2">Categoria</th><th className="px-3 py-2">Unidade</th><th className="px-3 py-2 text-right">Saldo</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => (
+                        <tr key={product.id} className="hover:bg-blue-50/40">
+                          <td className="px-3 py-2 font-semibold text-slate-800">{product.name}</td>
+                          <td className="px-3 py-2"><Badge variant="outline" className={`text-[10px] ${(product.itemType || 'product') === 'subproduct' ? 'border-violet-200 bg-violet-50 text-violet-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>{(product.itemType || 'product') === 'subproduct' ? 'Subproduto' : 'Produto'}</Badge></td>
+                          <td className="px-3 py-2 text-slate-500">{product.parentProductId ? productMap.get(product.parentProductId)?.name || 'Não localizado' : '—'}</td>
+                          <td className="px-3 py-2 text-slate-500">{product.category}</td>
+                          <td className="px-3 py-2 text-slate-500">{product.unit}</td>
+                          <td className={`px-3 py-2 text-right font-bold ${(inventoryBalances.get(product.id) || 0) < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{(inventoryBalances.get(product.id) || 0).toLocaleString('pt-BR')} {product.unit}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 bg-white shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-100"><CardTitle className="text-sm text-slate-900">Histórico de baixas</CardTitle><CardDescription className="text-xs">Cada lançamento preserva item, quantidade, destino, justificativa, responsável e data.</CardDescription></CardHeader>
+              <CardContent className="p-0">
+                {recentInventoryMovements.filter((movement) => movement.movementType === 'manual_issue').length === 0 ? <p className="text-sm text-slate-500 py-7 text-center">Ainda não há baixas manuais registradas.</p> : (
+                  <div className="max-h-[48vh] overflow-auto"><table className="w-full min-w-[900px] text-xs text-left"><thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Produto / subproduto</th><th className="px-3 py-2 text-right">Quantidade</th><th className="px-3 py-2">Destino</th><th className="px-3 py-2">Justificativa</th><th className="px-3 py-2">Responsável</th></tr></thead><tbody>{recentInventoryMovements.filter((movement) => movement.movementType === 'manual_issue').map((movement) => <tr key={movement.id} className="border-t border-slate-100 hover:bg-slate-50"><td className="px-3 py-2 text-slate-500">{movement.movementDate.split('-').reverse().join('/')}</td><td className="px-3 py-2 font-semibold text-slate-800">{movement.productName}</td><td className="px-3 py-2 text-right font-bold text-rose-700">{Math.abs(movement.quantityDelta).toLocaleString('pt-BR')} {movement.unit}</td><td className="px-3 py-2 text-slate-700">{movement.destination || '—'}</td><td className="px-3 py-2 text-slate-600">{movement.reason || movement.notes || '—'}{movement.notes && movement.reason ? ` • ${movement.notes}` : ''}</td><td className="px-3 py-2 text-slate-500">{movement.createdByName || '—'}</td></tr>)}</tbody></table></div>
                 )}
               </CardContent>
             </Card>
@@ -4196,7 +4524,8 @@ export default function Home() {
           <div className="space-y-3">
             <div><label className="text-xs font-semibold text-slate-700 block mb-1">Produto</label><select value={issueProductId} onChange={(event) => setIssueProductId(event.target.value)} className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="">Selecione o produto</option>{db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => <option key={product.id} value={product.id}>{product.name} • saldo {inventoryBalances.get(product.id) || 0} {product.unit}</option>)}</select></div>
             <div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-semibold text-slate-700 block mb-1">Quantidade</label><Input type="number" min="0.01" step="any" value={issueQuantity} onChange={(event) => setIssueQuantity(event.target.value)} className="h-9 text-xs" /></div><div><label className="text-xs font-semibold text-slate-700 block mb-1">Data da baixa</label><Input type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} className="h-9 text-xs" /></div></div>
-            <div><label className="text-xs font-semibold text-slate-700 block mb-1">Motivo *</label><Input value={issueReason} onChange={(event) => setIssueReason(event.target.value)} placeholder="Ex.: consumo da produção, perda, vencimento..." className="h-9 text-xs" /></div>
+            <div><label className="text-xs font-semibold text-slate-700 block mb-1">Destino / uso *</label><Input value={issueDestination} onChange={(event) => setIssueDestination(event.target.value)} placeholder="Ex.: produção de croissant" className="h-9 text-xs" /></div>
+            <div><label className="text-xs font-semibold text-slate-700 block mb-1">Justificativa *</label><Input value={issueReason} onChange={(event) => setIssueReason(event.target.value)} placeholder="Ex.: requisição da produção, perda, vencimento..." className="h-9 text-xs" /></div>
             <Textarea value={issueNotes} onChange={(event) => setIssueNotes(event.target.value)} placeholder="Observação opcional" className="text-xs min-h-20" />
           </div>
           <DialogFooter><Button type="button" variant="outline" size="sm" onClick={() => setIsIssueModalOpen(false)} className="text-xs h-9">Cancelar</Button><Button type="button" size="sm" onClick={handleManualIssue} className="bg-rose-700 hover:bg-rose-800 text-white text-xs h-9 gap-1.5"><MinusCircle className="w-4 h-4" /> Registrar saída</Button></DialogFooter>
