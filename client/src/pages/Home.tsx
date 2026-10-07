@@ -55,12 +55,13 @@ import {
   saveQuoteResponse,
   deleteQuoteRequest,
   deletePurchaseOrder,
+  cancelPurchaseOrder,
   removeSupplierFromCatalog
 } from '../lib/storage';
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, savePurchaseOrderToSupabase, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
+import { cancelPurchaseOrderInSupabase, deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, savePurchaseOrderToSupabase, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { useAuth } from '../contexts/AuthContext';
@@ -276,6 +277,9 @@ export default function Home() {
   const [manualPurchaseNotes, setManualPurchaseNotes] = useState('');
   const [manualPurchaseItems, setManualPurchaseItems] = useState<WeeklyOrderSelectionItem[]>([]);
   const [deletePurchaseTarget, setDeletePurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
+  const [cancelPurchaseTarget, setCancelPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
+  const [cancellationReason, setCancellationReason] = useState('');
+  const [isCancellingPurchase, setIsCancellingPurchase] = useState(false);
   const [deleteSupplierTarget, setDeleteSupplierTarget] = useState<Supplier | null>(null);
   const [reopenPurchaseTarget, setReopenPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
 
@@ -488,6 +492,7 @@ export default function Home() {
   const pendingReceiptOrders = useMemo(
     () => db.purchaseOrders
       .filter((order) => {
+        if (order.orderStatus === 'cancelled') return false;
         const status = receiptStatusByOrderId.get(order.id);
         return status === 'pending' || status === 'partially_received';
       })
@@ -496,13 +501,13 @@ export default function Home() {
   );
   const trackedPurchaseOrders = useMemo(
     () => db.purchaseOrders
-      .filter((order) => receiptStatusByOrderId.get(order.id) !== 'not_tracked')
+      .filter((order) => order.orderStatus !== 'cancelled' && receiptStatusByOrderId.get(order.id) !== 'not_tracked')
       .sort((left, right) => `${right.orderDate}_${right.recordedAt}`.localeCompare(`${left.orderDate}_${left.recordedAt}`)),
     [db.purchaseOrders, receiptStatusByOrderId]
   );
   const untrackedPurchaseOrders = useMemo(
     () => db.purchaseOrders
-      .filter((order) => order.receiptStatus === 'not_tracked')
+      .filter((order) => order.orderStatus !== 'cancelled' && order.receiptStatus === 'not_tracked')
       .sort((left, right) => `${right.orderDate}_${right.recordedAt}`.localeCompare(`${left.orderDate}_${left.recordedAt}`)),
     [db.purchaseOrders]
   );
@@ -1243,6 +1248,11 @@ export default function Home() {
   const handleDeletePurchase = () => {
     if (!deletePurchaseTarget) return;
     const result = deletePurchaseOrder(db, deletePurchaseTarget.id);
+    if (result.blockedByCancellation) {
+      setDeletePurchaseTarget(null);
+      toast.error('Pedidos cancelados são mantidos para auditoria e não podem ser excluídos.');
+      return;
+    }
     if (result.blockedByReceipt) {
       setDeletePurchaseTarget(null);
       toast.error('Este pedido já tem recebimento confirmado e não pode ser excluído. Ajuste o estoque por inventário ou baixa manual.');
@@ -1286,10 +1296,111 @@ export default function Home() {
     toast.success('Compra excluída e históricos gerados por ela revertidos.');
   };
 
+  const handleOpenCancelPurchase = (order: PurchaseOrderRecord) => {
+    const status = receiptStatusByOrderId.get(order.id) || order.receiptStatus;
+    if (order.orderStatus === 'cancelled') {
+      toast.info('Este pedido já está cancelado.');
+      return;
+    }
+    if (status === 'partially_received' || status === 'received' || (db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === order.id)) {
+      toast.error('Pedidos com recebimento parcial ou total não podem ser cancelados. Ajuste o estoque por baixa ou inventário.');
+      return;
+    }
+    setCancelPurchaseTarget(order);
+    setCancellationReason('');
+  };
+
+  const handleCancelPurchase = async () => {
+    if (!cancelPurchaseTarget || isCancellingPurchase) return;
+    const reason = cancellationReason.trim();
+    if (!reason) {
+      toast.warning('Informe obrigatoriamente o motivo do cancelamento.');
+      return;
+    }
+    setIsCancellingPurchase(true);
+    try {
+      const result = cancelPurchaseOrder(db, cancelPurchaseTarget.id, {
+        reason,
+        cancelledBy: user?.id,
+        cancelledByName: currentBuyerName
+      });
+      if (result.blockedByReceipt) {
+        toast.error('Este pedido já possui recebimento e não pode ser cancelado.');
+        return;
+      }
+      if (result.alreadyCancelled) {
+        toast.info('Este pedido já estava cancelado.');
+        return;
+      }
+      if (!result.purchaseOrder) {
+        toast.error('Não foi possível localizar este pedido para cancelamento.');
+        return;
+      }
+
+      const cancelledOrder = result.purchaseOrder;
+      const newDb = result.db;
+      const productsAfterCancel = new Map(newDb.products.map((product) => [product.id, product]));
+      const restoredItems: WeeklyOrderSelectionItem[] = cancelledOrder.items.map((item) => ({
+        productId: item.productId,
+        productName: item.productName,
+        category: productsAfterCancel.get(item.productId)?.category || 'Geral',
+        unit: item.unit,
+        selected: true,
+        requestedQuantity: item.quantityRequested,
+        desiredQuantity: item.quantityBought,
+        lastPurchasedQuantity: productsAfterCancel.get(item.productId)
+          ? getLastPurchase(productsAfterCancel.get(item.productId)!)?.quantityBought
+          : undefined,
+        currentPrice: item.pricePaid,
+        supplierId: item.supplierId,
+        requesterId: item.requesterId,
+        requesterName: item.requesterName,
+        buyerId: item.buyerId,
+        buyerName: item.buyerName,
+        notes: item.notes
+      }));
+
+      saveDatabase(newDb);
+      setDb(newDb);
+      if (cancelledOrder.source !== 'manual') {
+        setCurrentOrder((previous) => {
+          const existingItems = previous.date === cancelledOrder.orderDate ? previous.items : [];
+          const existingKeys = new Set(existingItems.map((item) => `${item.productId}:${item.supplierId}`));
+          return {
+            date: cancelledOrder.orderDate,
+            items: [...existingItems, ...restoredItems.filter((item) => !existingKeys.has(`${item.productId}:${item.supplierId}`))]
+          };
+        });
+      }
+      setCancelPurchaseTarget(null);
+      setCancellationReason('');
+      try {
+        await cancelPurchaseOrderInSupabase(cancelledOrder.id, {
+          reason,
+          cancelledBy: user?.id,
+          cancelledByName: currentBuyerName
+        });
+        toast.success('Pedido cancelado. O motivo foi registrado e os itens voltaram para as pendências.');
+      } catch (error) {
+        console.error('[Supabase] Não foi possível persistir o cancelamento:', error);
+        toast.error('Pedido cancelado localmente, mas não foi possível persistir no Supabase. Verifique a migração de cancelamento.');
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível cancelar o pedido.');
+    } finally {
+      setIsCancellingPurchase(false);
+    }
+  };
+
   const handleReopenPurchase = () => {
     if (!reopenPurchaseTarget) return;
 
     const result = deletePurchaseOrder(db, reopenPurchaseTarget.id);
+    if (result.blockedByCancellation) {
+      setReopenPurchaseTarget(null);
+      toast.error('Pedidos cancelados são mantidos para auditoria e não podem ser reabertos por esta ação.');
+      return;
+    }
     if (result.blockedByReceipt) {
       setReopenPurchaseTarget(null);
       toast.error('Este pedido já tem recebimento confirmado e não pode ser reaberto. Ajuste o estoque por inventário ou baixa manual.');
@@ -3863,28 +3974,37 @@ export default function Home() {
                           <p className="text-sm font-bold text-emerald-950">{supplier?.name || 'Fornecedor não informado'}</p>
                         <p className="text-[11px] text-emerald-800">{orders.length} pedido(s) registrado(s) • {orders.reduce((total, order) => total + order.items.length, 0)} item(ns) no filtro</p>
                       </div>
-                        <span className="text-xs font-bold text-emerald-800">R$ {orders.reduce((total, order) => total + order.items.reduce((sum, item) => sum + item.quantityBought * (item.pricePaid || 0), 0), 0).toFixed(2)} acumulado</span>
+                        <span className="text-xs font-bold text-emerald-800">R$ {orders.filter((order) => order.orderStatus !== 'cancelled').reduce((total, order) => total + order.items.reduce((sum, item) => sum + item.quantityBought * (item.pricePaid || 0), 0), 0).toFixed(2)} acumulado ativo</span>
                       </div>
                       <div className="space-y-3 p-3">
-                        {orders.map((order) => (
-                          <div key={order.id} className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+                        {orders.map((order) => {
+                          const isCancelled = order.orderStatus === 'cancelled';
+                          const receiptStatus = receiptStatusByOrderId.get(order.id) || order.receiptStatus;
+                          return (
+                          <div key={order.id} className={`rounded-lg border p-3 space-y-2 ${isCancelled ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-white'}`}>
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div>
-                                <p className="text-xs font-bold text-slate-900">
+                                <div className="flex flex-wrap items-center gap-2"><p className={`text-xs font-bold ${isCancelled ? 'text-rose-950' : 'text-slate-900'}`}>
                                   {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
-                                </p>
+                                </p>{isCancelled ? <Badge variant="outline" className="border-rose-200 bg-rose-50 text-[10px] text-rose-700">Cancelado</Badge> : <Badge variant="outline" className={`text-[10px] ${receiptStatusClass(receiptStatus)}`}>{receiptStatusLabel(receiptStatus)}</Badge>}</div>
                                 <p className="text-[11px] text-slate-500">
                               {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : order.source === 'operational' ? 'lista dinâmica' : 'compra antiga da semana'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
                                 </p>
+                                {isCancelled && <p className="mt-1 text-[11px] text-rose-800"><strong>Motivo:</strong> {order.cancellationReason || 'não informado'}{order.cancelledByName && <> • cancelado por {order.cancelledByName}</>}{order.cancelledAt && <> • {new Date(order.cancelledAt).toLocaleString('pt-BR')}</>}</p>}
                               </div>
                               <div className="flex items-center gap-2">
-                                <p className="text-sm font-bold text-emerald-800">R$ {order.items.reduce((sum, item) => sum + item.quantityBought * (item.pricePaid || 0), 0).toFixed(2)}</p>
-                                <Button type="button" variant="ghost" size="sm" onClick={() => setReopenPurchaseTarget(order)} className="h-8 px-2 text-[11px] text-blue-700 hover:bg-blue-50">
-                                  <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reabrir
-                                </Button>
-                                <Button type="button" variant="ghost" size="sm" onClick={() => setDeletePurchaseTarget(order)} className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50">
-                                  <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
-                                </Button>
+                                <p className={`text-sm font-bold ${isCancelled ? 'text-rose-800' : 'text-emerald-800'}`}>R$ {order.items.reduce((sum, item) => sum + item.quantityBought * (item.pricePaid || 0), 0).toFixed(2)}</p>
+                                {!isCancelled && <>
+                                  <Button type="button" variant="ghost" size="sm" onClick={() => handleOpenCancelPurchase(order)} className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50" title="Cancelar pedido e informar o motivo">
+                                    <XCircle className="w-3.5 h-3.5 mr-1" /> Cancelar
+                                  </Button>
+                                  <Button type="button" variant="ghost" size="sm" onClick={() => setReopenPurchaseTarget(order)} className="h-8 px-2 text-[11px] text-blue-700 hover:bg-blue-50">
+                                    <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reabrir
+                                  </Button>
+                                  <Button type="button" variant="ghost" size="sm" onClick={() => setDeletePurchaseTarget(order)} className="h-8 px-2 text-[11px] text-rose-700 hover:bg-rose-50">
+                                    <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
+                                  </Button>
+                                </>}
                               </div>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -3907,7 +4027,8 @@ export default function Home() {
                               ))}
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -4321,6 +4442,43 @@ export default function Home() {
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setReopenPurchaseTarget(null)} className="text-xs h-9">Cancelar</Button>
             <Button type="button" size="sm" onClick={handleReopenPurchase} className="bg-blue-700 hover:bg-blue-800 text-white text-xs h-9 gap-1.5"><RotateCcw className="w-4 h-4" /> Reabrir pedido</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: CANCELAMENTO DE PEDIDO */}
+      <Dialog open={Boolean(cancelPurchaseTarget)} onOpenChange={(open) => { if (!open && !isCancellingPurchase) { setCancelPurchaseTarget(null); setCancellationReason(''); } }}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-rose-900"><XCircle className="w-5 h-5 text-rose-600" /> Cancelar pedido de compras</DialogTitle>
+          </DialogHeader>
+          {cancelPurchaseTarget && (
+            <div className="space-y-3 text-xs text-slate-600">
+              <p>Você está cancelando <strong>{cancelPurchaseTarget.items.length} item(s)</strong> de <strong>{supplierMap.get(cancelPurchaseTarget.supplierId || cancelPurchaseTarget.items[0]?.supplierId)?.name || 'fornecedor'}</strong>, registrado(s) em {cancelPurchaseTarget.orderDate}.</p>
+              <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-rose-900">
+                O pedido não será apagado. Ele permanecerá no histórico com o status <strong>Cancelado</strong>, data, usuário e motivo. Como ainda não houve recebimento, os itens voltarão para a lista de pendências.
+              </div>
+              <div>
+                <label htmlFor="purchase-cancellation-reason" className="mb-1 block text-xs font-semibold text-slate-700">Motivo do cancelamento <span className="text-rose-600">*</span></label>
+                <Textarea
+                  id="purchase-cancellation-reason"
+                  value={cancellationReason}
+                  onChange={(event) => setCancellationReason(event.target.value)}
+                  placeholder="Ex.: fornecedor não confirmou o prazo; pedido digitado incorretamente; negociação cancelada..."
+                  rows={4}
+                  required
+                  disabled={isCancellingPurchase}
+                  className="text-xs resize-y"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">Este campo é obrigatório e será preservado para auditoria.</p>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" size="sm" disabled={isCancellingPurchase} onClick={() => { setCancelPurchaseTarget(null); setCancellationReason(''); }} className="text-xs h-9">Voltar</Button>
+            <Button type="button" size="sm" disabled={isCancellingPurchase || !cancellationReason.trim()} onClick={() => void handleCancelPurchase()} className="bg-rose-700 hover:bg-rose-800 text-white text-xs h-9 gap-1.5">
+              <XCircle className="w-4 h-4" /> {isCancellingPurchase ? 'Cancelando...' : 'Confirmar cancelamento'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

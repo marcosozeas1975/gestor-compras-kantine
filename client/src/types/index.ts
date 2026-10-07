@@ -135,6 +135,7 @@ export interface QuoteRequestRecord {
 export type PurchaseOrderSource = 'weekly' | 'manual' | 'operational';
 /** Define se o pedido participa do fluxo de recebimento do estoque. */
 export type PurchaseOrderReceiptStatus = 'pending' | 'partially_received' | 'received' | 'not_tracked';
+export type PurchaseOrderStatus = 'active' | 'cancelled';
 
 /** Registro imutável do pedido efetivamente realizado após negociação. */
 export interface PurchaseOrderRecord {
@@ -144,6 +145,12 @@ export interface PurchaseOrderRecord {
   weekLabel: string;
   supplierId?: string;
   source?: PurchaseOrderSource;
+  /** Cancelamento é lógico: o registro permanece disponível para auditoria. */
+  orderStatus?: PurchaseOrderStatus;
+  cancellationReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  cancelledByName?: string;
   /** Pedidos históricos antigos não devem virar recebimentos automaticamente. */
   receiptStatus?: PurchaseOrderReceiptStatus;
   totalAmount: number;

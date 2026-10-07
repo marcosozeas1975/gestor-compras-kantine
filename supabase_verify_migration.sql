@@ -1,5 +1,5 @@
 -- Conferência pós-migração do Gestor de Compras Kantine
--- Execute depois das migrações de dados e de supabase_inventory_migration.sql.
+-- Execute depois das migrações de dados, estoque e cancelamento de pedidos.
 
 select 'suppliers' as entity, count(*) as total from public.suppliers
 union all select 'products', count(*) from public.products
@@ -27,6 +27,17 @@ select receipt_status, count(*) as total
 from public.purchase_orders
 group by receipt_status
 order by receipt_status;
+
+-- Pedidos cancelados devem permanecer auditáveis e sempre ter motivo.
+select order_status, count(*) as total
+from public.purchase_orders
+group by order_status
+order by order_status;
+
+select id, order_date, supplier_id, cancelled_at, cancelled_by, cancelled_by_name_snapshot
+from public.purchase_orders
+where order_status = 'cancelled'
+  and nullif(btrim(cancellation_reason), '') is null;
 
 -- Cotações nunca devem aparecer na fila de recebimentos.
 select

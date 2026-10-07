@@ -121,6 +121,42 @@ async function upsertInBatches(client: SupabaseClient, table: string, rows: Reco
   }
 }
 
+async function upsertPurchaseOrderRowsCompat(
+  client: SupabaseClient,
+  rows: Record<string, unknown>[]
+): Promise<void> {
+  let currentRows = rows;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await upsertInBatches(client, 'purchase_orders', currentRows);
+      return;
+    } catch (error) {
+      const message = normalizeError(error).message.toLowerCase();
+      const hasCancellationSchemaError = ['order_status', 'cancellation_reason', 'cancelled_at', 'cancelled_by', 'cancelled_by_name_snapshot']
+        .some((column) => message.includes(column));
+      const hasReceiptStatusSchemaError = message.includes('receipt_status');
+      if (!hasCancellationSchemaError && !hasReceiptStatusSchemaError) throw error;
+      currentRows = currentRows.map((row) => {
+        const {
+          order_status,
+          cancellation_reason,
+          cancelled_at,
+          cancelled_by,
+          cancelled_by_name_snapshot,
+          receipt_status,
+          ...legacyRow
+        } = row;
+        return {
+          ...legacyRow,
+          ...(hasCancellationSchemaError ? {} : { order_status, cancellation_reason, cancelled_at, cancelled_by, cancelled_by_name_snapshot }),
+          ...(hasReceiptStatusSchemaError ? {} : { receipt_status })
+        };
+      });
+    }
+  }
+  throw new Error('Não foi possível gravar os pedidos no schema atual do Supabase.');
+}
+
 export function findStaleIds(existingIds: string[], desiredIds: string[]): string[] {
   const desired = new Set(desiredIds);
   return existingIds.filter((id) => Boolean(id) && !desired.has(id));
@@ -168,6 +204,28 @@ export async function deletePurchaseOrderFromSupabase(purchaseOrderId: string): 
   if (orderError) throw orderError;
 }
 
+/** Marca um pedido como cancelado sem apagar o registro nem seus itens. */
+export async function cancelPurchaseOrderInSupabase(
+  purchaseOrderId: string,
+  input: { reason: string; cancelledBy?: string; cancelledByName?: string }
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !purchaseOrderId) return;
+  const reason = input.reason.trim();
+  if (!reason) throw new Error('Informe obrigatoriamente o motivo do cancelamento.');
+  const { error } = await client
+    .from('purchase_orders')
+    .update({
+      order_status: 'cancelled',
+      cancellation_reason: reason,
+      cancelled_at: new Date().toISOString(),
+      cancelled_by: toNullableUuid(input.cancelledBy),
+      cancelled_by_name_snapshot: input.cancelledByName?.trim() || null
+    })
+    .eq('id', purchaseOrderId);
+  if (error) throw error;
+}
+
 export function buildPurchaseOrderCloudRow(
   order: PurchaseOrderRecord,
   userId?: string,
@@ -183,6 +241,11 @@ export function buildPurchaseOrderCloudRow(
     week_label: order.weekLabel?.trim() || `Compra operacional de ${orderDate.split('-').reverse().join('/')}`,
     supplier_id: order.supplierId,
     source: order.source || fallbacks.source || 'weekly',
+    order_status: order.orderStatus || 'active',
+    cancellation_reason: order.cancellationReason || null,
+    cancelled_at: order.cancelledAt || null,
+    cancelled_by: toNullableUuid(order.cancelledBy),
+    cancelled_by_name_snapshot: order.cancelledByName || null,
     receipt_status: order.receiptStatus || fallbacks.receiptStatus || 'not_tracked',
     total_amount: order.totalAmount || 0,
     created_by: toNullableUuid(userId)
@@ -231,14 +294,7 @@ export async function savePurchaseOrderToSupabase(
     source: 'operational',
     receiptStatus: 'pending'
   });
-  try {
-    await upsertInBatches(client, 'purchase_orders', [orderRow]);
-  } catch (error) {
-    const message = normalizeError(error).message.toLowerCase();
-    if (!message.includes('receipt_status')) throw error;
-    const { receipt_status: _receiptStatus, ...legacyRow } = orderRow;
-    await upsertInBatches(client, 'purchase_orders', [legacyRow]);
-  }
+  await upsertPurchaseOrderRowsCompat(client, [orderRow]);
 
   await upsertInBatches(client, 'purchase_order_items', buildPurchaseOrderItemCloudRows(order));
 
@@ -608,6 +664,11 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     weekLabel: String(row.week_label || ''),
     supplierId: String(row.supplier_id),
     source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : 'weekly',
+    orderStatus: row.order_status === 'cancelled' ? 'cancelled' : 'active',
+    cancellationReason: row.cancellation_reason ? String(row.cancellation_reason) : undefined,
+    cancelledAt: row.cancelled_at ? String(row.cancelled_at) : undefined,
+    cancelledBy: row.cancelled_by ? String(row.cancelled_by) : undefined,
+    cancelledByName: row.cancelled_by_name_snapshot ? String(row.cancelled_by_name_snapshot) : undefined,
     receiptStatus: row.receipt_status === 'pending' || row.receipt_status === 'partially_received' || row.receipt_status === 'received' || row.receipt_status === 'not_tracked'
       ? row.receipt_status
       : undefined,
@@ -897,13 +958,7 @@ export async function saveDatabaseToSupabase(
   }
 
   const purchaseOrderRows = database.purchaseOrders.map((order) => buildPurchaseOrderCloudRow(order, userId));
-  try {
-    await upsertInBatches(client, 'purchase_orders', purchaseOrderRows);
-  } catch (error) {
-    const message = normalizeError(error).message.toLowerCase();
-    if (!message.includes('receipt_status')) throw error;
-    await upsertInBatches(client, 'purchase_orders', purchaseOrderRows.map(({ receipt_status: _receiptStatus, ...legacyRow }) => legacyRow));
-  }
+  await upsertPurchaseOrderRowsCompat(client, purchaseOrderRows);
   const purchaseOrderItemRows = database.purchaseOrders.flatMap(buildPurchaseOrderItemCloudRows);
   await upsertInBatches(client, 'purchase_order_items', purchaseOrderItemRows);
 

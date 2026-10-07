@@ -150,6 +150,21 @@ describe('cloudDatabase mapping & normalization', () => {
 
     const legacyRow = buildPurchaseOrderCloudRow({ ...order, source: undefined, receiptStatus: undefined });
     expect(legacyRow).toMatchObject({ source: 'weekly', receipt_status: 'not_tracked' });
+    const cancelledRow = buildPurchaseOrderCloudRow({
+      ...order,
+      orderStatus: 'cancelled',
+      cancellationReason: 'Pedido duplicado',
+      cancelledAt: '2026-10-06T16:00:00.000Z',
+      cancelledBy: '5307671e-8d38-44f0-baf8-63429a70bbd8',
+      cancelledByName: 'Compras'
+    });
+    expect(cancelledRow).toMatchObject({
+      order_status: 'cancelled',
+      cancellation_reason: 'Pedido duplicado',
+      cancelled_at: '2026-10-06T16:00:00.000Z',
+      cancelled_by: '5307671e-8d38-44f0-baf8-63429a70bbd8',
+      cancelled_by_name_snapshot: 'Compras'
+    });
   });
 
   it('preserva a lista de pendências atual ao confirmar recebimento', () => {

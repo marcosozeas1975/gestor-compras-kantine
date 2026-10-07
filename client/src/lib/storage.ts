@@ -234,7 +234,19 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
   const rawReceipts = input.purchaseReceipts || [];
   const purchaseOrders = rawPurchaseOrders.map((order) => ({
     ...order,
+    orderStatus: order.orderStatus === 'cancelled' ? 'cancelled' as const : 'active' as const,
+    cancellationReason: order.orderStatus === 'cancelled' ? order.cancellationReason?.trim() || 'Motivo não informado no registro legado' : undefined,
+    cancelledAt: order.orderStatus === 'cancelled' ? order.cancelledAt : undefined,
+    cancelledBy: order.orderStatus === 'cancelled' ? order.cancelledBy : undefined,
+    cancelledByName: order.orderStatus === 'cancelled' ? order.cancelledByName : undefined,
     receiptStatus: normalizePurchaseOrderReceiptStatus(order.receiptStatus, order, rawReceipts)
+  }));
+  const cancelledPurchaseOrderIds = new Set(
+    purchaseOrders.filter((order) => order.orderStatus === 'cancelled').map((order) => order.id)
+  );
+  const activeProducts = products.map((product) => ({
+    ...product,
+    history: product.history.filter((entry) => !entry.purchaseOrderId || !cancelledPurchaseOrderIds.has(entry.purchaseOrderId))
   }));
   const sanitizedInventory = sanitizeInventoryRecords({
     purchaseOrders,
@@ -243,7 +255,7 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
   });
   return {
     dataVersion: input.dataVersion || IMPORTED_DATA_VERSION,
-    products,
+    products: activeProducts,
     suppliers,
     archivedSuppliers,
     categories: input.categories || DEFAULT_CATEGORIES,
@@ -327,6 +339,7 @@ export function getPurchaseOrderReceiptStatus(
   db: AppDatabase,
   order: PurchaseOrderRecord
 ): PurchaseOrderReceiptStatus {
+  if (order.orderStatus === 'cancelled') return 'not_tracked';
   if (order.receiptStatus === 'not_tracked' && !(db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === order.id)) {
     return 'not_tracked';
   }
@@ -927,6 +940,7 @@ export function recordFinalPurchase(
     weekLabel,
     supplierId: order.supplierId,
     source: order.source || 'weekly',
+    orderStatus: 'active',
     receiptStatus: 'pending',
     totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * (item.pricePaid || 0), 0),
     items: purchaseItems
@@ -947,9 +961,12 @@ export function recordFinalPurchase(
 export function deletePurchaseOrder(
   db: AppDatabase,
   purchaseOrderId: string
-): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord; blockedByReceipt?: boolean } {
+): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord; blockedByReceipt?: boolean; blockedByCancellation?: boolean } {
   const purchaseOrder = db.purchaseOrders.find((order) => order.id === purchaseOrderId);
   if (!purchaseOrder) return { db };
+  if (purchaseOrder.orderStatus === 'cancelled') {
+    return { db, purchaseOrder, blockedByCancellation: true };
+  }
   if ((db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === purchaseOrderId)) {
     return { db, purchaseOrder, blockedByReceipt: true };
   }
@@ -994,6 +1011,46 @@ export function deletePurchaseOrder(
   return { db: newDb, purchaseOrder };
 }
 
+/** Cancela logicamente um pedido; o pedido e o motivo ficam no histórico, mas a compra cancelada deixa de compor preços ativos. */
+export function cancelPurchaseOrder(
+  db: AppDatabase,
+  purchaseOrderId: string,
+  input: { reason: string; cancelledBy?: string; cancelledByName?: string }
+): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord; blockedByReceipt?: boolean; alreadyCancelled?: boolean } {
+  const purchaseOrder = db.purchaseOrders.find((order) => order.id === purchaseOrderId);
+  if (!purchaseOrder) return { db };
+  const reason = input.reason.trim();
+  if (!reason) throw new Error('Informe obrigatoriamente o motivo do cancelamento.');
+  if (purchaseOrder.orderStatus === 'cancelled') return { db, purchaseOrder, alreadyCancelled: true };
+  if (
+    purchaseOrder.receiptStatus === 'partially_received' ||
+    purchaseOrder.receiptStatus === 'received' ||
+    (db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === purchaseOrderId)
+  ) {
+    return { db, purchaseOrder, blockedByReceipt: true };
+  }
+
+  const cancelledOrder: PurchaseOrderRecord = {
+    ...purchaseOrder,
+    orderStatus: 'cancelled',
+    cancellationReason: reason,
+    cancelledAt: new Date().toISOString(),
+    cancelledBy: input.cancelledBy,
+    cancelledByName: input.cancelledByName?.trim() || undefined
+  };
+  return {
+    db: {
+      ...db,
+      products: db.products.map((product) => ({
+        ...product,
+        history: product.history.filter((entry) => entry.purchaseOrderId !== purchaseOrderId)
+      })),
+      purchaseOrders: db.purchaseOrders.map((order) => order.id === purchaseOrderId ? cancelledOrder : order)
+    },
+    purchaseOrder: cancelledOrder
+  };
+}
+
 /** Inclui deliberadamente um pedido histórico real na fila de recebimento. */
 export function markPurchaseOrderForReceiptTracking(
   db: AppDatabase,
@@ -1002,7 +1059,7 @@ export function markPurchaseOrderForReceiptTracking(
   return {
     ...db,
     purchaseOrders: db.purchaseOrders.map((order) =>
-      order.id === purchaseOrderId && order.receiptStatus !== 'received'
+      order.id === purchaseOrderId && order.orderStatus !== 'cancelled' && order.receiptStatus !== 'received'
         ? { ...order, receiptStatus: 'pending' as const }
         : order
     )

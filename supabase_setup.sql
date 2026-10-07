@@ -197,6 +197,13 @@ create table if not exists public.purchase_orders (
   supplier_id text not null references public.suppliers(id) on delete restrict,
   source text not null default 'weekly'
     check (source in ('weekly', 'manual', 'operational')),
+  order_status text not null default 'active'
+    check (order_status in ('active', 'cancelled')),
+  cancellation_reason text,
+  cancelled_at timestamptz,
+  cancelled_by uuid references auth.users(id) on delete set null,
+  cancelled_by_name_snapshot text,
+  check (order_status = 'active' or nullif(btrim(cancellation_reason), '') is not null),
   total_amount numeric(14,2) not null default 0,
   created_by uuid references auth.users(id) on delete set null,
   reopened_at timestamptz,

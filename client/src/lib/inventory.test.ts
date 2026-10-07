@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Product, Supplier, WeeklyOrderSelectionItem } from '../types';
 import {
   confirmPurchaseReceipt,
+  cancelPurchaseOrder,
   getInventoryBalanceMap,
   getPurchaseOrderReceivedQuantities,
   normalizeDatabase,
@@ -140,6 +141,38 @@ describe('controle de estoque', () => {
     expect(second.db.purchaseOrders[0].receiptStatus).toBe('received');
     expect(getPurchaseOrderReceivedQuantities(second.db, purchaseOrder.id).get(product.id)).toBe(10);
     expect(getInventoryBalanceMap(second.db).get(product.id)).toBe(10);
+  });
+
+  it('cancela logicamente o pedido, exige motivo e remove seus preços dos ativos', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    expect(() => cancelPurchaseOrder(purchaseDb, purchaseOrder.id, { reason: '   ' })).toThrow('motivo do cancelamento');
+
+    const result = cancelPurchaseOrder(purchaseDb, purchaseOrder.id, {
+      reason: 'Fornecedor não confirmou o prazo',
+      cancelledBy: 'user-cancelled',
+      cancelledByName: 'Compras'
+    });
+
+    expect(result.purchaseOrder).toMatchObject({
+      orderStatus: 'cancelled',
+      cancellationReason: 'Fornecedor não confirmou o prazo',
+      cancelledBy: 'user-cancelled',
+      cancelledByName: 'Compras'
+    });
+    expect(result.db.purchaseOrders).toHaveLength(1);
+    expect(result.db.products[0].history).toHaveLength(0);
+  });
+
+  it('não permite cancelar pedido que já teve recebimento', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    const received = confirmPurchaseReceipt(purchaseDb, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 4 }]
+    });
+    const result = cancelPurchaseOrder(received.db, purchaseOrder.id, { reason: 'Pedido duplicado' });
+    expect(result.blockedByReceipt).toBe(true);
+    expect(result.db.purchaseOrders[0].orderStatus).toBe('active');
   });
 
   it('marca pedidos novos como pendentes e recebimentos confirmados como recebidos', () => {

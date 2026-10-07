@@ -27,6 +27,34 @@ alter table public.purchase_orders
   add constraint purchase_orders_source_check
   check (source in ('weekly', 'manual', 'operational'));
 
+-- Cancelamento lógico preserva o pedido e exige motivo para auditoria.
+alter table public.purchase_orders
+  add column if not exists order_status text not null default 'active';
+alter table public.purchase_orders
+  add column if not exists cancellation_reason text;
+alter table public.purchase_orders
+  add column if not exists cancelled_at timestamptz;
+alter table public.purchase_orders
+  add column if not exists cancelled_by uuid references auth.users(id) on delete set null;
+alter table public.purchase_orders
+  add column if not exists cancelled_by_name_snapshot text;
+update public.purchase_orders
+set order_status = 'active'
+where order_status is null or order_status not in ('active', 'cancelled');
+update public.purchase_orders
+set cancellation_reason = 'Motivo não informado no registro legado'
+where order_status = 'cancelled' and nullif(btrim(cancellation_reason), '') is null;
+alter table public.purchase_orders
+  drop constraint if exists purchase_orders_order_status_check;
+alter table public.purchase_orders
+  add constraint purchase_orders_order_status_check
+  check (order_status in ('active', 'cancelled'));
+alter table public.purchase_orders
+  drop constraint if exists purchase_orders_cancellation_reason_check;
+alter table public.purchase_orders
+  add constraint purchase_orders_cancellation_reason_check
+  check (order_status = 'active' or nullif(btrim(cancellation_reason), '') is not null);
+
 -- O módulo de estoque usa este status para diferenciar pedidos novos.
 alter table public.purchase_orders
   add column if not exists receipt_status text not null default 'not_tracked';
