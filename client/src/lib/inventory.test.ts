@@ -96,10 +96,12 @@ describe('controle de estoque', () => {
       productId: product.id,
       countedQuantity: 7,
       countedDate: '2026-10-10',
-      countedByName: 'Auditoria'
+      countedByName: 'Auditoria',
+      notes: 'Saldo incorreto atualizado após conferência física'
     });
 
-    expect(result.count.items[0]).toMatchObject({ systemQuantity: 10, countedQuantity: 7, adjustmentQuantity: -3 });
+    expect(result.count).toMatchObject({ countedByName: 'Auditoria', notes: 'Saldo incorreto atualizado após conferência física' });
+    expect(result.count.items[0]).toMatchObject({ systemQuantity: 10, countedQuantity: 7, adjustmentQuantity: -3, notes: 'Saldo incorreto atualizado após conferência física' });
     expect(result.movement?.movementType).toBe('inventory_adjustment');
     expect(getInventoryBalanceMap(result.db).get(product.id)).toBe(7);
   });
