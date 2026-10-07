@@ -10,7 +10,8 @@ import {
   recordInventoryCount,
   recordManualInventoryIssue,
   recordFinalPurchase,
-  markPurchaseOrderForReceiptTracking
+  markPurchaseOrderForReceiptTracking,
+  updatePurchaseOrderItems
 } from './storage';
 
 describe('controle de estoque', () => {
@@ -227,6 +228,40 @@ describe('controle de estoque', () => {
     });
 
     expect(result.db.purchaseOrders[0].receiptStatus).toBe('received');
+  });
+
+  it('permite editar unidade e quantidade de um pedido já fechado e recalcula os históricos', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    const result = updatePurchaseOrderItems(purchaseDb, purchaseOrder.id, [{
+      productId: product.id,
+      unit: 'PCT',
+      quantityBought: 12
+    }]);
+
+    expect(result.purchaseOrder).toMatchObject({ totalAmount: 222 });
+    expect(result.purchaseOrder?.items[0]).toMatchObject({ unit: 'PCT', quantityBought: 12 });
+    expect(result.db.products[0].history[0]).toMatchObject({ quantityBought: 12 });
+    expect(result.db.quoteHistory[0]).toMatchObject({ quantity: 12, unit: 'PCT' });
+  });
+
+  it('não permite reduzir abaixo do recebido nem trocar unidade após recebimento', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    const received = confirmPurchaseReceipt(purchaseDb, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 4 }]
+    });
+
+    expect(() => updatePurchaseOrderItems(received.db, purchaseOrder.id, [{
+      productId: product.id,
+      unit: 'KG',
+      quantityBought: 3
+    }])).toThrow('abaixo do já recebido');
+    expect(() => updatePurchaseOrderItems(received.db, purchaseOrder.id, [{
+      productId: product.id,
+      unit: 'PCT',
+      quantityBought: 10
+    }])).toThrow('não pode ser alterada');
   });
 
   it('não promove pedido legado sem marcador para a fila de recebimento', () => {

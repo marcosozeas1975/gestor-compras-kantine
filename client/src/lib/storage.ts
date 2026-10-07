@@ -17,6 +17,7 @@ import {
   QuoteResponseRecord,
   Supplier,
   SupplierProductLink,
+  UnitOfMeasure,
   WeeklyOrderExport,
   WeeklyOrderSelectionItem
 } from '../types';
@@ -962,6 +963,78 @@ export function recordFinalPurchase(
   };
 
   return { db: newDb, purchaseOrder };
+}
+
+/**
+ * Ajusta unidade e quantidade de um pedido já registrado, sem trocar produtos
+ * nem reescrever o preço negociado. A quantidade já recebida é preservada como
+ * limite mínimo; após qualquer recebimento, a unidade fica bloqueada para não
+ * misturar medidas diferentes no saldo auditável do estoque.
+ */
+export function updatePurchaseOrderItems(
+  db: AppDatabase,
+  purchaseOrderId: string,
+  input: Array<{ productId: string; unit: UnitOfMeasure; quantityBought: number }>
+): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord } {
+  const purchaseOrder = db.purchaseOrders.find((order) => order.id === purchaseOrderId);
+  if (!purchaseOrder) throw new Error('Não foi possível localizar o pedido para edição.');
+  if (purchaseOrder.orderStatus === 'cancelled') throw new Error('Pedidos cancelados permanecem bloqueados para edição.');
+  if (!input.length) throw new Error('O pedido precisa ter ao menos um item.');
+  if (input.length !== purchaseOrder.items.length) throw new Error('A edição deve manter todos os itens do pedido.');
+
+  const originalByProduct = new Map(purchaseOrder.items.map((item) => [item.productId, item]));
+  const receivedQuantities = getPurchaseOrderReceivedQuantities(db, purchaseOrderId);
+  const inputProductIds = new Set(input.map((item) => item.productId));
+  if (inputProductIds.size !== purchaseOrder.items.length || purchaseOrder.items.some((item) => !inputProductIds.has(item.productId))) {
+    throw new Error('A edição permite somente alterar unidade e quantidade, sem incluir ou remover produtos.');
+  }
+
+  input.forEach((item) => {
+    const original = originalByProduct.get(item.productId);
+    if (!original) throw new Error('Existe um produto inválido na edição do pedido.');
+    if (!Number.isFinite(item.quantityBought) || item.quantityBought <= 0) {
+      throw new Error(`Informe uma quantidade maior que zero para ${original.productName}.`);
+    }
+    const received = receivedQuantities.get(item.productId) || 0;
+    if (item.quantityBought + 0.000001 < received) {
+      throw new Error(`A quantidade de ${original.productName} não pode ficar abaixo do já recebido (${received} ${original.unit}).`);
+    }
+    if (received > 0 && item.unit !== original.unit) {
+      throw new Error(`A unidade de ${original.productName} não pode ser alterada depois que já houve recebimento.`);
+    }
+  });
+
+  const editedItems = purchaseOrder.items.map((item) => {
+    const edited = input.find((candidate) => candidate.productId === item.productId)!;
+    return { ...item, unit: edited.unit, quantityBought: edited.quantityBought };
+  });
+  const editedOrder: PurchaseOrderRecord = {
+    ...purchaseOrder,
+    totalAmount: editedItems.reduce((total, item) => total + item.quantityBought * (item.pricePaid || 0), 0),
+    items: editedItems,
+    receiptStatus: purchaseOrder.receiptStatus === 'not_tracked' && receivedQuantities.size === 0
+      ? 'not_tracked'
+      : getReceiptStatusFromQuantities({ ...purchaseOrder, items: editedItems }, receivedQuantities)
+  };
+  const editedByProduct = new Map(editedItems.map((item) => [item.productId, item]));
+  const newDb: AppDatabase = {
+    ...db,
+    purchaseOrders: db.purchaseOrders.map((order) => order.id === purchaseOrderId ? editedOrder : order),
+    products: db.products.map((product) => ({
+      ...product,
+      history: product.history.map((entry) => {
+        if (entry.purchaseOrderId !== purchaseOrderId) return entry;
+        const edited = editedByProduct.get(product.id);
+        return edited ? { ...entry, quantityBought: edited.quantityBought } : entry;
+      })
+    })),
+    quoteHistory: db.quoteHistory.map((entry) => {
+      if (!entry.id.startsWith(`${purchaseOrderId}_quote_`)) return entry;
+      const edited = editedByProduct.get(entry.productId);
+      return edited ? { ...entry, quantity: edited.quantityBought, unit: edited.unit } : entry;
+    })
+  };
+  return { db: newDb, purchaseOrder: editedOrder };
 }
 
 /** Remove uma compra registrada e desfaz apenas os históricos criados por ela. */
