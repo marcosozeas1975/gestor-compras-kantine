@@ -608,7 +608,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     weekLabel: String(row.week_label || ''),
     supplierId: String(row.supplier_id),
     source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : 'weekly',
-    receiptStatus: row.receipt_status === 'pending' || row.receipt_status === 'received' || row.receipt_status === 'not_tracked'
+    receiptStatus: row.receipt_status === 'pending' || row.receipt_status === 'partially_received' || row.receipt_status === 'received' || row.receipt_status === 'not_tracked'
       ? row.receipt_status
       : undefined,
     totalAmount: Number(row.total_amount || 0),

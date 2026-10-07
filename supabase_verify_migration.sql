@@ -34,11 +34,24 @@ select
   count(*) filter (where q.converted_purchase_order_id is not null) as quotes_converted
 from public.quote_requests q;
 
--- Cada pedido rastreado pode ter no máximo um recebimento.
+-- Um pedido pode ter várias conferências; este relatório mostra os que têm
+-- mais de uma entrega para auditoria.
 select purchase_order_id, count(*) as total_receipts
 from public.purchase_receipts
 group by purchase_order_id
 having count(*) > 1;
+
+-- Conferências que excedem a quantidade comprada por item devem retornar zero.
+select r.purchase_order_id, i.product_id,
+       sum(i.quantity_received) as total_received,
+       max(oi.quantity_bought) as quantity_bought
+from public.purchase_receipts r
+join public.purchase_receipt_items i on i.receipt_id = r.id
+join public.purchase_order_items oi
+  on oi.purchase_order_id = r.purchase_order_id
+ and oi.product_id = i.product_id
+group by r.purchase_order_id, i.product_id
+having sum(i.quantity_received) > max(oi.quantity_bought);
 
 -- Referências órfãs — todas devem retornar zero.
 select 'links_without_product' as check_name, count(*) as total

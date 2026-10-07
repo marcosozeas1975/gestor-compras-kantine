@@ -40,6 +40,8 @@ import {
   confirmPurchaseReceipt,
   getInventoryBalanceMap,
   getInventoryLastCostMap,
+  getPurchaseOrderReceivedQuantities,
+  getPurchaseOrderReceiptStatus,
   recordInventoryCount,
   recordManualInventoryIssue,
   markPurchaseOrderForReceiptTracking,
@@ -183,6 +185,32 @@ function normalizeSupplierImportKey(value: string): string {
 
 function formatCurrency(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function receiptStatusLabel(status: PurchaseOrderRecord['receiptStatus']): string {
+  if (status === 'partially_received') return 'Parcialmente recebido';
+  if (status === 'received') return 'Recebido';
+  if (status === 'not_tracked') return 'Fora do controle';
+  return 'Pendente';
+}
+
+function receiptStatusClass(status: PurchaseOrderRecord['receiptStatus']): string {
+  if (status === 'partially_received') return 'border-blue-200 bg-blue-50 text-blue-700';
+  if (status === 'received') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  if (status === 'not_tracked') return 'border-slate-200 bg-slate-50 text-slate-600';
+  return 'border-amber-200 bg-amber-50 text-amber-800';
+}
+
+function receiptItemStatusLabel(received: number, ordered: number): string {
+  if (received <= 0) return 'Pendente';
+  if (received + 0.000001 >= ordered) return 'Recebido';
+  return 'Parcialmente recebido';
+}
+
+function receiptItemStatusClass(received: number, ordered: number): string {
+  if (received <= 0) return 'border-amber-200 bg-amber-50 text-amber-800';
+  if (received + 0.000001 >= ordered) return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  return 'border-blue-200 bg-blue-50 text-blue-700';
 }
 
 export default function Home() {
@@ -453,15 +481,24 @@ export default function Home() {
 
   const inventoryBalances = useMemo(() => getInventoryBalanceMap(db), [db.inventoryMovements]);
   const inventoryLastCosts = useMemo(() => getInventoryLastCostMap(db), [db.inventoryMovements]);
-  const receiptByOrderId = useMemo(
-    () => new Map((db.purchaseReceipts || []).map((receipt) => [receipt.purchaseOrderId, receipt])),
-    [db.purchaseReceipts]
+  const receiptStatusByOrderId = useMemo(
+    () => new Map(db.purchaseOrders.map((order) => [order.id, getPurchaseOrderReceiptStatus(db, order)])),
+    [db, db.purchaseOrders, db.purchaseReceipts]
   );
   const pendingReceiptOrders = useMemo(
     () => db.purchaseOrders
-      .filter((order) => order.receiptStatus === 'pending' && !receiptByOrderId.has(order.id))
+      .filter((order) => {
+        const status = receiptStatusByOrderId.get(order.id);
+        return status === 'pending' || status === 'partially_received';
+      })
       .sort((left, right) => right.orderDate.localeCompare(left.orderDate)),
-    [db.purchaseOrders, receiptByOrderId]
+    [db.purchaseOrders, receiptStatusByOrderId]
+  );
+  const trackedPurchaseOrders = useMemo(
+    () => db.purchaseOrders
+      .filter((order) => receiptStatusByOrderId.get(order.id) !== 'not_tracked')
+      .sort((left, right) => `${right.orderDate}_${right.recordedAt}`.localeCompare(`${left.orderDate}_${left.recordedAt}`)),
+    [db.purchaseOrders, receiptStatusByOrderId]
   );
   const untrackedPurchaseOrders = useMemo(
     () => db.purchaseOrders
@@ -1105,11 +1142,12 @@ export default function Home() {
   };
 
   const handleOpenReceipt = (order: PurchaseOrderRecord) => {
-    const existingReceipt = receiptByOrderId.get(order.id);
-    if (existingReceipt) {
-      toast.info('Este pedido já possui recebimento confirmado.');
+    const status = receiptStatusByOrderId.get(order.id);
+    if (status === 'received') {
+      toast.info('Este pedido já foi recebido integralmente.');
       return;
     }
+    const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
     setReceiptTarget(order);
     setReceiptDate(new Date().toISOString().split('T')[0]);
     setReceiptNotes('');
@@ -1118,7 +1156,7 @@ export default function Home() {
       productName: item.productName,
       unit: item.unit,
       quantityOrdered: item.quantityBought,
-      quantityReceived: item.quantityBought,
+      quantityReceived: Math.max(0, item.quantityBought - (receivedQuantities.get(item.productId) || 0)),
       ...(item.pricePaid === undefined ? {} : { orderedUnitPrice: item.pricePaid, receivedUnitPrice: item.pricePaid }),
       notes: item.notes
     })));
@@ -3206,7 +3244,7 @@ export default function Home() {
             <Card className="border-amber-200 bg-amber-50/30 shadow-xs">
               <CardHeader className="pb-3 border-b border-amber-100">
                 <CardTitle className="text-sm text-amber-950 flex items-center gap-2"><Package className="w-4 h-4" /> Recebimentos aguardando conferência</CardTitle>
-                <CardDescription className="text-xs text-amber-800">Confira as quantidades e os valores efetivamente recebidos. A confirmação abastece o estoque.</CardDescription>
+                <CardDescription className="text-xs text-amber-800">Confira cada item, informe o que chegou nesta entrega e mantenha o saldo restante aberto para uma próxima conferência.</CardDescription>
               </CardHeader>
               <CardContent className="pt-3">
                 {pendingReceiptOrders.length === 0 ? (
@@ -3215,15 +3253,17 @@ export default function Home() {
                   <div className="space-y-2">
                     {pendingReceiptOrders.map((order) => {
                       const supplier = order.supplierId ? supplierMap.get(order.supplierId) : undefined;
+                      const status = receiptStatusByOrderId.get(order.id) || order.receiptStatus;
+                      const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
                       return (
                         <div key={order.id} className="rounded-lg border border-amber-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900">{supplier?.name || 'Fornecedor não informado'}</p>
-                            <p className="text-[11px] text-slate-500">Pedido de {order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns) • R$ {order.totalAmount.toFixed(2)}</p>
-                            <p className="text-[11px] text-slate-600 mt-1 truncate">{order.items.map((item) => `${item.productName} (${item.quantityBought} ${item.unit})`).join(' • ')}</p>
+                            <div className="flex flex-wrap items-center gap-2 mt-1"><p className="text-[11px] text-slate-500">Pedido de {order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns) • R$ {order.totalAmount.toFixed(2)}</p><Badge variant="outline" className={`text-[10px] ${receiptStatusClass(status)}`}>{receiptStatusLabel(status)}</Badge></div>
+                            <p className="text-[11px] text-slate-600 mt-1 truncate">{order.items.map((item) => `${item.productName} (${receivedQuantities.get(item.productId) || 0}/${item.quantityBought} ${item.unit})`).join(' • ')}</p>
                           </div>
                           <Button type="button" size="sm" onClick={() => handleOpenReceipt(order)} className="h-9 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white">
-                            <ClipboardCheck className="w-4 h-4" /> Confirmar recebimento
+                            <ClipboardCheck className="w-4 h-4" /> {status === 'partially_received' ? 'Receber saldo' : 'Conferir recebimento'}
                           </Button>
                         </div>
                       );
@@ -3232,6 +3272,37 @@ export default function Home() {
                 )}
               </CardContent>
             </Card>
+
+            {trackedPurchaseOrders.length > 0 && (
+              <Card className="border-slate-200 bg-white shadow-xs">
+                <CardHeader className="pb-3 border-b border-slate-100">
+                  <CardTitle className="text-sm text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-blue-600" /> Status dos pedidos rastreados</CardTitle>
+                  <CardDescription className="text-xs text-slate-500">O status é calculado pela soma recebida de cada item, incluindo todas as entregas parciais.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[42vh] overflow-auto">
+                    <table className="w-full min-w-[760px] text-xs text-left">
+                      <thead className="sticky top-0 z-20 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                        <tr><th className="px-3 py-2">Fornecedor / pedido</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Progresso por item</th><th className="px-3 py-2 text-right">Valor</th></tr>
+                      </thead>
+                      <tbody>
+                        {trackedPurchaseOrders.map((order) => {
+                          const supplier = order.supplierId ? supplierMap.get(order.supplierId) : undefined;
+                          const status = receiptStatusByOrderId.get(order.id) || order.receiptStatus;
+                          const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
+                          return <tr key={order.id} className="border-t border-slate-100 align-top hover:bg-slate-50/70">
+                            <td className="px-3 py-2"><div className="font-semibold text-slate-800">{supplier?.name || 'Fornecedor não informado'}</div><div className="text-[10px] text-slate-500">{order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns)</div></td>
+                            <td className="px-3 py-2"><Badge variant="outline" className={`text-[10px] ${receiptStatusClass(status)}`}>{receiptStatusLabel(status)}</Badge></td>
+                            <td className="px-3 py-2"><div className="space-y-1">{order.items.map((item) => <div key={item.productId} className="flex items-center justify-between gap-3"><span className="max-w-[260px] truncate text-slate-600" title={item.productName}>{item.productName}</span><span className="whitespace-nowrap font-semibold text-slate-700">{receivedQuantities.get(item.productId) || 0}/{item.quantityBought} {item.unit}</span></div>)}</div></td>
+                            <td className="px-3 py-2 text-right font-semibold text-slate-700">{formatCurrency(order.totalAmount)}</td>
+                          </tr>;
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {untrackedPurchaseOrders.length > 0 && (
               <Card className="border-slate-200 bg-slate-50/70 shadow-xs">
@@ -3974,17 +4045,22 @@ export default function Home() {
                 <div><label className="text-slate-500 block mb-1">Data do recebimento</label><Input type="date" value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} className="h-8 text-xs bg-white" /></div>
               </div>
               <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <div className="grid grid-cols-[1fr_100px_120px] gap-2 bg-slate-50 px-3 py-2 text-[10px] uppercase font-semibold tracking-wide text-slate-500"><span>Produto / pedido</span><span>Qtd. recebida</span><span>Preço recebido</span></div>
+                <div className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 bg-slate-50 px-3 py-2 text-[10px] uppercase font-semibold tracking-wide text-slate-500"><span>Produto</span><span>Pedido</span><span>Já recebido</span><span>Receber agora</span><span>Preço recebido</span></div>
                 <div className="divide-y divide-slate-100">
-                  {receiptItems.map((item) => (
-                    <div key={item.productId} className="grid grid-cols-[1fr_100px_120px] gap-2 items-center px-3 py-2">
-                      <div className="min-w-0"><p className="text-xs font-semibold text-slate-800 truncate">{item.productName}</p><p className="text-[10px] text-slate-500">Pedido: {item.quantityOrdered} {item.unit}</p></div>
-                      <Input type="number" min="0" step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.productId === item.productId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" />
+                  {receiptItems.map((item) => {
+                    const alreadyReceived = getPurchaseOrderReceivedQuantities(db, receiptTarget.id).get(item.productId) || 0;
+                    const remaining = Math.max(0, item.quantityOrdered - alreadyReceived);
+                    return <div key={item.productId} className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 items-center px-3 py-2">
+                      <div className="min-w-0"><p className="text-xs font-semibold text-slate-800 truncate">{item.productName}</p><div className="flex items-center gap-1.5 text-[10px] text-slate-500"><span>{item.unit}</span><Badge variant="outline" className={`px-1 py-0 text-[9px] ${receiptItemStatusClass(alreadyReceived, item.quantityOrdered)}`}>{receiptItemStatusLabel(alreadyReceived, item.quantityOrdered)}</Badge></div></div>
+                      <span className="text-xs text-center text-slate-600">{item.quantityOrdered}</span>
+                      <span className="text-xs text-center font-semibold text-blue-700">{alreadyReceived}</span>
+                      <Input type="number" min="0" max={remaining} step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.productId === item.productId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" aria-label={`Quantidade recebida agora de ${item.productName}`} />
                       <Input inputMode="decimal" value={item.receivedUnitPrice ?? ''} placeholder="sem preço" onChange={(event) => setReceiptItems((items) => items.map((current) => { if (current.productId !== item.productId) return current; const value = parseBrazilianNumber(event.target.value); const { receivedUnitPrice: _removed, ...withoutPrice } = current; return value === undefined ? withoutPrice : { ...withoutPrice, receivedUnitPrice: value }; }))} className="h-8 text-xs text-right" />
-                    </div>
-                  ))}
+                    </div>;
+                  })}
                 </div>
               </div>
+              <p className="text-[11px] text-slate-500">Informe zero nos itens que não chegaram. O valor em “Receber agora” é somado ao histórico de recebimentos e nunca pode ultrapassar o saldo restante.</p>
               <Textarea value={receiptNotes} onChange={(event) => setReceiptNotes(event.target.value)} placeholder="Observação geral do recebimento (avarias, faltas, substituições...)" className="text-xs min-h-20" />
             </div>
           )}

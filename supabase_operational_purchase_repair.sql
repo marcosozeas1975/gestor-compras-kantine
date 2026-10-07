@@ -34,7 +34,7 @@ alter table public.purchase_orders
   drop constraint if exists purchase_orders_receipt_status_check;
 alter table public.purchase_orders
   add constraint purchase_orders_receipt_status_check
-  check (receipt_status in ('pending', 'received', 'not_tracked'));
+  check (receipt_status in ('pending', 'partially_received', 'received', 'not_tracked'));
 
 -- Compras operacionais precisam ser graváveis pelos perfis de operação.
 grant select, insert, update, delete

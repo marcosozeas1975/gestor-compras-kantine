@@ -33,15 +33,31 @@ alter table public.purchase_orders
   drop constraint if exists purchase_orders_receipt_status_check;
 alter table public.purchase_orders
   add constraint purchase_orders_receipt_status_check
-  check (receipt_status in ('pending', 'received', 'not_tracked'));
+  check (receipt_status in ('pending', 'partially_received', 'received', 'not_tracked'));
 
 -- Um pedido que já possui recebimento confirmado deve continuar recebido.
 -- Os demais registros antigos permanecem fora do controle de recebimento.
 do $$
 begin
-  if to_regclass('public.purchase_receipts') is not null then
+  if to_regclass('public.purchase_receipts') is not null
+     and to_regclass('public.purchase_receipt_items') is not null
+     and to_regclass('public.purchase_order_items') is not null then
     update public.purchase_orders o
-    set receipt_status = 'received'
+    set receipt_status = case
+      when exists (
+        select 1 from public.purchase_receipt_items ri
+        join public.purchase_receipts r on r.id = ri.receipt_id
+        where r.purchase_order_id = o.id
+        group by ri.product_id
+        having sum(ri.quantity_received) > 0
+          and sum(ri.quantity_received) < coalesce((
+            select oi.quantity_bought from public.purchase_order_items oi
+            where oi.purchase_order_id = o.id and oi.product_id = ri.product_id
+            limit 1
+          ), 0)
+      ) then 'partially_received'
+      else 'received'
+    end
     where exists (
       select 1
       from public.purchase_receipts r

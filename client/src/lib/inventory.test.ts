@@ -3,6 +3,7 @@ import type { Product, Supplier, WeeklyOrderSelectionItem } from '../types';
 import {
   confirmPurchaseReceipt,
   getInventoryBalanceMap,
+  getPurchaseOrderReceivedQuantities,
   normalizeDatabase,
   recordInventoryCount,
   recordManualInventoryIssue,
@@ -114,7 +115,31 @@ describe('controle de estoque', () => {
       purchaseOrder,
       receivedDate: '2026-10-07',
       items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 10 }]
-    })).toThrow('já possui recebimento');
+    })).toThrow('Restante disponível: 0');
+  });
+
+  it('permite receber um pedido em etapas e só conclui quando todos os itens chegam', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    const first = confirmPurchaseReceipt(purchaseDb, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 4 }]
+    });
+
+    expect(first.db.purchaseOrders[0].receiptStatus).toBe('partially_received');
+    expect(getPurchaseOrderReceivedQuantities(first.db, purchaseOrder.id).get(product.id)).toBe(4);
+    expect(getInventoryBalanceMap(first.db).get(product.id)).toBe(4);
+
+    const second = confirmPurchaseReceipt(first.db, {
+      purchaseOrder,
+      receivedDate: '2026-10-07',
+      items: [{ productId: product.id, productName: product.name, unit: product.unit, quantityOrdered: 10, quantityReceived: 6 }]
+    });
+
+    expect(second.db.purchaseReceipts).toHaveLength(2);
+    expect(second.db.purchaseOrders[0].receiptStatus).toBe('received');
+    expect(getPurchaseOrderReceivedQuantities(second.db, purchaseOrder.id).get(product.id)).toBe(10);
+    expect(getInventoryBalanceMap(second.db).get(product.id)).toBe(10);
   });
 
   it('marca pedidos novos como pendentes e recebimentos confirmados como recebidos', () => {
