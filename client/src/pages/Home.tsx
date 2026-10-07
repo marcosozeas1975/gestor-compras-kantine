@@ -46,6 +46,7 @@ import {
   createSuggestionExport,
   createQuoteRequest,
   buildQuoteRequestItems,
+  calculateQuoteItemTotal,
   markQuoteRequestConverted,
   updateQuoteRequestMessage,
   updateQuoteRequestItems,
@@ -178,6 +179,10 @@ function normalizeSupplierImportKey(value: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '');
+}
+
+function formatCurrency(value: number): string {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 export default function Home() {
@@ -3070,9 +3075,9 @@ export default function Home() {
                       <div className="rounded border border-dashed border-amber-300 bg-amber-50 px-3 py-3 text-xs text-amber-800">Nenhum item na cotação. Exclua esta cotação ou selecione outra.</div>
                     ) : (
                       <div className="overflow-x-auto rounded border border-slate-200">
-                        <table className="w-full min-w-[980px] text-xs text-left">
+                        <table className="w-full min-w-[1080px] text-xs text-left">
                           <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-                            <tr><th className="px-2 py-2">Produto</th><th className="px-2 py-2">Unidade</th><th className="px-2 py-2 text-center">Quantidade</th><th className="px-2 py-2 text-right">Preço unitário</th><th className="px-2 py-2">Observação</th><th className="px-2 py-2 text-center">Ação</th></tr>
+                            <tr><th className="px-2 py-2">Produto</th><th className="px-2 py-2">Unidade</th><th className="px-2 py-2 text-center">Quantidade</th><th className="px-2 py-2 text-right">Preço unitário</th><th className="px-2 py-2 text-right">Total do item</th><th className="px-2 py-2">Observação</th><th className="px-2 py-2 text-center">Ação</th></tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {quoteDraftItems.map((item, index) => (
@@ -3081,12 +3086,19 @@ export default function Home() {
                                 <td className="px-2 py-2"><select value={item.unit} onChange={(event) => updateQuoteDraftItem(index, { unit: event.target.value as UnitOfMeasure })} className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="UN">UN</option><option value="CX">CX</option><option value="KG">KG</option><option value="PCT">PCT</option><option value="LT">LT</option><option value="L">L</option><option value="ML">ML</option><option value="FD">FD</option><option value="LATA">LATA</option><option value="MÇ">MÇ</option></select></td>
                                 <td className="px-2 py-2"><Input type="number" min="0.001" step="any" value={item.quantity} onChange={(event) => updateQuoteDraftItem(index, { quantity: parseFloat(event.target.value) || 0 })} className="h-8 w-24 text-center text-xs font-semibold" aria-label={`Quantidade da linha ${index + 1}`} /></td>
                                 <td className="px-2 py-2"><div className="flex items-center gap-1"><span className="text-slate-400">R$</span><Input type="number" min="0" step="0.01" value={item.unitPrice ?? ''} onChange={(event) => updateQuoteDraftItem(index, { unitPrice: event.target.value === '' ? undefined : parseFloat(event.target.value) || 0 })} className="h-8 w-28 text-right text-xs" placeholder="sem preço" aria-label={`Preço da linha ${index + 1}`} /></div></td>
+                                <td className="px-2 py-2 text-right"><span className={`inline-flex min-w-[92px] justify-end rounded-md px-2 py-1 font-bold ${item.unitPrice === undefined ? 'bg-slate-50 text-slate-400' : 'bg-blue-50 text-blue-800'}`} aria-label={`Total do item ${index + 1}`}>{item.unitPrice === undefined ? '—' : formatCurrency(calculateQuoteItemTotal(item))}</span></td>
                                 <td className="px-2 py-2"><Input value={item.notes || ''} onChange={(event) => updateQuoteDraftItem(index, { notes: event.target.value })} className="h-8 min-w-[210px] text-xs" placeholder="Observação" aria-label={`Observação da linha ${index + 1}`} /></td>
                                 <td className="px-2 py-2 text-center"><Button type="button" variant="ghost" size="sm" onClick={() => removeQuoteDraftItem(index)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Remover</Button></td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
+                      </div>
+                    )}
+                    {quoteDraftItems.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs">
+                        <span className="text-slate-600">Subtotal atualizado automaticamente: quantidade × preço unitário.</span>
+                        <strong className="text-blue-950">Total da cotação: {formatCurrency(quoteDraftItems.reduce((total, item) => total + calculateQuoteItemTotal(item), 0))}</strong>
                       </div>
                     )}
                   </div>

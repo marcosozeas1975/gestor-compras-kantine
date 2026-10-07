@@ -665,6 +665,17 @@ export function updateQuoteRequestItems(
   };
 }
 
+/** Calcula o subtotal de uma linha da cotação sem considerar preço ausente. */
+export function calculateQuoteItemTotal(
+  item: Pick<QuoteRequestItem, 'quantity' | 'unitPrice'>
+): number {
+  const quantity = Number.isFinite(item.quantity) ? item.quantity : 0;
+  const unitPrice = item.unitPrice !== undefined && Number.isFinite(item.unitPrice)
+    ? item.unitPrice
+    : 0;
+  return quantity * unitPrice;
+}
+
 /** Remove uma cotação, incluindo seu retorno reconhecido quando existir. */
 export function deleteQuoteRequest(
   db: AppDatabase,

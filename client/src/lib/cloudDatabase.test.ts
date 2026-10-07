@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
-import { buildQuoteRequestItems, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
+import { buildQuoteRequestItems, calculateQuoteItemTotal, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -476,5 +476,10 @@ describe('cloudDatabase mapping & normalization', () => {
       expect.objectContaining({ productId: 'prod_2', quantity: 5 })
     ]);
     expect(buildQuoteRequestItems(items)[1]).not.toHaveProperty('unitPrice');
+  });
+
+  it('calcula o total de cada item cotado e trata preço ausente como sem total', () => {
+    expect(calculateQuoteItemTotal({ quantity: 3, unitPrice: 20 })).toBe(60);
+    expect(calculateQuoteItemTotal({ quantity: 3, unitPrice: undefined })).toBe(0);
   });
 });
