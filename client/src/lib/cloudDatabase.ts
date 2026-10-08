@@ -150,12 +150,26 @@ async function upsertInventoryMovementRowsCompat(
   }
 }
 
+/**
+ * Bases antigas ainda aceitam somente weekly/manual/operational na coluna source.
+ * Enquanto a migração Takeat não foi aplicada, preservamos o pedido localmente
+ * como regularization e usamos manual apenas no payload legado para não bloquear
+ * a gravação. Depois da migração, o payload original volta a ser usado.
+ */
+export function normalizeLegacyPurchaseOrderSource(
+  source: unknown,
+  regularizationSchemaMissing: boolean
+): unknown {
+  return regularizationSchemaMissing && source === 'regularization' ? 'manual' : source;
+}
+
 async function upsertPurchaseOrderRowsCompat(
   client: SupabaseClient,
   rows: Record<string, unknown>[]
 ): Promise<void> {
   let currentRows = rows;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  let regularizationSchemaMissing = false;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       await upsertInBatches(client, 'purchase_orders', currentRows);
       return;
@@ -166,7 +180,12 @@ async function upsertPurchaseOrderRowsCompat(
       const hasReceiptStatusSchemaError = message.includes('receipt_status');
       const hasRegularizationSchemaError = ['takeat_nfe_import_id', 'regularization_reason_code', 'regularization_reason']
         .some((column) => message.includes(column));
-      if (!hasCancellationSchemaError && !hasReceiptStatusSchemaError && !hasRegularizationSchemaError) throw error;
+      const hasLegacySourceConstraintError = currentRows.some((row) => row.source === 'regularization') && (
+        message.includes('purchase_orders_source_check') ||
+        (message.includes('violates check constraint') && message.includes('source'))
+      );
+      if (!hasCancellationSchemaError && !hasReceiptStatusSchemaError && !hasRegularizationSchemaError && !hasLegacySourceConstraintError) throw error;
+      regularizationSchemaMissing = regularizationSchemaMissing || hasRegularizationSchemaError || hasLegacySourceConstraintError;
       currentRows = currentRows.map((row) => {
         const {
           order_status,
@@ -178,10 +197,12 @@ async function upsertPurchaseOrderRowsCompat(
           takeat_nfe_import_id,
           regularization_reason_code,
           regularization_reason,
+          source,
           ...legacyRow
         } = row;
         return {
           ...legacyRow,
+          source: normalizeLegacyPurchaseOrderSource(source, regularizationSchemaMissing),
           ...(hasCancellationSchemaError ? {} : { order_status, cancellation_reason, cancelled_at, cancelled_by, cancelled_by_name_snapshot }),
           ...(hasReceiptStatusSchemaError ? {} : { receipt_status }),
           ...(hasRegularizationSchemaError ? {} : { takeat_nfe_import_id, regularization_reason_code, regularization_reason })

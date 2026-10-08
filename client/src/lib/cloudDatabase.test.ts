@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
-import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildStableChildIds, findStaleIds, toNullableUuid } from './cloudDatabase';
+import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildStableChildIds, findStaleIds, normalizeLegacyPurchaseOrderSource, toNullableUuid } from './cloudDatabase';
 import { buildQuoteRequestItems, calculateQuoteItemTotal, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
@@ -41,6 +41,12 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(toNullableUuid('not-a-uuid')).toBeNull();
     expect(toNullableUuid('')).toBeNull();
     expect(toNullableUuid('550e8400-e29b-41d4-a716-446655440000')).toBe('550e8400-e29b-41d4-a716-446655440000');
+  });
+
+  it('rebaixa regularization para manual somente no payload de schema antigo', () => {
+    expect(normalizeLegacyPurchaseOrderSource('regularization', true)).toBe('manual');
+    expect(normalizeLegacyPurchaseOrderSource('regularization', false)).toBe('regularization');
+    expect(normalizeLegacyPurchaseOrderSource('operational', true)).toBe('operational');
   });
 
   it('gera IDs distintos quando o snapshot possui o mesmo produto mais de uma vez', () => {
