@@ -38,6 +38,10 @@ export interface Product {
   name: string;
   category: string;
   unit: UnitOfMeasure;
+  /** Código/SKU do insumo no Takeat, usado no de-para das NF-e. */
+  takeatSku?: string;
+  /** Código de barras comercial informado no detalhe fiscal da Takeat. */
+  takeatBarcode?: string;
   /** Classificação do item para compras e estoque. Produtos antigos são product. */
   itemType?: ProductItemType;
   /** Produto de origem, quando o item for um subproduto. */
@@ -140,7 +144,7 @@ export interface QuoteRequestRecord {
   response?: QuoteResponseRecord;
 }
 
-export type PurchaseOrderSource = 'weekly' | 'manual' | 'operational';
+export type PurchaseOrderSource = 'weekly' | 'manual' | 'operational' | 'regularization';
 /** Define se o pedido participa do fluxo de recebimento do estoque. */
 export type PurchaseOrderReceiptStatus = 'pending' | 'partially_received' | 'received' | 'not_tracked';
 export type PurchaseOrderStatus = 'active' | 'cancelled';
@@ -153,6 +157,11 @@ export interface PurchaseOrderRecord {
   weekLabel: string;
   supplierId?: string;
   source?: PurchaseOrderSource;
+  /** Registro gerado a partir de uma NF-e da Takeat, quando aplicável. */
+  takeatNfeImportId?: string;
+  /** Motivo obrigatório dos pedidos de regularização. */
+  regularizationReasonCode?: string;
+  regularizationReason?: string;
   /** Cancelamento é lógico: o registro permanece disponível para auditoria. */
   orderStatus?: PurchaseOrderStatus;
   cancellationReason?: string;
@@ -241,6 +250,50 @@ export interface InventoryCountRecord {
   items: InventoryCountItem[];
 }
 
+export type TakeatNfeImportStatus = 'pending_review' | 'regularization_pending' | 'posted' | 'regularized' | 'ignored';
+export type TakeatNfeResolutionType = 'purchase_order' | 'regularization';
+
+export interface TakeatNfeImportLine {
+  lineNumber: string;
+  takeatSku?: string;
+  takeatBarcode?: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  quantity: number;
+  unitPrice?: number;
+  totalPrice?: number;
+  productId?: string;
+  notes?: string;
+}
+
+/** Snapshot auditável da NF-e consultada na Takeat, sem guardar tokens. */
+export interface TakeatNfeImportRecord {
+  id: string;
+  takeatNfeId: string;
+  restaurantId: string;
+  accessKey: string;
+  number?: string;
+  series?: string;
+  issuedAt: string;
+  receivedAt?: string;
+  supplierName: string;
+  supplierDocument?: string;
+  supplierId?: string;
+  totalAmount: number;
+  status: TakeatNfeImportStatus;
+  resolutionType?: TakeatNfeResolutionType;
+  purchaseOrderId?: string;
+  regularizationReasonCode?: string;
+  regularizationReason?: string;
+  buyerId?: string;
+  buyerName?: string;
+  lines: TakeatNfeImportLine[];
+  importedAt: string;
+  importedBy?: string;
+  detailsFetchedAt?: string;
+  notes?: string;
+}
+
 export interface ProductSuggestionExport {
   version: '1.0';
   type: 'product-suggestions';
@@ -309,6 +362,7 @@ export interface AppDatabase {
   purchaseReceipts: PurchaseReceiptRecord[];
   inventoryMovements: InventoryMovementRecord[];
   inventoryCounts: InventoryCountRecord[];
+  takeatNfeImports: TakeatNfeImportRecord[];
   weeklyDemand?: {
     id: string;
     orderDate: string;

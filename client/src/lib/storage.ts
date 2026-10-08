@@ -208,6 +208,8 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     itemType: product.itemType === 'subproduct' ? 'subproduct' as const : 'product' as const,
     parentProductId: product.parentProductId?.trim() || undefined,
     inventoryOnly: product.inventoryOnly === true,
+    takeatSku: product.takeatSku?.trim() || undefined,
+    takeatBarcode: product.takeatBarcode?.trim() || undefined,
     supplierIds: product.supplierIds || (product.defaultSupplierId ? [product.defaultSupplierId] : []),
     history: (product.history || []).map((entry) => ({ ...entry }))
   }));
@@ -278,6 +280,7 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     purchaseReceipts: sanitizedInventory.purchaseReceipts,
     inventoryMovements: sanitizedInventory.inventoryMovements,
     inventoryCounts: input.inventoryCounts || [],
+    takeatNfeImports: input.takeatNfeImports || [],
     weeklyDemand: input.weeklyDemand
   };
 }
@@ -832,7 +835,15 @@ export function calculatePriceChange(currentPrice?: number, lastPrice?: number):
  */
 export function recordFinalPurchase(
   db: AppDatabase,
-  order: { date: string; items: WeeklyOrderSelectionItem[]; supplierId?: string; source?: PurchaseOrderSource }
+  order: {
+    date: string;
+    items: WeeklyOrderSelectionItem[];
+    supplierId?: string;
+    source?: PurchaseOrderSource;
+    takeatNfeImportId?: string;
+    regularizationReasonCode?: string;
+    regularizationReason?: string;
+  }
 ): { db: AppDatabase; purchaseOrder: PurchaseOrderRecord } {
   if (!order.supplierId) {
     throw new Error('Selecione um fornecedor para registrar esta compra.');
@@ -868,6 +879,8 @@ export function recordFinalPurchase(
     ? `Compra manual de ${dateLabel}`
     : order.source === 'operational'
       ? `Lista dinâmica de ${dateLabel}`
+      : order.source === 'regularization'
+        ? `Regularização de NF-e de ${dateLabel}`
       : `Semana de ${dateLabel}`;
   const purchaseOrderId = `purchase_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const recordedAt = new Date().toISOString();
@@ -948,6 +961,9 @@ export function recordFinalPurchase(
     weekLabel,
     supplierId: order.supplierId,
     source: order.source || 'weekly',
+    takeatNfeImportId: order.takeatNfeImportId,
+    regularizationReasonCode: order.regularizationReasonCode,
+    regularizationReason: order.regularizationReason,
     orderStatus: 'active',
     receiptStatus: 'pending',
     totalAmount: purchaseItems.reduce((total, item) => total + item.quantityBought * (item.pricePaid || 0), 0),

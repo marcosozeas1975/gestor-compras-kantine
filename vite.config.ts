@@ -5,6 +5,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
+import {
+  isTakeatConfigured,
+  listTakeatRestaurants,
+  listTakeatBrands,
+  listTakeatReceivedNfes,
+  getTakeatReceivedNfeDetail
+} from "./server/takeatClient.js";
 
 // =============================================================================
 // Manus Debug Collector - Vite Plugin
@@ -68,12 +75,80 @@ function writeToLogFile(source: LogSource, entries: unknown[]) {
   trimLogFile(logPath, MAX_LOG_SIZE_BYTES);
 }
 
-/**
- * Vite plugin to collect browser debug logs
- * - POST /__manus__/logs: Browser sends logs, written directly to files
- * - Files: browserConsole.log, networkRequests.log, sessionReplay.log
- * - Auto-trimmed when exceeding 1MB (keeps newest entries)
- */
+function vitePluginTakeatApi(): Plugin {
+  return {
+    name: "vite-plugin-takeat-api",
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url || !req.url.startsWith("/api/takeat/")) return next();
+
+        const parsedUrl = new URL(req.url, "http://localhost:3000");
+        const pathname = parsedUrl.pathname;
+        const sendJson = (status: number, data: unknown) => {
+          res.writeHead(status, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(data));
+        };
+
+        try {
+          if (pathname === "/api/takeat/status") {
+            return sendJson(200, {
+              configured: isTakeatConfigured(),
+              service: "Takeat V1 REST API",
+              timestamp: new Date().toISOString()
+            });
+          }
+
+          if (pathname === "/api/takeat/restaurants") {
+            const restaurants = await listTakeatRestaurants();
+            return sendJson(200, { restaurants });
+          }
+
+          if (pathname === "/api/takeat/brands") {
+            const restaurantId = parsedUrl.searchParams.get("restaurant_id");
+            if (!restaurantId) return sendJson(400, { error: "restaurant_id é obrigatório." });
+            const brands = await listTakeatBrands(restaurantId);
+            return sendJson(200, { brands });
+          }
+
+          if (pathname === "/api/takeat/nfe-received") {
+            const restaurantId = parsedUrl.searchParams.get("restaurant_id");
+            if (!restaurantId) return sendJson(400, { error: "restaurant_id é obrigatório." });
+            const startDate = parsedUrl.searchParams.get("start_date") || "2026-10-08T00:00:00-03:00";
+            const endDate = parsedUrl.searchParams.get("end_date") || new Date().toISOString();
+            const pendente = parsedUrl.searchParams.get("pendente") === "false" ? false : true;
+            const brandId = parsedUrl.searchParams.get("brand_id") || undefined;
+            const nfes = await listTakeatReceivedNfes({
+              restaurantId,
+              startDate,
+              endDate,
+              pendente,
+              brandId
+            });
+            return sendJson(200, { nfes });
+          }
+
+          const infoMatch = pathname.match(/^\/api\/takeat\/nfe-received\/info\/(.+)$/);
+          if (infoMatch) {
+            const restaurantId = parsedUrl.searchParams.get("restaurant_id");
+            const nfeId = infoMatch[1];
+            if (!restaurantId || !nfeId) return sendJson(400, { error: "restaurant_id e id da NF-e são obrigatórios." });
+            const detail = await getTakeatReceivedNfeDetail({
+              restaurantId,
+              nfeReceivedId: nfeId
+            });
+            return sendJson(200, { detail });
+          }
+
+          return next();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return sendJson(500, { error: message });
+        }
+      });
+    }
+  };
+}
+
 function vitePluginManusDebugCollector(): Plugin {
   return {
     name: "manus-debug-collector",
@@ -98,14 +173,12 @@ function vitePluginManusDebugCollector(): Plugin {
     },
 
     configureServer(server: ViteDevServer) {
-      // POST /__manus__/logs: Browser sends logs (written directly to files)
       server.middlewares.use("/__manus__/logs", (req, res, next) => {
         if (req.method !== "POST") {
           return next();
         }
 
         const handlePayload = (payload: any) => {
-          // Write logs directly to files
           if (payload.consoleLogs?.length > 0) {
             writeToLogFile("browserConsole", payload.consoleLogs);
           }
@@ -203,7 +276,15 @@ function vitePluginStorageProxy(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];
+const plugins = [
+  react(),
+  tailwindcss(),
+  jsxLocPlugin(),
+  vitePluginManusRuntime(),
+  vitePluginManusDebugCollector(),
+  vitePluginStorageProxy(),
+  vitePluginTakeatApi()
+];
 
 export default defineConfig({
   plugins,
@@ -222,7 +303,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    strictPort: false, // Will find next available port if 3000 is busy
+    strictPort: false,
     host: true,
     allowedHosts: [
       ".manuspre.computer",

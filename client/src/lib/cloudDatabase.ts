@@ -17,6 +17,7 @@ import type {
   QuoteResponseRecord,
   Supplier,
   SupplierProductLink,
+  TakeatNfeImportRecord,
   UnitOfMeasure
 } from '../types';
 import { getSupabaseClient } from './supabaseClient';
@@ -45,7 +46,8 @@ export const CLOUD_REALTIME_TABLES = [
   'purchase_receipt_items',
   'inventory_movements',
   'inventory_counts',
-  'inventory_count_items'
+  'inventory_count_items',
+  'takeat_nfe_imports'
 ] as const;
 
 export type CloudRealtimeTable = typeof CLOUD_REALTIME_TABLES[number];
@@ -130,8 +132,8 @@ async function upsertProductRowsCompat(
     await upsertInBatches(client, 'products', rows);
   } catch (error) {
     const message = normalizeError(error).message.toLowerCase();
-    if (!message.includes('item_type') && !message.includes('parent_product_id') && !message.includes('inventory_only')) throw error;
-    await upsertInBatches(client, 'products', rows.map(({ item_type: _itemType, parent_product_id: _parentProductId, inventory_only: _inventoryOnly, ...legacyRow }) => legacyRow));
+    if (!message.includes('item_type') && !message.includes('parent_product_id') && !message.includes('inventory_only') && !message.includes('takeat_sku') && !message.includes('takeat_barcode')) throw error;
+    await upsertInBatches(client, 'products', rows.map(({ item_type: _itemType, parent_product_id: _parentProductId, inventory_only: _inventoryOnly, takeat_sku: _takeatSku, takeat_barcode: _takeatBarcode, ...legacyRow }) => legacyRow));
   }
 }
 
@@ -162,7 +164,9 @@ async function upsertPurchaseOrderRowsCompat(
       const hasCancellationSchemaError = ['order_status', 'cancellation_reason', 'cancelled_at', 'cancelled_by', 'cancelled_by_name_snapshot']
         .some((column) => message.includes(column));
       const hasReceiptStatusSchemaError = message.includes('receipt_status');
-      if (!hasCancellationSchemaError && !hasReceiptStatusSchemaError) throw error;
+      const hasRegularizationSchemaError = ['takeat_nfe_import_id', 'regularization_reason_code', 'regularization_reason']
+        .some((column) => message.includes(column));
+      if (!hasCancellationSchemaError && !hasReceiptStatusSchemaError && !hasRegularizationSchemaError) throw error;
       currentRows = currentRows.map((row) => {
         const {
           order_status,
@@ -171,17 +175,38 @@ async function upsertPurchaseOrderRowsCompat(
           cancelled_by,
           cancelled_by_name_snapshot,
           receipt_status,
+          takeat_nfe_import_id,
+          regularization_reason_code,
+          regularization_reason,
           ...legacyRow
         } = row;
         return {
           ...legacyRow,
           ...(hasCancellationSchemaError ? {} : { order_status, cancellation_reason, cancelled_at, cancelled_by, cancelled_by_name_snapshot }),
-          ...(hasReceiptStatusSchemaError ? {} : { receipt_status })
+          ...(hasReceiptStatusSchemaError ? {} : { receipt_status }),
+          ...(hasRegularizationSchemaError ? {} : { takeat_nfe_import_id, regularization_reason_code, regularization_reason })
         };
       });
     }
   }
   throw new Error('Não foi possível gravar os pedidos no schema atual do Supabase.');
+}
+
+async function upsertTakeatNfeRowsCompat(
+  client: SupabaseClient,
+  rows: Record<string, unknown>[]
+): Promise<boolean> {
+  try {
+    await upsertInBatches(client, 'takeat_nfe_imports', rows);
+    return true;
+  } catch (error) {
+    const message = normalizeError(error).message;
+    if (/relation .*takeat_nfe_imports.* does not exist|could not find the table/i.test(message)) {
+      console.warn('[Supabase] A migração Takeat ainda não foi aplicada; NF-e mantida localmente.');
+      return false;
+    }
+    throw error;
+  }
 }
 
 export function findStaleIds(existingIds: string[], desiredIds: string[]): string[] {
@@ -268,6 +293,9 @@ export function buildPurchaseOrderCloudRow(
     week_label: order.weekLabel?.trim() || `Compra operacional de ${orderDate.split('-').reverse().join('/')}`,
     supplier_id: order.supplierId,
     source: order.source || fallbacks.source || 'weekly',
+    takeat_nfe_import_id: order.takeatNfeImportId || null,
+    regularization_reason_code: order.regularizationReasonCode || null,
+    regularization_reason: order.regularizationReason || null,
     order_status: order.orderStatus || 'active',
     cancellation_reason: order.cancellationReason || null,
     cancelled_at: order.cancelledAt || null,
@@ -561,7 +589,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     purchaseReceiptItemRows,
     inventoryMovementRows,
     inventoryCountRows,
-    inventoryCountItemRows
+    inventoryCountItemRows,
+    takeatNfeImportRows
   ] = await Promise.all([
     selectAll<Record<string, unknown>>(client, 'suppliers'),
     selectAll<Record<string, unknown>>(client, 'products'),
@@ -583,7 +612,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     selectAllOptional<Record<string, unknown>>(client, 'purchase_receipt_items'),
     selectAllOptional<Record<string, unknown>>(client, 'inventory_movements'),
     selectAllOptional<Record<string, unknown>>(client, 'inventory_counts'),
-    selectAllOptional<Record<string, unknown>>(client, 'inventory_count_items')
+    selectAllOptional<Record<string, unknown>>(client, 'inventory_count_items'),
+    selectAllOptional<Record<string, unknown>>(client, 'takeat_nfe_imports')
   ]);
 
   const supplierMap = new Map<string, Supplier>();
@@ -642,6 +672,8 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     name: String(row.name || ''),
     category: String(row.category || 'Geral'),
     unit: asUnit(row.unit),
+    takeatSku: row.takeat_sku ? String(row.takeat_sku) : undefined,
+    takeatBarcode: row.takeat_barcode ? String(row.takeat_barcode) : undefined,
     itemType: (row.item_type === 'subproduct' ? 'subproduct' : 'product') as ProductItemType,
     parentProductId: row.parent_product_id ? String(row.parent_product_id) : undefined,
     inventoryOnly: row.inventory_only === true,
@@ -693,7 +725,10 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     recordedAt: String(row.recorded_at || new Date().toISOString()),
     weekLabel: String(row.week_label || ''),
     supplierId: String(row.supplier_id),
-    source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : 'weekly',
+    source: row.source === 'manual' ? 'manual' : row.source === 'operational' ? 'operational' : row.source === 'regularization' ? 'regularization' : 'weekly',
+    takeatNfeImportId: row.takeat_nfe_import_id ? String(row.takeat_nfe_import_id) : undefined,
+    regularizationReasonCode: row.regularization_reason_code ? String(row.regularization_reason_code) : undefined,
+    regularizationReason: row.regularization_reason ? String(row.regularization_reason) : undefined,
     orderStatus: row.order_status === 'cancelled' ? 'cancelled' : 'active',
     cancellationReason: row.cancellation_reason ? String(row.cancellation_reason) : undefined,
     cancelledAt: row.cancelled_at ? String(row.cancelled_at) : undefined,
@@ -886,6 +921,45 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     .filter((row) => Boolean(row.archived_at))
     .map((row) => supplierMap.get(String(row.id))!)
     .filter(Boolean);
+  const takeatNfeImports: TakeatNfeImportRecord[] | undefined = takeatNfeImportRows?.map((row) => {
+    let lines: TakeatNfeImportRecord['lines'] = [];
+    if (typeof row.lines_json === 'string') {
+      try {
+        const parsed = JSON.parse(row.lines_json);
+        if (Array.isArray(parsed)) lines = parsed as TakeatNfeImportRecord['lines'];
+      } catch {
+        lines = [];
+      }
+    } else if (Array.isArray(row.lines_json)) {
+      lines = row.lines_json as TakeatNfeImportRecord['lines'];
+    }
+    return {
+      id: String(row.id),
+      takeatNfeId: String(row.takeat_nfe_id),
+      restaurantId: String(row.restaurant_id),
+      accessKey: String(row.access_key || ''),
+      number: row.invoice_number ? String(row.invoice_number) : undefined,
+      series: row.invoice_series ? String(row.invoice_series) : undefined,
+      issuedAt: String(row.issued_at),
+      receivedAt: row.received_at ? String(row.received_at) : undefined,
+      supplierName: String(row.supplier_name || ''),
+      supplierDocument: row.supplier_document ? String(row.supplier_document) : undefined,
+      supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
+      totalAmount: Number(row.total_amount || 0),
+      status: (row.status || 'pending_review') as TakeatNfeImportRecord['status'],
+      resolutionType: row.resolution_type === 'regularization' ? 'regularization' : row.resolution_type === 'purchase_order' ? 'purchase_order' : undefined,
+      purchaseOrderId: row.purchase_order_id ? String(row.purchase_order_id) : undefined,
+      regularizationReasonCode: row.regularization_reason_code ? String(row.regularization_reason_code) : undefined,
+      regularizationReason: row.regularization_reason ? String(row.regularization_reason) : undefined,
+      buyerId: row.buyer_id ? String(row.buyer_id) : undefined,
+      buyerName: row.buyer_name_snapshot ? String(row.buyer_name_snapshot) : undefined,
+      lines,
+      importedAt: String(row.imported_at || row.created_at || new Date().toISOString()),
+      importedBy: row.imported_by ? String(row.imported_by) : undefined,
+      detailsFetchedAt: row.details_fetched_at ? String(row.details_fetched_at) : undefined,
+      notes: row.notes ? String(row.notes) : undefined
+    };
+  });
 
   return {
     products,
@@ -897,6 +971,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     ...(purchaseReceipts === undefined ? {} : { purchaseReceipts }),
     ...(inventoryMovements === undefined ? {} : { inventoryMovements }),
     ...(inventoryCounts === undefined ? {} : { inventoryCounts }),
+    ...(takeatNfeImports === undefined ? {} : { takeatNfeImports }),
     quoteHistory: quoteHistoryRows.map((row) => ({
       id: String(row.id),
       productId: String(row.product_id),
@@ -945,6 +1020,8 @@ export async function saveDatabaseToSupabase(
     name: product.name,
     category: product.category,
     unit: product.unit,
+    takeat_sku: product.takeatSku || null,
+    takeat_barcode: product.takeatBarcode || null,
     item_type: product.itemType || 'product',
     parent_product_id: product.parentProductId || null,
     inventory_only: product.inventoryOnly === true,
@@ -1065,6 +1142,34 @@ export async function saveDatabaseToSupabase(
   await upsertInBatches(client, 'inventory_count_items', inventoryCountItemRows);
   await deleteByIdsNotIn(client, 'inventory_count_items', 'id', inventoryCountItemRows.map((row) => row.id), { allowEmpty: true });
   await deleteByIdsNotIn(client, 'inventory_counts', 'id', inventoryCountRows.map((row) => row.id), { allowEmpty: true });
+
+  const takeatNfeRows = (database.takeatNfeImports || []).map((record) => ({
+    id: record.id,
+    takeat_nfe_id: record.takeatNfeId,
+    restaurant_id: record.restaurantId,
+    access_key: record.accessKey,
+    invoice_number: record.number || null,
+    invoice_series: record.series || null,
+    issued_at: record.issuedAt,
+    received_at: record.receivedAt || null,
+    supplier_name: record.supplierName,
+    supplier_document: record.supplierDocument || null,
+    supplier_id: record.supplierId || null,
+    total_amount: record.totalAmount,
+    status: record.status,
+    resolution_type: record.resolutionType || null,
+    purchase_order_id: record.purchaseOrderId || null,
+    regularization_reason_code: record.regularizationReasonCode || null,
+    regularization_reason: record.regularizationReason || null,
+    buyer_id: toNullableUuid(record.buyerId),
+    buyer_name_snapshot: record.buyerName || null,
+    lines_json: JSON.stringify(record.lines || []),
+    imported_at: record.importedAt,
+    imported_by: toNullableUuid(record.importedBy),
+    details_fetched_at: record.detailsFetchedAt || null,
+    notes: record.notes || null
+  }));
+  await upsertTakeatNfeRowsCompat(client, takeatNfeRows);
 
   const historyRows = database.products.flatMap((product) => product.history
     .filter((entry) => entry.supplierId)

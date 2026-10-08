@@ -94,6 +94,8 @@ create table if not exists public.products (
   category text not null default 'Geral',
   unit text not null default 'UN'
     check (unit in ('UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ')),
+  takeat_sku text,
+  takeat_barcode text,
   item_type text not null default 'product'
     check (item_type in ('product', 'subproduct')),
   parent_product_id text references public.products(id) on delete set null,
@@ -202,7 +204,10 @@ create table if not exists public.purchase_orders (
   week_label text not null,
   supplier_id text not null references public.suppliers(id) on delete restrict,
   source text not null default 'weekly'
-    check (source in ('weekly', 'manual', 'operational')),
+    check (source in ('weekly', 'manual', 'operational', 'regularization')),
+  takeat_nfe_import_id text,
+  regularization_reason_code text,
+  regularization_reason text,
   order_status text not null default 'active'
     check (order_status in ('active', 'cancelled')),
   cancellation_reason text,

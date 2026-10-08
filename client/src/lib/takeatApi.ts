@@ -1,0 +1,184 @@
+import { UnitOfMeasure } from '../types';
+
+export interface TakeatIntegrationStatus {
+  configured: boolean;
+  service: string;
+  timestamp: string;
+}
+
+export interface TakeatRestaurantOption {
+  id: string;
+  name: string;
+}
+
+export interface TakeatBrandOption {
+  id: string;
+  name: string;
+  isDefault?: boolean;
+}
+
+export interface TakeatNfeListItem {
+  id: string;
+  restaurantId: string;
+  brandId?: string;
+  accessKey: string;
+  number?: string;
+  series?: string;
+  issuedAt: string;
+  supplierName: string;
+  supplierDocument?: string;
+  totalAmount: number;
+  situation?: string;
+}
+
+export interface TakeatNfeLineParsed {
+  lineNumber: string;
+  takeatSku?: string;
+  takeatBarcode?: string;
+  productName: string;
+  unit: UnitOfMeasure;
+  quantity: number;
+  unitPrice?: number;
+  totalPrice?: number;
+}
+
+export interface TakeatNfeDetailParsed {
+  id: string;
+  restaurantId: string;
+  brandId?: string;
+  accessKey: string;
+  number?: string;
+  series?: string;
+  issuedAt: string;
+  receivedAt?: string;
+  supplierName: string;
+  supplierDocument?: string;
+  totalAmount: number;
+  lines: TakeatNfeLineParsed[];
+}
+
+function normalizeUnit(raw?: string): UnitOfMeasure {
+  const clean = (raw || '').trim().toUpperCase();
+  if (clean === 'KG' || clean === 'QUILO') return 'KG';
+  if (clean === 'L' || clean === 'LT' || clean === 'LITRO') return 'L';
+  if (clean === 'ML') return 'ML';
+  if (clean === 'CX' || clean === 'CAIXA') return 'CX';
+  if (clean === 'PCT' || clean === 'PACOTE') return 'PCT';
+  if (clean === 'FD' || clean === 'FARDO') return 'FD';
+  if (clean === 'LATA') return 'LATA';
+  if (clean === 'MÇ' || clean === 'MACO') return 'MÇ';
+  return 'UN';
+}
+
+export async function fetchTakeatStatus(): Promise<TakeatIntegrationStatus> {
+  const res = await fetch('/api/takeat/status');
+  if (!res.ok) throw new Error(`Falha ao consultar status da Takeat (HTTP ${res.status})`);
+  return res.json();
+}
+
+export async function fetchTakeatRestaurants(): Promise<TakeatRestaurantOption[]> {
+  const res = await fetch('/api/takeat/restaurants');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return (data.restaurants || []).map((r: { id: number | string; fantasy_name: string }) => ({
+    id: String(r.id),
+    name: r.fantasy_name || `Loja #${r.id}`
+  }));
+}
+
+export async function fetchTakeatBrands(restaurantId: string): Promise<TakeatBrandOption[]> {
+  const res = await fetch(`/api/takeat/brands?restaurant_id=${encodeURIComponent(restaurantId)}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return (data.brands || []).map((b: { id: number | string; name: string; fantasy_name?: string; is_default?: boolean }) => ({
+    id: String(b.id),
+    name: b.fantasy_name || b.name,
+    isDefault: b.is_default === true
+  }));
+}
+
+export async function fetchTakeatReceivedNfes(params: {
+  restaurantId: string;
+  startDate: string;
+  endDate?: string;
+  brandId?: string;
+  pendente?: boolean;
+}): Promise<TakeatNfeListItem[]> {
+  const query = new URLSearchParams({
+    restaurant_id: params.restaurantId,
+    start_date: params.startDate
+  });
+  if (params.endDate) query.set('end_date', params.endDate);
+  if (params.brandId) query.set('brand_id', params.brandId);
+  if (params.pendente !== undefined) query.set('pendente', String(params.pendente));
+
+  const res = await fetch(`/api/takeat/nfe-received?${query.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return (data.nfes || []).map((row: any) => ({
+    id: String(row.id),
+    restaurantId: String(row.restaurant_id),
+    brandId: row.brand_id ? String(row.brand_id) : undefined,
+    accessKey: String(row.identification?.access_key || ''),
+    number: row.identification?.number ? String(row.identification.number) : undefined,
+    series: row.identification?.series ? String(row.identification.series) : undefined,
+    issuedAt: String(row.timestamps?.issued_at || row.timestamps?.created_at || new Date().toISOString()),
+    supplierName: String(row.issuer?.name || 'Fornecedor não identificado'),
+    supplierDocument: row.issuer?.document ? String(row.issuer.document) : undefined,
+    totalAmount: Number(row.amounts?.total || 0),
+    situation: row.status?.situation ? String(row.status.situation) : undefined
+  }));
+}
+
+export async function fetchTakeatNfeDetail(params: {
+  restaurantId: string;
+  nfeReceivedId: string;
+}): Promise<TakeatNfeDetailParsed> {
+  const query = new URLSearchParams({ restaurant_id: params.restaurantId });
+  const res = await fetch(`/api/takeat/nfe-received/info/${encodeURIComponent(params.nfeReceivedId)}?${query.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  const { detail } = await res.json();
+  const rawItems = detail?.invoice?.items || [];
+  const lines: TakeatNfeLineParsed[] = rawItems.map((item: any, idx: number) => {
+    const qty = Number(item.commercial?.quantidade_comercial || 1);
+    const unitPrice = item.commercial?.valor_unitario_comercial != null ? Number(item.commercial.valor_unitario_comercial) : undefined;
+    const total = item.amounts?.valor_total_item != null ? Number(item.amounts.valor_total_item) : (unitPrice ? qty * unitPrice : undefined);
+    return {
+      lineNumber: String(item.identification?.numero_item || idx + 1),
+      takeatSku: item.identification?.codigo_produto ? String(item.identification.codigo_produto) : undefined,
+      takeatBarcode: item.commercial?.codigo_barras_comercial ? String(item.commercial.codigo_barras_comercial) : undefined,
+      productName: String(item.identification?.descricao || `Item ${idx + 1}`),
+      unit: normalizeUnit(item.commercial?.unidade_comercial),
+      quantity: qty > 0 ? qty : 1,
+      unitPrice,
+      totalPrice: total
+    };
+  });
+
+  return {
+    id: String(detail.id),
+    restaurantId: String(detail.restaurant_id),
+    brandId: detail.brand_id ? String(detail.brand_id) : undefined,
+    accessKey: String(detail.identification?.access_key || detail.invoice?.identification?.chave_nfe || ''),
+    number: detail.invoice?.identification?.numero || detail.identification?.number || undefined,
+    series: detail.invoice?.identification?.serie || detail.identification?.series || undefined,
+    issuedAt: String(detail.invoice?.identification?.data_emissao || detail.timestamps?.issued_at || new Date().toISOString()),
+    receivedAt: detail.invoice?.identification?.data_entrada_saida ? String(detail.invoice.identification.data_entrada_saida) : undefined,
+    supplierName: String(detail.invoice?.issuer?.nome_emitente || detail.issuer?.name || 'Fornecedor não informado'),
+    supplierDocument: detail.invoice?.issuer?.cnpj_emitente || detail.issuer?.document || undefined,
+    totalAmount: Number(detail.invoice?.totals?.valor_total || detail.amounts?.total || 0),
+    lines
+  };
+}

@@ -66,6 +66,7 @@ import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsin
 import { cancelPurchaseOrderInSupabase, deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, savePurchaseOrderToSupabase, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
+import { TakeatIntegrationSection } from '../components/TakeatIntegrationSection';
 import { useAuth } from '../contexts/AuthContext';
 import { getAppSettings, getUsers } from '../lib/authService';
 import { listActiveSupabaseBuyers, type BuyerOption } from '../lib/supabaseUserAdminService';
@@ -114,7 +115,8 @@ import {
   ShieldCheck,
   Printer,
   Pencil,
-  Save
+  Save,
+  Receipt
 } from 'lucide-react';
 import { Link } from 'wouter';
 
@@ -225,7 +227,7 @@ export default function Home() {
   const currentRequesterName = user?.name?.trim() || user?.email?.trim() || 'usuário não identificado';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
-  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory' | 'issues'>('order');
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory' | 'issues' | 'takeat'>('order');
   const [historyView, setHistoryView] = useState<'prices' | 'orders' | 'quotes'>('prices');
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
@@ -3187,6 +3189,23 @@ export default function Home() {
               </Badge>
             )}
           </button>
+
+          <button
+            onClick={() => setActiveTab('takeat')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
+              activeTab === 'takeat'
+                ? 'border-indigo-600 text-indigo-700 bg-indigo-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            <span>Takeat NF-e</span>
+            {(db.takeatNfeImports || []).filter((imp) => imp.status === 'pending_review' || imp.status === 'regularization_pending').length > 0 && (
+              <Badge className="bg-indigo-600 text-white text-[10px] px-1.5 py-0 h-4">
+                {(db.takeatNfeImports || []).filter((imp) => imp.status === 'pending_review' || imp.status === 'regularization_pending').length}
+              </Badge>
+            )}
+          </button>
         </div>
       </header>
 
@@ -3997,7 +4016,14 @@ export default function Home() {
                           {renderProductEditableCell(
                             p,
                             'name',
-                            p.name,
+                            <div className="flex items-center gap-2">
+                              <span>{p.name}</span>
+                              {p.takeatSku && (
+                                <Badge variant="outline" className="text-[10px] bg-indigo-50 text-indigo-700 border-indigo-200">
+                                  SKU: {p.takeatSku}
+                                </Badge>
+                              )}
+                            </div>,
                             'px-4 font-semibold text-slate-900 text-sm'
                           )}
 
@@ -4368,10 +4394,15 @@ export default function Home() {
                               <div>
                                 <div className="flex flex-wrap items-center gap-2"><p className={`text-xs font-bold ${isCancelled ? 'text-rose-950' : 'text-slate-900'}`}>
                                   {order.weekLabel} <span className="font-normal text-slate-400">({order.orderDate})</span>
-                                </p>{isCancelled ? <Badge variant="outline" className="border-rose-200 bg-rose-50 text-[10px] text-rose-700">Cancelado</Badge> : <Badge variant="outline" className={`text-[10px] ${receiptStatusClass(receiptStatus)}`}>{receiptStatusLabel(receiptStatus)}</Badge>}</div>
+                                </p>{order.source === 'regularization' && <Badge variant="outline" className="border-purple-200 bg-purple-50 text-[10px] text-purple-700">Regularização NF-e</Badge>}{isCancelled ? <Badge variant="outline" className="border-rose-200 bg-rose-50 text-[10px] text-rose-700">Cancelado</Badge> : <Badge variant="outline" className={`text-[10px] ${receiptStatusClass(receiptStatus)}`}>{receiptStatusLabel(receiptStatus)}</Badge>}</div>
                                 <p className="text-[11px] text-slate-500">
-                              {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : order.source === 'operational' ? 'lista dinâmica' : 'compra antiga da semana'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
+                              {order.items.length} item(s) • {order.source === 'manual' ? 'compra manual' : order.source === 'operational' ? 'lista dinâmica' : order.source === 'regularization' ? 'regularização fiscal' : 'compra antiga da semana'} • registrado em {new Date(order.recordedAt).toLocaleDateString('pt-BR')}
                                 </p>
+                                {order.source === 'regularization' && order.regularizationReason && (
+                                  <p className="mt-1 text-[11px] text-purple-800">
+                                    <strong>Justificativa da regularização:</strong> {order.regularizationReason}
+                                  </p>
+                                )}
                                 {isCancelled && <p className="mt-1 text-[11px] text-rose-800"><strong>Motivo:</strong> {order.cancellationReason || 'não informado'}{order.cancelledByName && <> • cancelado por {order.cancelledByName}</>}{order.cancelledAt && <> • {new Date(order.cancelledAt).toLocaleString('pt-BR')}</>}</p>}
                               </div>
                               <div className="flex items-center gap-2">
@@ -4534,6 +4565,19 @@ export default function Home() {
           </div>
         )}
 
+        {/* ======================================================== */}
+        {/* ABA 6: INTEGRAÇÃO TAKEAT / NF-E RECEBIDAS                */}
+        {/* ======================================================== */}
+        {activeTab === 'takeat' && (
+          <TakeatIntegrationSection
+            db={db}
+            onUpdateDb={(newDb) => {
+              setDb(newDb);
+            }}
+            currentUserId={user?.id}
+            currentUserName={user?.name || user?.email}
+          />
+        )}
 
       </main>
 
