@@ -76,6 +76,45 @@ export function matchProductForTakeatLine(
   return contains;
 }
 
+/** Atualiza a quantidade conciliada recalculando o preço unitário pelo total fiscal da linha. */
+export function updateTakeatLineQuantity(
+  line: TakeatNfeImportLine,
+  quantity: number
+): TakeatNfeImportLine {
+  if (!Number.isFinite(quantity) || quantity <= 0) return line;
+  const totalPrice = Number.isFinite(line.totalPrice)
+    ? line.totalPrice
+    : Number.isFinite(line.unitPrice)
+      ? line.quantity * (line.unitPrice as number)
+      : undefined;
+
+  return {
+    ...line,
+    quantity,
+    totalPrice,
+    unitPrice: totalPrice === undefined
+      ? line.unitPrice
+      : totalPrice / quantity
+  };
+}
+
+/** Liga uma linha fiscal a um produto sem substituir sua descrição original. */
+export function linkTakeatLineToProduct(
+  line: TakeatNfeImportLine,
+  product: Product
+): TakeatNfeImportLine {
+  return {
+    ...line,
+    nfeProductName: line.nfeProductName || line.productName,
+    nfeUnit: line.nfeUnit || line.unit,
+    nfeQuantity: line.nfeQuantity ?? line.quantity,
+    nfeUnitPrice: line.nfeUnitPrice ?? line.unitPrice,
+    productId: product.id,
+    productName: product.name,
+    unit: product.unit
+  };
+}
+
 /** Encontra o fornecedor do Kantine por CNPJ ou nome aproximado. */
 export function matchSupplierForTakeatNfe(
   nfe: { supplierName: string; supplierDocument?: string },
@@ -195,7 +234,7 @@ export function buildWeeklyItemsFromTakeatLines(
       productId: product.id,
       productName: product.name,
       category: product.category || 'Geral',
-      unit: product.unit || line.unit,
+      unit: line.unit || product.unit,
       selected: true,
       desiredQuantity: line.quantity,
       requestedQuantity: line.quantity,
@@ -218,7 +257,12 @@ function ensureTakeatProductsForLines(
   const lines = nfe.lines.map((line, index) => {
     const byId = line.productId ? products.find((product) => product.id === line.productId) : undefined;
     const product = byId || matchProductForTakeatLine(line, products);
-    if (product) return { ...line, productId: product.id, productName: product.name, unit: product.unit };
+    if (product) return {
+      ...line,
+      nfeProductName: line.nfeProductName || line.productName,
+      productId: product.id,
+      productName: product.name
+    };
 
     const name = line.productName.trim();
     if (!name) throw new Error(`A linha ${line.lineNumber || index + 1} da NF-e não tem descrição de produto.`);
@@ -246,7 +290,12 @@ function ensureTakeatProductsForLines(
       history: []
     };
     products.push(stockProduct);
-    return { ...line, productId: stockProduct.id, productName: stockProduct.name, unit: stockProduct.unit };
+    return {
+      ...line,
+      nfeProductName: line.nfeProductName || line.productName,
+      productId: stockProduct.id,
+      productName: stockProduct.name
+    };
   });
 
   return {

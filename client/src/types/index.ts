@@ -263,6 +263,12 @@ export interface TakeatNfeImportLine {
   lineNumber: string;
   takeatSku?: string;
   takeatBarcode?: string;
+  /** Descrição original e imutável informada na linha fiscal da NF-e. */
+  nfeProductName?: string;
+  /** Campos originais da NF-e preservados para auditoria após ajustes na conciliação. */
+  nfeUnit?: UnitOfMeasure;
+  nfeQuantity?: number;
+  nfeUnitPrice?: number;
   productName: string;
   unit: UnitOfMeasure;
   quantity: number;

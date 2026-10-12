@@ -4,6 +4,8 @@ import {
   matchSupplierForTakeatNfe,
   resolveOrCreateSupplierFromTakeatNfe,
   buildWeeklyItemsFromTakeatLines,
+  updateTakeatLineQuantity,
+  linkTakeatLineToProduct,
   createRegularizationDraftOrder,
   linkProductToTakeatSku,
   resolveRegularizationBuyer,
@@ -75,6 +77,66 @@ describe('Takeat Integration Rules & Matching', () => {
       sampleProducts
     );
     expect(matched?.id).toBe('prod_2');
+  });
+
+  it('recalculates unit price from the unchanged invoice line total when quantity changes', () => {
+    const line = {
+      lineNumber: '1',
+      productName: 'Farinha de trigo fiscal',
+      unit: 'KG' as const,
+      quantity: 4,
+      unitPrice: 30,
+      totalPrice: 120
+    };
+
+    expect(updateTakeatLineQuantity(line, 5)).toMatchObject({
+      quantity: 5,
+      unitPrice: 24,
+      totalPrice: 120
+    });
+    expect(updateTakeatLineQuantity(line, 0)).toBe(line);
+    expect(updateTakeatLineQuantity({ ...line, totalPrice: 10, unitPrice: 10, quantity: 1 }, 3).unitPrice).toBeCloseTo(10 / 3, 10);
+  });
+
+  it('preserves the NF-e description and fiscal total when a different catalog product is linked', () => {
+    const linked = linkTakeatLineToProduct({
+      lineNumber: '2',
+      productName: 'Descrição fiscal original',
+      unit: 'UN',
+      quantity: 2,
+      unitPrice: 7.5,
+      totalPrice: 15
+    }, sampleProducts[1]);
+
+    expect(linked).toMatchObject({
+      nfeProductName: 'Descrição fiscal original',
+      productId: 'prod_2',
+      productName: 'FARINHA DE TRIGO T55',
+      unit: 'KG',
+      quantity: 2,
+      totalPrice: 15
+    });
+  });
+
+  it('uses the manually reconciled unit, quantity and recalculated price in purchase items', () => {
+    const items = buildWeeklyItemsFromTakeatLines([{
+      lineNumber: '3',
+      nfeProductName: 'Produto descrito na nota',
+      productName: sampleProducts[1].name,
+      productId: sampleProducts[1].id,
+      unit: 'UN',
+      quantity: 5,
+      unitPrice: 24,
+      totalPrice: 120
+    }], sampleProducts, 'sup_2');
+
+    expect(items[0]).toMatchObject({
+      productId: 'prod_2',
+      unit: 'UN',
+      desiredQuantity: 5,
+      requestedQuantity: 5,
+      currentPrice: 24
+    });
   });
 
   it('matches supplier by name similarity', () => {

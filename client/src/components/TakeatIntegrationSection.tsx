@@ -26,7 +26,9 @@ import {
   resolveOrCreateSupplierFromTakeatNfe,
   createRegularizationDraftOrder,
   resolveRegularizationBuyer,
-  linkProductToTakeatSku
+  linkProductToTakeatSku,
+  linkTakeatLineToProduct,
+  updateTakeatLineQuantity
 } from '../lib/takeatIntegration';
 import { saveDatabase, confirmPurchaseReceipt, deletePurchaseOrder, getPurchaseOrderLineIds } from '../lib/storage';
 import { deletePurchaseOrderFromSupabase } from '../lib/cloudDatabase';
@@ -81,12 +83,15 @@ export function TakeatIntegrationSection({
   const [activeImportRecord, setActiveImportRecord] = useState<TakeatNfeImportRecord | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [sideBySideLines, setSideBySideLines] = useState<TakeatNfeImportLine[]>([]);
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
+  const [productSearchByLine, setProductSearchByLine] = useState<Record<string, string>>({});
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>('');
   const [supplierSearch, setSupplierSearch] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const [resolutionMode, setResolutionMode] = useState<'validate_receipt' | 'create_regularization'>('validate_receipt');
   const [deleteRegularizationTarget, setDeleteRegularizationTarget] = useState<{ nfe: TakeatNfeImportRecord; order: PurchaseOrderRecord } | null>(null);
   const [deletingRegularization, setDeletingRegularization] = useState(false);
+  const [savingConciliation, setSavingConciliation] = useState(false);
 
   // Dados para regularização
   const [regularizationReasonCode, setRegularizationReasonCode] = useState<string>('ceo_purchase');
@@ -111,6 +116,86 @@ export function TakeatIntegrationSection({
       return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
     } catch {
       return dateStr;
+    }
+  };
+
+  const applyConciliationLines = (lines: TakeatNfeImportLine[]) => {
+    setSideBySideLines(lines);
+    setActiveImportRecord((record) => record
+      ? { ...record, supplierId: selectedSupplierId || undefined, lines }
+      : record);
+  };
+
+  const updateLineProduct = (index: number, productId: string) => {
+    const line = sideBySideLines[index];
+    if (!line) return;
+    const product = db.products.find((candidate) => candidate.id === productId);
+    const updatedLines = sideBySideLines.map((candidate, candidateIndex) => {
+      if (candidateIndex !== index) return candidate;
+      if (!product) {
+        return {
+          ...candidate,
+          nfeProductName: candidate.nfeProductName || candidate.productName,
+          productId: undefined,
+          productName: candidate.nfeProductName || candidate.productName
+        };
+      }
+      return linkTakeatLineToProduct(candidate, product);
+    });
+    applyConciliationLines(updatedLines);
+  };
+
+  const updateLineQuantity = (index: number, rawValue: string) => {
+    const line = sideBySideLines[index];
+    if (!line) return;
+    const normalized = rawValue.trim().replace(',', '.');
+    if (!normalized || /\.$/.test(normalized)) return;
+    const quantity = Number(normalized);
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
+    applyConciliationLines(sideBySideLines.map((candidate, candidateIndex) =>
+      candidateIndex === index ? updateTakeatLineQuantity(candidate, quantity) : candidate));
+  };
+
+  const handleSaveConciliation = () => {
+    if (!activeNfe) return;
+    setSavingConciliation(true);
+    try {
+      const record: TakeatNfeImportRecord = {
+        ...(activeImportRecord || {
+          id: `takeat_nfe_${activeNfe.id}_${Date.now()}`,
+          takeatNfeId: String(activeNfe.id),
+          restaurantId: String(activeNfe.restaurantId),
+          accessKey: String(activeNfe.accessKey),
+          number: activeNfe.number,
+          series: activeNfe.series,
+          issuedAt: activeNfe.issuedAt,
+          receivedAt: activeNfe.receivedAt,
+          supplierName: activeNfe.supplierName,
+          supplierDocument: activeNfe.supplierDocument,
+          totalAmount: activeNfe.totalAmount,
+          status: 'pending_review' as const,
+          importedAt: new Date().toISOString(),
+          importedBy: currentUserId,
+          detailsFetchedAt: new Date().toISOString()
+        }),
+        supplierId: selectedSupplierId || undefined,
+        lines: sideBySideLines
+      };
+      const updatedDb: AppDatabase = {
+        ...db,
+        takeatNfeImports: [
+          ...(db.takeatNfeImports || []).filter((item) => item.accessKey !== record.accessKey),
+          record
+        ]
+      };
+      saveDatabase(updatedDb);
+      onUpdateDb(updatedDb);
+      setActiveImportRecord(record);
+      toast.success('Conciliação e ajustes manuais da NF-e foram salvos.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a conciliação.');
+    } finally {
+      setSavingConciliation(false);
     }
   };
 
@@ -235,7 +320,15 @@ export function TakeatIntegrationSection({
       );
     setActiveNfe(detail);
     setActiveImportRecord(record);
-    setSideBySideLines(record.lines);
+    setSideBySideLines(record.lines.map((line) => ({
+      ...line,
+      nfeProductName: line.nfeProductName || line.productName,
+      nfeUnit: line.nfeUnit || line.unit,
+      nfeQuantity: line.nfeQuantity ?? line.quantity,
+      nfeUnitPrice: line.nfeUnitPrice ?? line.unitPrice
+    })));
+    setQuantityDrafts({});
+    setProductSearchByLine({});
     setSelectedSupplierId(matchedSupplier?.id || '');
     setSupplierSearch('');
     setSelectedOrderId('');
@@ -270,12 +363,18 @@ export function TakeatIntegrationSection({
         const product = matchProductForTakeatLine(line, db.products);
         return {
           ...line,
+          nfeProductName: line.productName,
+          nfeUnit: line.unit,
+          nfeQuantity: line.quantity,
+          nfeUnitPrice: line.unitPrice,
           productId: product?.id,
           productName: product?.name || line.productName,
           unit: product?.unit || line.unit
         };
       });
       setSideBySideLines(preparedLines);
+      setQuantityDrafts({});
+      setProductSearchByLine({});
 
       // Verificar se há pedido correspondente aberto
       const candidateOrders = db.purchaseOrders.filter((o) =>
@@ -340,9 +439,8 @@ export function TakeatIntegrationSection({
     // Atualiza a linha na conciliação atual
     const product = updatedDb.products.find((p) => p.id === skuSelectedProductId);
     if (product) {
-      setSideBySideLines((prev) =>
-        prev.map((l) => (l.lineNumber === skuLineTarget.lineNumber ? { ...l, productId: product.id, productName: product.name, unit: product.unit } : l))
-      );
+      applyConciliationLines(sideBySideLines.map((line) =>
+        line.lineNumber === skuLineTarget.lineNumber ? linkTakeatLineToProduct(line, product) : line));
     }
 
     setSkuModalOpen(false);
@@ -379,7 +477,7 @@ export function TakeatIntegrationSection({
         purchaseOrderItemId: orderLineIds[index],
         productId: orderItem.productId,
         productName: orderItem.productName,
-        unit: orderItem.unit,
+        unit: matchedLine?.unit || orderItem.unit,
         quantityOrdered: orderItem.quantityBought,
         quantityReceived: qtyReceived,
         orderedUnitPrice: orderItem.pricePaid,
@@ -1022,47 +1120,126 @@ export function TakeatIntegrationSection({
                 <span className="text-xs text-gray-500">{sideBySideLines.length} item(ns) na nota</span>
               </div>
 
-              <div className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+              <div className="divide-y divide-gray-100 max-h-[26rem] overflow-y-auto">
                 {sideBySideLines.map((line, idx) => {
                   const hasMatch = Boolean(line.productId);
+                  const lineKey = `${line.lineNumber}:${idx}`;
+                  const rawQuantity = quantityDrafts[lineKey] ?? String(line.quantity).replace('.', ',');
+                  const search = (productSearchByLine[lineKey] || '').trim().toLocaleLowerCase('pt-BR');
+                  const visibleProducts = [...db.products]
+                    .filter((product) => product.id === line.productId || !search || product.name.toLocaleLowerCase('pt-BR').includes(search))
+                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+                  const fiscalQuantity = line.nfeQuantity ?? line.quantity;
+                  const fiscalUnit = line.nfeUnit || line.unit;
+                  const fiscalUnitPrice = line.nfeUnitPrice ?? line.unitPrice;
+                  const fiscalTotal = line.totalPrice ?? ((line.nfeQuantity ?? line.quantity) * (line.nfeUnitPrice ?? line.unitPrice ?? 0));
+
                   return (
-                    <div key={idx} className="p-3 text-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3 hover:bg-gray-50">
-                      <div className="flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-gray-800">{line.productName}</span>
+                    <div key={lineKey} className="grid grid-cols-1 xl:grid-cols-[minmax(12rem,1fr)_minmax(15rem,1.2fr)_6rem_7rem_8rem] items-start gap-3 p-3 text-xs hover:bg-gray-50">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="text-[10px]">NF-e • linha {line.lineNumber}</Badge>
                           {line.takeatSku && <Badge variant="outline" className="text-[10px]">SKU: {line.takeatSku}</Badge>}
                           {line.takeatBarcode && <Badge variant="outline" className="text-[10px] font-mono">{line.takeatBarcode}</Badge>}
                         </div>
+                        <p className="font-semibold leading-snug text-gray-800">{line.nfeProductName || line.productName}</p>
                         <p className="text-[11px] text-gray-500">
-                          Qtd na Nota: <strong>{line.quantity} {line.unit}</strong> | Unitário: {formatCurrency(line.unitPrice)} | Total: {formatCurrency(line.totalPrice)}
+                          Original: {fiscalQuantity} {fiscalUnit} • {formatCurrency(fiscalUnitPrice)} / {fiscalUnit} • Total fiscal: <strong>{formatCurrency(fiscalTotal)}</strong>
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {hasMatch ? (
-                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 gap-1 text-[11px]">
-                            <CheckCircle2 className="w-3 h-3" /> De-para identificado
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 gap-1 text-[11px]">
-                            <AlertTriangle className="w-3 h-3" /> Sem vínculo exato
-                          </Badge>
-                        )}
-
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs gap-1"
-                          onClick={() => {
-                            setSkuLineTarget(line);
-                            setSkuSelectedProductId(line.productId || '');
-                            setSkuModalOpen(true);
-                          }}
+                      <div className="min-w-0 space-y-1">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Produto no catálogo Kantine</label>
+                        <Input
+                          type="search"
+                          className="h-8 bg-white text-xs"
+                          value={productSearchByLine[lineKey] ?? ''}
+                          onChange={(event) => setProductSearchByLine((previous) => ({ ...previous, [lineKey]: event.target.value }))}
+                          placeholder="Pesquisar produto por nome..."
+                          aria-label={`Pesquisar produto para a linha ${line.lineNumber}`}
+                        />
+                        <select
+                          className="h-8 w-full rounded-md border border-gray-300 bg-white px-2 text-xs"
+                          value={line.productId || ''}
+                          onChange={(event) => updateLineProduct(idx, event.target.value)}
+                          aria-label={`Produto conciliado para a linha ${line.lineNumber}`}
                         >
-                          <Link2 className="w-3.5 h-3.5" />
-                          {hasMatch ? 'Alterar SKU' : 'Vincular SKU'}
-                        </Button>
+                          <option value="">— Sem vínculo: selecione um produto —</option>
+                          {visibleProducts.map((product) => (
+                            <option key={product.id} value={product.id}>{product.name} ({product.unit})</option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-2">
+                          {hasMatch ? (
+                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 gap-1 text-[10px]">
+                              <CheckCircle2 className="w-3 h-3" /> Vinculado
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 gap-1 text-[10px]">
+                              <AlertTriangle className="w-3 h-3" /> Escolha um produto
+                            </Badge>
+                          )}
+                          {line.takeatSku && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-1.5 text-[10px]"
+                              onClick={() => {
+                                setSkuLineTarget(line);
+                                setSkuSelectedProductId(line.productId || '');
+                                setSkuModalOpen(true);
+                              }}
+                            >
+                              <Link2 className="mr-1 h-3 w-3" /> Salvar de-para SKU
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Qtd.</label>
+                        <Input
+                          type="text"
+                          inputMode="decimal"
+                          className="h-8 bg-white px-2 text-right text-xs"
+                          value={rawQuantity}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setQuantityDrafts((previous) => ({ ...previous, [lineKey]: value }));
+                            if (/^\d+(?:[,.]\d+)?$/.test(value)) updateLineQuantity(idx, value);
+                          }}
+                          onBlur={() => {
+                            updateLineQuantity(idx, rawQuantity);
+                            setQuantityDrafts((previous) => {
+                              const next = { ...previous };
+                              delete next[lineKey];
+                              return next;
+                            });
+                          }}
+                          aria-label={`Quantidade conciliada da linha ${line.lineNumber}`}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Unidade</label>
+                        <select
+                          className="h-8 w-full rounded-md border border-gray-300 bg-white px-2 text-xs"
+                          value={line.unit}
+                          onChange={(event) => applyConciliationLines(sideBySideLines.map((candidate, candidateIndex) =>
+                            candidateIndex === idx ? { ...candidate, unit: event.target.value as UnitOfMeasure } : candidate))}
+                          aria-label={`Unidade conciliada da linha ${line.lineNumber}`}
+                        >
+                          {(['UN', 'CX', 'KG', 'PCT', 'LT', 'L', 'ML', 'FD', 'LATA', 'MÇ'] as UnitOfMeasure[]).map((unit) => (
+                            <option key={unit} value={unit}>{unit}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1 text-right">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Preço recalculado</span>
+                        <p className="pt-1 font-semibold text-gray-800">{formatCurrency(line.unitPrice)} <span className="font-normal text-gray-500">/ {line.unit}</span></p>
+                        <p className="text-[11px] text-gray-600">Total fiscal preservado: {formatCurrency(fiscalTotal)}</p>
                       </div>
                     </div>
                   );
@@ -1074,6 +1251,13 @@ export function TakeatIntegrationSection({
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setActiveNfe(null)}>
               Fechar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleSaveConciliation}
+              disabled={savingConciliation}
+            >
+              {savingConciliation ? 'Salvando...' : 'Salvar conciliação'}
             </Button>
             {resolutionMode === 'validate_receipt' ? (
               <Button
