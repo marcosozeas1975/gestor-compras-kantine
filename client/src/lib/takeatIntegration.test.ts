@@ -86,6 +86,36 @@ describe('Takeat Integration Rules & Matching', () => {
     expect(matched?.id).toBe('sup_1');
   });
 
+  it('reuses a previously confirmed supplier mapping by CNPJ before comparing names', () => {
+    const matched = matchSupplierForTakeatNfe(
+      { supplierName: 'Razão social diferente da nota', supplierDocument: '12.345.678/0001-90' },
+      sampleSuppliers,
+      [{
+        id: 'prior_nfe',
+        takeatNfeId: '100',
+        restaurantId: '40695',
+        accessKey: 'prior_key',
+        issuedAt: '2026-10-08T00:00:00Z',
+        supplierName: 'Nome fiscal anterior',
+        supplierDocument: '12345678000190',
+        supplierId: 'sup_2',
+        totalAmount: 10,
+        status: 'posted',
+        importedAt: '2026-10-08T00:00:00Z',
+        lines: []
+      }]
+    );
+    expect(matched?.id).toBe('sup_2');
+  });
+
+  it('does not guess a supplier when name matching yields multiple candidates', () => {
+    const matched = matchSupplierForTakeatNfe(
+      { supplierName: 'Riberfoods Atacado' },
+      [...sampleSuppliers, { id: 'sup_3', name: 'Riberfoods Comercial de Alimentos' }]
+    );
+    expect(matched).toBeUndefined();
+  });
+
   it('keeps the responsible buyer name but only links the authenticated user when names match', () => {
     expect(resolveRegularizationBuyer('  CEO Kantine  ', 'user_1', 'CEO Kantine')).toEqual({
       buyerName: 'CEO Kantine',

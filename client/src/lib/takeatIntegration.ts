@@ -79,23 +79,38 @@ export function matchProductForTakeatLine(
 /** Encontra o fornecedor do Kantine por CNPJ ou nome aproximado. */
 export function matchSupplierForTakeatNfe(
   nfe: { supplierName: string; supplierDocument?: string },
-  suppliers: Supplier[]
+  suppliers: Supplier[],
+  previousImports: TakeatNfeImportRecord[] = []
 ): Supplier | undefined {
   const targetName = normalizeTextForMatching(nfe.supplierName);
+  const targetDocument = (nfe.supplierDocument || '').replace(/\D/g, '');
+  const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]));
+
+  // Reutiliza o de-para de CNPJ já confirmado em uma NF-e anterior.
+  if (targetDocument) {
+    const supplierIds = new Set(previousImports
+      .filter((entry) => (entry.supplierDocument || '').replace(/\D/g, '') === targetDocument)
+      .map((entry) => entry.supplierId)
+      .filter((id): id is string => Boolean(id && supplierById.has(id))));
+    if (supplierIds.size === 1) return supplierById.get(Array.from(supplierIds)[0]);
+  }
+
   if (!targetName) return undefined;
 
-  const exact = suppliers.find((s) => normalizeTextForMatching(s.name) === targetName);
-  if (exact) return exact;
+  const exact = suppliers.filter((supplier) => normalizeTextForMatching(supplier.name) === targetName);
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return undefined;
 
   const targetTokens = targetName
     .split(' ')
-    .filter((token) => token.length >= 4 && !['ltda', 'distr', 'distribuidora', 'comercial', 'alimentos', 'produtos'].includes(token));
-
-  return suppliers.find((supplier) => {
+    .filter((token) => token.length >= 4 && !['ltda', 'eireli', 'me', 'epp', 'distr', 'distribuidora', 'comercial', 'alimentos', 'produtos', 'importacao', 'importadora'].includes(token));
+  const candidates = suppliers.filter((supplier) => {
     const norm = normalizeTextForMatching(supplier.name);
     if (norm.length >= 4 && (targetName.includes(norm) || norm.includes(targetName))) return true;
-    return targetTokens.some((token) => norm.includes(token));
+    return targetTokens.some((token) => norm.split(' ').includes(token));
   });
+  // Nunca escolhe o primeiro fornecedor ao acaso quando há nomes semelhantes.
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 /** Converte linhas validadas de uma NF-e em itens do formato de compra Kantine. */

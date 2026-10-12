@@ -27,7 +27,8 @@ import {
   resolveRegularizationBuyer,
   linkProductToTakeatSku
 } from '../lib/takeatIntegration';
-import { saveDatabase, confirmPurchaseReceipt } from '../lib/storage';
+import { saveDatabase, confirmPurchaseReceipt, deletePurchaseOrder } from '../lib/storage';
+import { deletePurchaseOrderFromSupabase } from '../lib/cloudDatabase';
 import { toast } from 'sonner';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,9 @@ import {
   Clock,
   Sparkles,
   Receipt,
-  ShoppingCart
+  ShoppingCart,
+  Search,
+  Trash2
 } from 'lucide-react';
 
 interface TakeatIntegrationSectionProps {
@@ -78,8 +81,11 @@ export function TakeatIntegrationSection({
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [sideBySideLines, setSideBySideLines] = useState<TakeatNfeImportLine[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>('');
+  const [supplierSearch, setSupplierSearch] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const [resolutionMode, setResolutionMode] = useState<'validate_receipt' | 'create_regularization'>('validate_receipt');
+  const [deleteRegularizationTarget, setDeleteRegularizationTarget] = useState<{ nfe: TakeatNfeImportRecord; order: PurchaseOrderRecord } | null>(null);
+  const [deletingRegularization, setDeletingRegularization] = useState(false);
 
   // Dados para regularização
   const [regularizationReasonCode, setRegularizationReasonCode] = useState<string>('ceo_purchase');
@@ -179,10 +185,18 @@ export function TakeatIntegrationSection({
     return db.purchaseOrders.filter((order) => {
       const isSameSupplier = order.supplierId === selectedSupplierId;
       const isNotCancelled = order.orderStatus !== 'cancelled';
+      const isRegularPurchase = order.source !== 'regularization';
       const isPendingOrPartial = order.receiptStatus === 'pending' || order.receiptStatus === 'partially_received';
-      return isSameSupplier && isNotCancelled && isPendingOrPartial;
+      return isSameSupplier && isNotCancelled && isRegularPurchase && isPendingOrPartial;
     });
   }, [db.purchaseOrders, selectedSupplierId]);
+
+  const sortedFilteredSuppliers = useMemo(() => {
+    const search = supplierSearch.trim().toLocaleLowerCase('pt-BR');
+    return [...db.suppliers]
+      .filter((supplier) => supplier.id === selectedSupplierId || !search || supplier.name.toLocaleLowerCase('pt-BR').includes(search))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+  }, [db.suppliers, selectedSupplierId, supplierSearch]);
 
   // Abre a conciliação lado a lado de uma NF-e
   const handleOpenConciliation = async (nfeItem: TakeatNfeListItem) => {
@@ -197,9 +211,11 @@ export function TakeatIntegrationSection({
       // Descobrir fornecedor correspondente
       const matchedSupplier = matchSupplierForTakeatNfe(
         { supplierName: detail.supplierName, supplierDocument: detail.supplierDocument },
-        db.suppliers
+        db.suppliers,
+        db.takeatNfeImports || []
       );
       setSelectedSupplierId(matchedSupplier?.id || '');
+      setSupplierSearch('');
 
       // Mapear cada linha com de-para automático
       const preparedLines: TakeatNfeImportLine[] = detail.lines.map((line) => {
@@ -217,6 +233,7 @@ export function TakeatIntegrationSection({
       const candidateOrders = db.purchaseOrders.filter((o) =>
         o.supplierId === matchedSupplier?.id &&
         o.orderStatus !== 'cancelled' &&
+        o.source !== 'regularization' &&
         (o.receiptStatus === 'pending' || o.receiptStatus === 'partially_received')
       );
       if (candidateOrders.length === 1) {
@@ -416,6 +433,55 @@ export function TakeatIntegrationSection({
     toast.success(`Pedido espelho de regularização criado (${purchaseOrder.id}). Aguardando confirmação no Estoque.`);
   };
 
+  const handleDeleteRegularizationOrder = async () => {
+    if (!deleteRegularizationTarget) return;
+    const { nfe, order } = deleteRegularizationTarget;
+    if (order.orderStatus === 'cancelled') {
+      toast.error('Pedido cancelado é preservado para auditoria e não pode ser excluído por aqui.');
+      return;
+    }
+    if ((db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === order.id)) {
+      toast.error('Este pedido já tem recebimento registrado. Não pode ser excluído para preservar o estoque e a rastreabilidade.');
+      return;
+    }
+    const result = deletePurchaseOrder(db, order.id);
+    if (!result.purchaseOrder || result.blockedByCancellation || result.blockedByReceipt) {
+      toast.error('Não foi possível excluir este pedido de regularização.');
+      return;
+    }
+
+    setDeletingRegularization(true);
+    try {
+      // A ação é explícita e só exclui o pedido sem recebimentos. A NF permanece
+      // auditável, volta à fila e pode ser conciliada com o pedido correto.
+      await deletePurchaseOrderFromSupabase(order.id);
+      const reopenedNfe: TakeatNfeImportRecord = {
+        ...nfe,
+        status: 'pending_review',
+        resolutionType: undefined,
+        purchaseOrderId: undefined,
+        supplierId: undefined,
+        regularizationReasonCode: undefined,
+        regularizationReason: undefined,
+        buyerId: undefined,
+        buyerName: undefined
+      };
+      const updatedDb: AppDatabase = {
+        ...result.db,
+        takeatNfeImports: (result.db.takeatNfeImports || []).map((entry) => entry.id === nfe.id ? reopenedNfe : entry)
+      };
+      saveDatabase(updatedDb);
+      onUpdateDb(updatedDb);
+      setDeleteRegularizationTarget(null);
+      toast.success('Pedido espelho excluído. A NF-e voltou para Aguardando Conciliação.');
+    } catch (error) {
+      console.error('[Takeat] Erro ao excluir pedido espelho:', error);
+      toast.error('Não foi possível excluir o pedido no Supabase. Nenhuma alteração local foi aplicada.');
+    } finally {
+      setDeletingRegularization(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho da Integração */}
@@ -549,6 +615,14 @@ export function TakeatIntegrationSection({
                 const existingImport = (db.takeatNfeImports || []).find((imp) => imp.accessKey === nfe.accessKey);
                 const isPosted = existingImport?.status === 'posted';
                 const isRegularized = existingImport?.status === 'regularization_pending' || existingImport?.status === 'regularized';
+                const linkedOrder = existingImport?.purchaseOrderId
+                  ? db.purchaseOrders.find((order) => order.id === existingImport.purchaseOrderId)
+                  : undefined;
+                const linkedOrderHasReceipt = Boolean(linkedOrder && (db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === linkedOrder.id));
+                const canDeleteRegularization = Boolean(
+                  isRegularized && linkedOrder?.source === 'regularization' &&
+                  linkedOrder.orderStatus !== 'cancelled' && !linkedOrderHasReceipt
+                );
 
                 if (statusFilter === 'pending' && (isPosted || isRegularized)) return null;
                 if (statusFilter === 'resolved' && !isPosted && !isRegularized) return null;
@@ -589,6 +663,18 @@ export function TakeatIntegrationSection({
                         <FileCheck2 className="w-4 h-4" />
                         {isPosted || isRegularized ? 'Ver Conciliação' : 'Conciliar / Validar'}
                       </Button>
+                      {canDeleteRegularization && existingImport && linkedOrder && (
+                        <Button
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          className="gap-1.5 text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
+                          onClick={() => setDeleteRegularizationTarget({ nfe: existingImport, order: linkedOrder })}
+                          title="Excluir o pedido espelho e devolver a NF-e à conciliação"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Excluir pedido
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
@@ -617,16 +703,33 @@ export function TakeatIntegrationSection({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-semibold text-gray-700 block mb-1">Fornecedor no Gestor Kantine</label>
+                  <div className="relative mb-2">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      value={supplierSearch}
+                      onChange={(event) => setSupplierSearch(event.target.value)}
+                      placeholder="Pesquisar fornecedor..."
+                      className="pl-9 text-sm bg-white"
+                    />
+                  </div>
                   <select
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
                     value={selectedSupplierId}
-                    onChange={(e) => setSelectedSupplierId(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedSupplierId(e.target.value);
+                      setSelectedOrderId('');
+                    }}
                   >
                     <option value="">-- Selecione o Fornecedor --</option>
-                    {db.suppliers.map((s) => (
+                    {sortedFilteredSuppliers.map((s) => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    {selectedSupplierId
+                      ? 'Fornecedor sugerido automaticamente pela NF-e; confirme ou altere se necessário. Lista em ordem alfabética.'
+                      : 'Não foi possível identificar automaticamente com segurança. Pesquise e selecione o fornecedor correto.'}
+                  </p>
                 </div>
 
                 <div>
@@ -840,6 +943,32 @@ export function TakeatIntegrationSection({
             <Button variant="outline" size="sm" onClick={() => setSkuModalOpen(false)}>Cancelar</Button>
             <Button size="sm" className="bg-blue-600 text-white" onClick={handleSaveSkuLink} disabled={!skuSelectedProductId}>
               Salvar Vínculo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(deleteRegularizationTarget)} onOpenChange={(open) => !open && !deletingRegularization && setDeleteRegularizationTarget(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-rose-900">
+              <Trash2 className="w-4 h-4" /> Excluir pedido espelho de regularização?
+            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-600">
+              {deleteRegularizationTarget && (
+                <span>
+                  Pedido <strong>{deleteRegularizationTarget.order.id}</strong> • NF-e <strong>{deleteRegularizationTarget.nfe.number || deleteRegularizationTarget.nfe.takeatNfeId}</strong> • {deleteRegularizationTarget.nfe.supplierName}
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+            O pedido e os históricos associados a ele serão removidos. A NF-e e suas linhas serão preservadas e voltarão para <strong>Aguardando Conciliação</strong>, para que você possa refazer o vínculo correto. Pedidos com recebimento são protegidos e não podem ser excluídos.
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" size="sm" disabled={deletingRegularization} onClick={() => setDeleteRegularizationTarget(null)}>Manter pedido</Button>
+            <Button type="button" size="sm" disabled={deletingRegularization} onClick={handleDeleteRegularizationOrder} className="gap-1.5 bg-rose-700 text-white hover:bg-rose-800">
+              <Trash2 className="w-3.5 h-3.5" /> {deletingRegularization ? 'Excluindo...' : 'Excluir e reabrir NF-e'}
             </Button>
           </DialogFooter>
         </DialogContent>
