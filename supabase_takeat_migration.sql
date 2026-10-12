@@ -9,6 +9,13 @@
 -- ------------------------------------------------------------
 -- 1) De-para do catálogo Kantine x código/SKU Takeat
 -- ------------------------------------------------------------
+alter table public.suppliers
+  add column if not exists tax_document text;
+
+create index if not exists suppliers_tax_document_digits_idx
+  on public.suppliers ((regexp_replace(coalesce(tax_document, ''), '[^0-9]', '', 'g')))
+  where tax_document is not null;
+
 alter table public.products
   add column if not exists takeat_sku text;
 alter table public.products

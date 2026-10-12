@@ -86,6 +86,12 @@ export function matchSupplierForTakeatNfe(
   const targetDocument = (nfe.supplierDocument || '').replace(/\D/g, '');
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]));
 
+  if (targetDocument) {
+    const byDocument = suppliers.filter((supplier) => (supplier.taxDocument || '').replace(/\D/g, '') === targetDocument);
+    if (byDocument.length === 1) return byDocument[0];
+    if (byDocument.length > 1) return undefined;
+  }
+
   // Reutiliza o de-para de CNPJ já confirmado em uma NF-e anterior.
   if (targetDocument) {
     const supplierIds = new Set(previousImports
@@ -93,6 +99,12 @@ export function matchSupplierForTakeatNfe(
       .map((entry) => entry.supplierId)
       .filter((id): id is string => Boolean(id && supplierById.has(id))));
     if (supplierIds.size === 1) return supplierById.get(Array.from(supplierIds)[0]);
+
+    // Com documento fiscal disponível, só aceitamos nome exatamente igual;
+    // similaridade textual não é suficiente para vincular uma NF a um CNPJ.
+    const exactName = suppliers.filter((supplier) => normalizeTextForMatching(supplier.name) === targetName);
+    if (exactName.length === 1 && (!exactName[0].taxDocument || exactName[0].taxDocument.replace(/\D/g, '') === targetDocument)) return exactName[0];
+    return undefined;
   }
 
   if (!targetName) return undefined;
@@ -111,6 +123,56 @@ export function matchSupplierForTakeatNfe(
   });
   // Nunca escolhe o primeiro fornecedor ao acaso quando há nomes semelhantes.
   return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+/**
+ * Retorna o fornecedor correspondente ou prepara um novo cadastro mínimo com
+ * razão social e CNPJ/CPF fiscal extraídos da NF-e. Sem documento fiscal não
+ * cria registro automaticamente, para evitar duplicatas por nome aproximado.
+ */
+export function resolveOrCreateSupplierFromTakeatNfe(
+  nfe: { supplierName: string; supplierDocument?: string },
+  suppliers: Supplier[],
+  previousImports: TakeatNfeImportRecord[] = []
+): { supplier: Supplier; created: boolean; updated: boolean } {
+  const matched = matchSupplierForTakeatNfe(nfe, suppliers, previousImports);
+  if (matched) {
+    const document = nfe.supplierDocument?.trim() || '';
+    const updated = Boolean(document && !matched.taxDocument);
+    return {
+      supplier: updated ? { ...matched, taxDocument: document } : matched,
+      created: false,
+      updated
+    };
+  }
+
+  const name = nfe.supplierName.trim();
+  const document = nfe.supplierDocument?.trim() || '';
+  const digits = document.replace(/\D/g, '');
+  if (!name || !digits || (digits.length !== 11 && digits.length !== 14)) {
+    throw new Error('Não foi possível identificar o fornecedor com segurança. Confira a razão social e o CNPJ/CPF da NF-e.');
+  }
+
+  const sameDocument = suppliers.filter((supplier) => (supplier.taxDocument || '').replace(/\D/g, '') === digits);
+  if (sameDocument.length === 1) {
+    const supplier = sameDocument[0];
+    return {
+      supplier: supplier.name === name ? supplier : { ...supplier, name },
+      created: false,
+      updated: supplier.name !== name
+    };
+  }
+  if (sameDocument.length > 1) throw new Error('Há mais de um fornecedor cadastrado com este CNPJ/CPF. Corrija os duplicados antes de continuar.');
+
+  return {
+    supplier: {
+      id: `sup_takeat_${digits}`,
+      name,
+      taxDocument: document
+    },
+    created: true,
+    updated: false
+  };
 }
 
 /** Converte linhas validadas de uma NF-e em itens do formato de compra Kantine. */

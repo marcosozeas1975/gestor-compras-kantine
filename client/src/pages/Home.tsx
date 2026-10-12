@@ -123,6 +123,7 @@ import { Link } from 'wouter';
 const SUPPLIER_CSV_COLUMNS = [
   { key: 'id', label: 'ID' },
   { key: 'name', label: 'Fornecedor' },
+  { key: 'taxDocument', label: 'CNPJ / CPF' },
   { key: 'contactName', label: 'Contato' },
   { key: 'email', label: 'E-mail' },
   { key: 'phone', label: 'WhatsApp / Telefone' },
@@ -460,6 +461,7 @@ export default function Home() {
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
   const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
   const [newSupplierName, setNewSupplierName] = useState('');
+  const [newSupplierTaxDocument, setNewSupplierTaxDocument] = useState('');
   const [newSupplierContact, setNewSupplierContact] = useState('');
   const [newSupplierEmail, setNewSupplierEmail] = useState('');
   const [newSupplierPhone, setNewSupplierPhone] = useState('');
@@ -679,6 +681,7 @@ export default function Home() {
     if (!query) return db.suppliers;
     return db.suppliers.filter((supplier) => [
       supplier.name,
+      supplier.taxDocument,
       supplier.contactName,
       supplier.email,
       supplier.phone,
@@ -2257,6 +2260,7 @@ export default function Home() {
   const openSupplierModal = (supplier?: Supplier) => {
     setEditingSupplierId(supplier?.id || null);
     setNewSupplierName(supplier?.name || '');
+    setNewSupplierTaxDocument(supplier?.taxDocument || '');
     setNewSupplierContact(supplier?.contactName || '');
     setNewSupplierEmail(supplier?.email || '');
     setNewSupplierPhone(supplier?.phone || '');
@@ -2578,6 +2582,7 @@ export default function Home() {
     const supplierFields = {
       name: newSupplierName.trim(),
       contactName: newSupplierContact.trim() || undefined,
+      taxDocument: newSupplierTaxDocument.trim() || undefined,
       email: newSupplierEmail.trim() || undefined,
       phone: newSupplierPhone.trim() || undefined,
       paymentCondition: newSupplierPaymentCondition.trim() || undefined,
@@ -2599,6 +2604,7 @@ export default function Home() {
     saveDatabase(newDb);
     setDb(newDb);
     setNewSupplierName('');
+    setNewSupplierTaxDocument('');
     setNewSupplierContact('');
     setNewSupplierEmail('');
     setNewSupplierPhone('');
@@ -2640,6 +2646,7 @@ export default function Home() {
       const aliases: Record<SupplierCsvKey, string[]> = {
         id: ['id', 'codigo', 'identificador'],
         name: ['fornecedor', 'nome', 'nomefornecedor', 'nomeempresa', 'empresa'],
+        taxDocument: ['cnpj', 'cpf', 'cnpjcpf', 'documentofiscal', 'documento'],
         contactName: ['contato', 'nomecontato', 'vendedor', 'nomevendedor'],
         email: ['email', 'correioeletronico'],
         phone: ['whatsapptelefone', 'whatsapp', 'telefone', 'fone', 'celular'],
@@ -2680,6 +2687,7 @@ export default function Home() {
         const supplier: Supplier = {
           id: existingIndex >= 0 ? suppliers[existingIndex].id : importedId || `sup_import_${Date.now()}_${rowIndex}`,
           name,
+          taxDocument: getValue('taxDocument') || undefined,
           contactName: getValue('contactName') || undefined,
           email: getValue('email') || undefined,
           phone: getValue('phone') || undefined,
@@ -4185,10 +4193,11 @@ export default function Home() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="max-h-[70vh] overflow-auto">
-                    <table className="w-full min-w-[1120px] text-xs text-left">
+                    <table className="w-full min-w-[1280px] text-xs text-left">
                       <thead className="sticky top-0 z-30 bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 shadow-sm">
                         <tr>
                         <th className="px-4 py-3 min-w-[220px]">Fornecedor</th>
+                        <th className="px-3 py-3 min-w-[170px]">CNPJ / CPF</th>
                         <th className="px-3 py-3 min-w-[150px]">Contato</th>
                         <th className="px-3 py-3 min-w-[145px]">WhatsApp / Telefone</th>
                         <th className="px-3 py-3 min-w-[210px]">E-mail</th>
@@ -4202,6 +4211,7 @@ export default function Home() {
                       {filteredSuppliers.map((supplier) => (
                         <tr key={supplier.id} className="group hover:bg-slate-50/80 transition-colors">
                           {renderSupplierEditableCell(supplier, 'name', '!px-4 font-semibold text-slate-900')}
+                          {renderSupplierEditableCell(supplier, 'taxDocument', 'font-mono')}
                           {renderSupplierEditableCell(supplier, 'contactName')}
                           {renderSupplierEditableCell(supplier, 'phone', 'font-mono')}
                           {renderSupplierEditableCell(supplier, 'email')}
@@ -5417,6 +5427,18 @@ export default function Home() {
                 placeholder="Ex: Distribuidora Sol Nascente"
                 value={newSupplierName}
                 onChange={(e) => setNewSupplierName(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">CNPJ / CPF</label>
+              <Input
+                type="text"
+                inputMode="numeric"
+                placeholder="Documento fiscal usado para identificar o fornecedor nas NF-e"
+                value={newSupplierTaxDocument}
+                onChange={(e) => setNewSupplierTaxDocument(e.target.value)}
                 className="h-9 text-xs"
               />
             </div>

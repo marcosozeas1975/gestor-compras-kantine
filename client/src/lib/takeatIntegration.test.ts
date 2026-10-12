@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   matchProductForTakeatLine,
   matchSupplierForTakeatNfe,
+  resolveOrCreateSupplierFromTakeatNfe,
   buildWeeklyItemsFromTakeatLines,
   createRegularizationDraftOrder,
   linkProductToTakeatSku,
@@ -114,6 +115,59 @@ describe('Takeat Integration Rules & Matching', () => {
       [...sampleSuppliers, { id: 'sup_3', name: 'Riberfoods Comercial de Alimentos' }]
     );
     expect(matched).toBeUndefined();
+  });
+
+  it('matches the registered tax document before names', () => {
+    const suppliers = [
+      { id: 'sup_fiscal', name: 'Razão Social Oficial', taxDocument: '12.345.678/0001-90' },
+      { id: 'sup_name', name: 'Fornecedor que parece igual' }
+    ];
+    const matched = matchSupplierForTakeatNfe(
+      { supplierName: 'Fornecedor que parece igual', supplierDocument: '12345678000190' },
+      suppliers
+    );
+    expect(matched?.id).toBe('sup_fiscal');
+  });
+
+  it('creates a supplier from the invoice name and CNPJ when there is no safe match', () => {
+    const resolved = resolveOrCreateSupplierFromTakeatNfe(
+      { supplierName: 'Nova Distribuidora Ltda', supplierDocument: '12.345.678/0001-90' },
+      sampleSuppliers
+    );
+    expect(resolved.created).toBe(true);
+    expect(resolved.supplier.name).toBe('Nova Distribuidora Ltda');
+    expect(resolved.supplier.taxDocument).toBe('12.345.678/0001-90');
+    expect(resolved.supplier.id).toBe('sup_takeat_12345678000190');
+  });
+
+  it('backfills a matched supplier tax document and never fuzzy-matches when a conflicting document is present', () => {
+    const backfilled = resolveOrCreateSupplierFromTakeatNfe(
+      { supplierName: sampleSuppliers[0].name, supplierDocument: '12.345.678/0001-90' },
+      sampleSuppliers
+    );
+    expect(backfilled.created).toBe(false);
+    expect(backfilled.updated).toBe(true);
+    expect(backfilled.supplier.id).toBe('sup_1');
+    expect(backfilled.supplier.taxDocument).toBe('12.345.678/0001-90');
+
+    const differentTaxDocument = resolveOrCreateSupplierFromTakeatNfe(
+      { supplierName: 'Riberfoods Comercial Ltda', supplierDocument: '99.999.999/0001-99' },
+      sampleSuppliers
+    );
+    expect(differentTaxDocument.created).toBe(true);
+    expect(differentTaxDocument.supplier.id).not.toBe('sup_1');
+    const conflict = matchSupplierForTakeatNfe(
+      { supplierName: 'Riberfoods Comercial Ltda', supplierDocument: '99.999.999/0001-99' },
+      sampleSuppliers.map((supplier) => ({ ...supplier, taxDocument: '11.111.111/0001-11' }))
+    );
+    expect(conflict).toBeUndefined();
+  });
+
+  it('requires a valid fiscal document before creating a new supplier automatically', () => {
+    expect(() => resolveOrCreateSupplierFromTakeatNfe(
+      { supplierName: 'Fornecedor sem CNPJ' },
+      []
+    )).toThrow(/CNPJ\/CPF/);
   });
 
   it('keeps the responsible buyer name but only links the authenticated user when names match', () => {

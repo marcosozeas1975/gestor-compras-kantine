@@ -23,6 +23,7 @@ import {
   REGULARIZATION_REASONS,
   matchProductForTakeatLine,
   matchSupplierForTakeatNfe,
+  resolveOrCreateSupplierFromTakeatNfe,
   createRegularizationDraftOrder,
   resolveRegularizationBuyer,
   linkProductToTakeatSku
@@ -197,6 +198,53 @@ export function TakeatIntegrationSection({
       .filter((supplier) => supplier.id === selectedSupplierId || !search || supplier.name.toLocaleLowerCase('pt-BR').includes(search))
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
   }, [db.suppliers, selectedSupplierId, supplierSearch]);
+
+  const savedRegularizationImports = useMemo(() =>
+    [...(db.takeatNfeImports || [])]
+      .filter((record) => record.status === 'regularization_pending' || record.status === 'regularized')
+      .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)),
+    [db.takeatNfeImports]
+  );
+
+  const savedPendingImportsNotLoadedFromTakeat = useMemo(() => {
+    const loadedKeys = new Set(remoteNfes.map((nfe) => nfe.accessKey));
+    return [...(db.takeatNfeImports || [])]
+      .filter((record) => record.status === 'pending_review' && !loadedKeys.has(record.accessKey))
+      .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+  }, [db.takeatNfeImports, remoteNfes]);
+
+  const handleOpenSavedNfe = (record: TakeatNfeImportRecord) => {
+    const detail: TakeatNfeDetailParsed = {
+      id: record.takeatNfeId,
+      restaurantId: record.restaurantId,
+      accessKey: record.accessKey,
+      number: record.number,
+      series: record.series,
+      issuedAt: record.issuedAt,
+      receivedAt: record.receivedAt,
+      supplierName: record.supplierName,
+      supplierDocument: record.supplierDocument,
+      totalAmount: record.totalAmount,
+      lines: record.lines
+    };
+    const matchedSupplier = db.suppliers.find((supplier) => supplier.id === record.supplierId)
+      || matchSupplierForTakeatNfe(
+        { supplierName: record.supplierName, supplierDocument: record.supplierDocument },
+        db.suppliers,
+        db.takeatNfeImports || []
+      );
+    setActiveNfe(detail);
+    setActiveImportRecord(record);
+    setSideBySideLines(record.lines);
+    setSelectedSupplierId(matchedSupplier?.id || '');
+    setSupplierSearch('');
+    setSelectedOrderId('');
+    setResolutionMode('create_regularization');
+    setRegularizationReasonCode(record.regularizationReasonCode || 'ceo_purchase');
+    setRegularizationReasonText(record.regularizationReason || 'Compra feita pela CEO');
+    setRegularizationBuyerName(record.buyerName || currentUserName || '');
+    setRegularizationBuyerId(record.buyerId || currentUserId || '');
+  };
 
   // Abre a conciliação lado a lado de uma NF-e
   const handleOpenConciliation = async (nfeItem: TakeatNfeListItem) => {
@@ -396,6 +444,53 @@ export function TakeatIntegrationSection({
     const finalReason = regularizationReasonText.trim() || reasonObj?.label || 'Regularização de compra';
     const buyer = resolveRegularizationBuyer(regularizationBuyerName, currentUserId, currentUserName);
 
+    let baseDb = db;
+    let supplierId = selectedSupplierId || activeImportRecord?.supplierId || '';
+    let supplierCreated = false;
+    let supplierUpdated = false;
+    if (supplierId && !db.suppliers.some((supplier) => supplier.id === supplierId)) supplierId = '';
+    if (supplierId && activeNfe.supplierDocument) {
+      const selectedSupplier = db.suppliers.find((supplier) => supplier.id === supplierId)!;
+      const invoiceDocument = activeNfe.supplierDocument.replace(/\D/g, '');
+      const registeredDocument = (selectedSupplier.taxDocument || '').replace(/\D/g, '');
+      if (registeredDocument && registeredDocument !== invoiceDocument) {
+        toast.error(`O documento fiscal da NF-e diverge do cadastro de "${selectedSupplier.name}". Corrija o CNPJ/CPF ou selecione outro fornecedor antes de continuar.`);
+        return;
+      }
+      if (!registeredDocument) {
+        supplierUpdated = true;
+        baseDb = {
+          ...db,
+          suppliers: db.suppliers.map((supplier) => supplier.id === supplierId
+            ? { ...supplier, taxDocument: activeNfe.supplierDocument }
+            : supplier)
+        };
+      }
+    }
+    if (!supplierId) {
+      try {
+        const resolution = resolveOrCreateSupplierFromTakeatNfe(
+          { supplierName: activeNfe.supplierName, supplierDocument: activeNfe.supplierDocument },
+          db.suppliers,
+          db.takeatNfeImports || []
+        );
+        supplierId = resolution.supplier.id;
+        supplierCreated = resolution.created;
+        supplierUpdated = resolution.updated;
+        if (resolution.created) {
+          baseDb = { ...db, suppliers: [...db.suppliers, resolution.supplier] };
+        } else if (resolution.updated) {
+          baseDb = {
+            ...db,
+            suppliers: db.suppliers.map((supplier) => supplier.id === resolution.supplier.id ? resolution.supplier : supplier)
+          };
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Não foi possível cadastrar ou identificar o fornecedor da NF-e.');
+        return;
+      }
+    }
+
     const importRecord: TakeatNfeImportRecord = activeImportRecord || {
       id: `takeat_nfe_${activeNfe.id}_${Date.now()}`,
       takeatNfeId: String(activeNfe.id),
@@ -407,7 +502,7 @@ export function TakeatIntegrationSection({
       receivedAt: activeNfe.receivedAt,
       supplierName: activeNfe.supplierName,
       supplierDocument: activeNfe.supplierDocument,
-      supplierId: selectedSupplierId || undefined,
+      supplierId: supplierId || undefined,
       totalAmount: activeNfe.totalAmount,
       status: 'pending_review',
       lines: sideBySideLines,
@@ -415,11 +510,11 @@ export function TakeatIntegrationSection({
       importedBy: currentUserId
     };
 
-    const { db: dbWithOrder, purchaseOrder } = createRegularizationDraftOrder(db, {
+    const { db: dbWithOrder, purchaseOrder } = createRegularizationDraftOrder(baseDb, {
       nfe: {
         ...importRecord,
         lines: sideBySideLines,
-        supplierId: selectedSupplierId || importRecord.supplierId
+        supplierId: supplierId || importRecord.supplierId
       },
       buyerId: buyer.buyerId,
       buyerName: buyer.buyerName,
@@ -430,7 +525,7 @@ export function TakeatIntegrationSection({
     saveDatabase(dbWithOrder);
     onUpdateDb(dbWithOrder);
     setActiveNfe(null);
-    toast.success(`Pedido espelho de regularização criado (${purchaseOrder.id}). Aguardando confirmação no Estoque.`);
+    toast.success(`${supplierCreated ? 'Fornecedor cadastrado automaticamente a partir da NF-e. ' : supplierUpdated ? 'Documento fiscal do fornecedor atualizado a partir da NF-e. ' : ''}Pedido espelho de regularização criado (${purchaseOrder.id}) para ${dbWithOrder.suppliers.find((supplier) => supplier.id === supplierId)?.name || activeNfe.supplierName}. Aguardando confirmação no Estoque.`);
   };
 
   const handleDeleteRegularizationOrder = async () => {
@@ -577,6 +672,80 @@ export function TakeatIntegrationSection({
           </div>
         </CardContent>
       </Card>
+
+      {/* Pedidos espelho salvos localmente: a Takeat pode deixar de listá-los como pendentes. */}
+      <Card className="border-purple-200 bg-purple-50/40 shadow-xs">
+        <CardHeader className="pb-3 border-b border-purple-100">
+          <CardTitle className="text-base text-purple-950">Pedidos espelho de regularização ({savedRegularizationImports.length})</CardTitle>
+          <CardDescription className="text-xs text-purple-800">
+            Esta lista permanente vem do Gestor e permanece visível mesmo quando a NF-e deixa de aparecer entre as pendências da Takeat. O pedido pode ser excluído enquanto não houver recebimento registrado.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {savedRegularizationImports.length === 0 ? (
+            <p className="px-4 py-5 text-sm text-slate-500">Não há pedidos espelho de regularização pendentes.</p>
+          ) : (
+            <div className="divide-y divide-purple-100">
+              {savedRegularizationImports.map((record) => {
+                const linkedOrder = record.purchaseOrderId
+                  ? db.purchaseOrders.find((order) => order.id === record.purchaseOrderId)
+                  : undefined;
+                const hasReceipt = Boolean(linkedOrder && (db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === linkedOrder.id));
+                const deletable = Boolean(linkedOrder && linkedOrder.source === 'regularization' && linkedOrder.orderStatus !== 'cancelled' && !hasReceipt);
+                const supplierName = db.suppliers.find((supplier) => supplier.id === record.supplierId)?.name || record.supplierName;
+                return (
+                  <div key={record.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-900">NF-e {record.number || record.takeatNfeId}</span>
+                        <Badge className="border-purple-200 bg-purple-100 text-[10px] text-purple-800">Regularização</Badge>
+                        {linkedOrder && <Badge variant="outline" className="text-[10px]">Pedido {linkedOrder.id}</Badge>}
+                        {linkedOrder && <Badge variant="outline" className="text-[10px]">{linkedOrder.receiptStatus === 'received' ? 'Recebido' : linkedOrder.receiptStatus === 'partially_received' ? 'Parcialmente recebido' : linkedOrder.receiptStatus === 'pending' ? 'Aguardando recebimento' : 'Sem rastreamento de recebimento'}</Badge>}
+                      </div>
+                      <p className="text-xs font-medium text-slate-700">{supplierName}</p>
+                      <p className="text-[11px] text-slate-500">
+                        Emissão: {formatDate(record.issuedAt)} • {record.lines.length} item(ns) • Total NF: {formatCurrency(record.totalAmount)}
+                        {record.supplierDocument ? ` • CNPJ/CPF: ${record.supplierDocument}` : ''}
+                      </p>
+                      <p className="text-[11px] text-slate-500">Motivo: {record.regularizationReason || 'Não informado'} • Comprador: {record.buyerName || 'Não informado'}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {deletable && linkedOrder && (
+                        <Button size="sm" type="button" variant="outline" className="gap-1.5 border-rose-200 text-xs text-rose-700 hover:bg-rose-50" onClick={() => setDeleteRegularizationTarget({ nfe: record, order: linkedOrder })}>
+                          <Trash2 className="h-3.5 w-3.5" /> Excluir pedido
+                        </Button>
+                      )}
+                      {!deletable && <Badge variant="outline" className="text-[10px]">{hasReceipt ? 'Recebimento já registrado' : 'Somente consulta'}</Badge>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {savedPendingImportsNotLoadedFromTakeat.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50/30 shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-amber-950">NF-e salvas aguardando conciliação ({savedPendingImportsNotLoadedFromTakeat.length})</CardTitle>
+            <CardDescription className="text-xs text-amber-800">Inclui notas guardadas no Gestor que não vieram na última consulta da Takeat.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 pt-0">
+            {savedPendingImportsNotLoadedFromTakeat.map((record) => (
+              <div key={record.id} className="flex flex-col gap-2 rounded-lg border border-amber-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-slate-800">NF-e {record.number || record.takeatNfeId} • {record.supplierName}</p>
+                  <p className="text-[11px] text-slate-500">{formatDate(record.issuedAt)} • {formatCurrency(record.totalAmount)} • {record.lines.length} item(ns)</p>
+                </div>
+                <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => handleOpenSavedNfe(record)}>
+                  <FileCheck2 className="h-3.5 w-3.5" /> Retomar conciliação
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Lista de NF-e consultadas e conciliações */}
       <Card className="shadow-xs border-gray-200">
@@ -728,7 +897,9 @@ export function TakeatIntegrationSection({
                   <p className="mt-1 text-[11px] text-gray-500">
                     {selectedSupplierId
                       ? 'Fornecedor sugerido automaticamente pela NF-e; confirme ou altere se necessário. Lista em ordem alfabética.'
-                      : 'Não foi possível identificar automaticamente com segurança. Pesquise e selecione o fornecedor correto.'}
+                      : resolutionMode === 'create_regularization' && activeNfe?.supplierDocument
+                        ? `Fornecedor ausente do cadastro. Ao gerar a regularização, será criado com a razão social e o CNPJ/CPF ${activeNfe.supplierDocument} da NF-e.`
+                        : 'Não foi possível identificar automaticamente com segurança. Para validar um pedido existente, pesquise e selecione o fornecedor correto; para criar cadastro automático, a NF-e precisa trazer CNPJ/CPF.'}
                   </p>
                 </div>
 

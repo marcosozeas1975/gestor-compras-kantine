@@ -3,6 +3,8 @@ export type UnitOfMeasure = 'UN' | 'CX' | 'KG' | 'PCT' | 'LT' | 'L' | 'ML' | 'FD
 export interface Supplier {
   id: string;
   name: string;
+  /** CNPJ/CPF fiscal usado para reconhecer automaticamente o emissor de NF-e Takeat. */
+  taxDocument?: string;
   contactName?: string;
   email?: string;
   /** Telefone/WhatsApp sem exigir código do país. */

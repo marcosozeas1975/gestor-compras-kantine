@@ -224,6 +224,7 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
   );
   const normalizeSupplier = (supplier: Supplier): Supplier => ({
     ...supplier,
+    taxDocument: supplier.taxDocument?.trim() || undefined,
     contactName: supplier.contactName?.trim() || undefined,
     email: supplier.email?.trim() || undefined,
     phone: supplier.phone?.trim() || undefined,

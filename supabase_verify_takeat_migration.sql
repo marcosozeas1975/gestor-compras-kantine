@@ -12,6 +12,8 @@ select
 from information_schema.columns
 where table_schema = 'public'
   and (
+    (table_name = 'suppliers' and column_name = 'tax_document')
+    or
     (table_name = 'products' and column_name in ('takeat_sku', 'takeat_barcode'))
     or (table_name = 'purchase_orders' and column_name in ('source', 'takeat_nfe_import_id', 'regularization_reason_code', 'regularization_reason'))
     or (table_name = 'takeat_nfe_imports')

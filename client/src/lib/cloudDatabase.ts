@@ -137,6 +137,21 @@ async function upsertProductRowsCompat(
   }
 }
 
+async function upsertSupplierRowsCompat(
+  client: SupabaseClient,
+  rows: Record<string, unknown>[]
+): Promise<void> {
+  try {
+    await upsertInBatches(client, 'suppliers', rows);
+  } catch (error) {
+    const message = normalizeError(error).message.toLowerCase();
+    if (!message.includes('tax_document')) throw error;
+    // Compatibilidade durante a aplicação da migração fiscal; os demais dados
+    // do fornecedor continuam sincronizando, sem perder o cadastro local.
+    await upsertInBatches(client, 'suppliers', rows.map(({ tax_document: _taxDocument, ...legacyRow }) => legacyRow));
+  }
+}
+
 async function upsertInventoryMovementRowsCompat(
   client: SupabaseClient,
   rows: Record<string, unknown>[]
@@ -642,6 +657,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
     const supplier: Supplier = {
       id: String(row.id),
       name: String(row.name || ''),
+      taxDocument: row.tax_document ? String(row.tax_document) : undefined,
       contactName: row.contact_name ? String(row.contact_name) : undefined,
       email: row.email ? String(row.email) : undefined,
       phone: row.phone ? String(row.phone) : undefined,
@@ -1023,9 +1039,10 @@ export async function saveDatabaseToSupabase(
     ...database.suppliers.map((supplier) => ({ supplier, archivedAt: null })),
     ...(database.archivedSuppliers || []).map((supplier) => ({ supplier, archivedAt: new Date().toISOString() }))
   ];
-  await upsertInBatches(client, 'suppliers', suppliers.map(({ supplier, archivedAt }) => ({
+  await upsertSupplierRowsCompat(client, suppliers.map(({ supplier, archivedAt }) => ({
     id: supplier.id,
     name: supplier.name,
+    tax_document: supplier.taxDocument || null,
     contact_name: supplier.contactName || null,
     email: supplier.email || null,
     phone: supplier.phone || null,

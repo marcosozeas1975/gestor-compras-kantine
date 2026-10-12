@@ -72,6 +72,7 @@ on conflict (id) do nothing;
 create table if not exists public.suppliers (
   id text primary key default (gen_random_uuid()::text),
   name text not null,
+  tax_document text,
   contact_name text,
   email text,
   phone text,
@@ -87,6 +88,9 @@ create table if not exists public.suppliers (
 
 create index if not exists suppliers_name_lower_idx
   on public.suppliers (lower(name));
+create index if not exists suppliers_tax_document_digits_idx
+  on public.suppliers ((regexp_replace(coalesce(tax_document, ''), '[^0-9]', '', 'g')))
+  where tax_document is not null;
 
 create table if not exists public.products (
   id text primary key default (gen_random_uuid()::text),
