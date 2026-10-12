@@ -24,6 +24,7 @@ import {
   matchProductForTakeatLine,
   matchSupplierForTakeatNfe,
   createRegularizationDraftOrder,
+  resolveRegularizationBuyer,
   linkProductToTakeatSku
 } from '../lib/takeatIntegration';
 import { saveDatabase, confirmPurchaseReceipt } from '../lib/storage';
@@ -369,9 +370,14 @@ export function TakeatIntegrationSection({
       toast.error('O motivo da regularização é obrigatório.');
       return;
     }
+    if (!regularizationBuyerName.trim()) {
+      toast.error('Informe o comprador responsável pela compra antes de criar o pedido.');
+      return;
+    }
 
     const reasonObj = REGULARIZATION_REASONS.find((r) => r.code === regularizationReasonCode);
     const finalReason = regularizationReasonText.trim() || reasonObj?.label || 'Regularização de compra';
+    const buyer = resolveRegularizationBuyer(regularizationBuyerName, currentUserId, currentUserName);
 
     const importRecord: TakeatNfeImportRecord = activeImportRecord || {
       id: `takeat_nfe_${activeNfe.id}_${Date.now()}`,
@@ -398,8 +404,8 @@ export function TakeatIntegrationSection({
         lines: sideBySideLines,
         supplierId: selectedSupplierId || importRecord.supplierId
       },
-      buyerId: regularizationBuyerId || currentUserId,
-      buyerName: regularizationBuyerName || currentUserName || 'Responsável não informado',
+      buyerId: buyer.buyerId,
+      buyerName: buyer.buyerName,
       regularizationReasonCode,
       regularizationReason: finalReason
     });

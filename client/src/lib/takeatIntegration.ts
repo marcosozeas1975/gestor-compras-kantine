@@ -26,6 +26,26 @@ export function normalizeTextForMatching(text?: string): string {
     .trim();
 }
 
+/**
+ * Preserva o nome digitado para auditoria. Só associa buyerId quando o nome
+ * informado corresponde ao usuário autenticado; texto livre não prova identidade.
+ */
+export function resolveRegularizationBuyer(
+  buyerName: string,
+  currentUserId?: string,
+  currentUserName?: string
+): { buyerName: string; buyerId?: string } {
+  const normalizedName = buyerName.trim();
+  const isCurrentUser = Boolean(
+    currentUserId && normalizedName &&
+    normalizeTextForMatching(normalizedName) === normalizeTextForMatching(currentUserName)
+  );
+  return {
+    buyerName: normalizedName,
+    buyerId: isCurrentUser ? currentUserId : undefined
+  };
+}
+
 /** Encontra o produto do catálogo Kantine por SKU Takeat, código de barras ou similaridade de nome. */
 export function matchProductForTakeatLine(
   line: { takeatSku?: string; takeatBarcode?: string; productName: string },

@@ -5,6 +5,7 @@ import {
   buildWeeklyItemsFromTakeatLines,
   createRegularizationDraftOrder,
   linkProductToTakeatSku,
+  resolveRegularizationBuyer,
   REGULARIZATION_REASONS
 } from './takeatIntegration';
 import { AppDatabase, Product, Supplier, TakeatNfeImportRecord } from '../types';
@@ -83,6 +84,18 @@ describe('Takeat Integration Rules & Matching', () => {
       sampleSuppliers
     );
     expect(matched?.id).toBe('sup_1');
+  });
+
+  it('keeps the responsible buyer name but only links the authenticated user when names match', () => {
+    expect(resolveRegularizationBuyer('  CEO Kantine  ', 'user_1', 'CEO Kantine')).toEqual({
+      buyerName: 'CEO Kantine',
+      buyerId: 'user_1'
+    });
+    expect(resolveRegularizationBuyer('Comprador diferente', 'user_1', 'CEO Kantine')).toEqual({
+      buyerName: 'Comprador diferente',
+      buyerId: undefined
+    });
+    expect(resolveRegularizationBuyer('   ', 'user_1', 'CEO Kantine').buyerName).toBe('');
   });
 
   it('links Takeat SKU to a Kantine product in database', () => {
