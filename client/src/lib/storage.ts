@@ -103,6 +103,31 @@ export const DEFAULT_CATEGORIES = [
   'Embalagens'
 ];
 
+/** Colapsa linhas repetidas do mesmo produto sem descartar vínculos ou histórico. */
+function deduplicateProductsById(products: Product[]): Product[] {
+  const byId = new Map<string, Product>();
+  for (const product of products) {
+    const existing = byId.get(product.id);
+    if (!existing) {
+      byId.set(product.id, product);
+      continue;
+    }
+    const historyById = new Map<string, PurchaseHistoryEntry>();
+    [...existing.history, ...product.history].forEach((entry) => historyById.set(entry.id, entry));
+    byId.set(product.id, {
+      ...product,
+      ...existing,
+      supplierIds: Array.from(new Set([...existing.supplierIds, ...product.supplierIds])),
+      defaultSupplierId: existing.defaultSupplierId || product.defaultSupplierId,
+      takeatSku: existing.takeatSku || product.takeatSku,
+      takeatBarcode: existing.takeatBarcode || product.takeatBarcode,
+      parentProductId: existing.parentProductId || product.parentProductId,
+      history: Array.from(historyById.values())
+    });
+  }
+  return Array.from(byId.values());
+}
+
 export const INITIAL_SUPPLIERS: Supplier[] = [
   { id: 'sup_1', name: 'Distribuidora Ceasa Sul' },
   { id: 'sup_2', name: 'Atacadão da Limpeza' },
@@ -203,7 +228,7 @@ export const INITIAL_PRODUCTS: Product[] = [
 ];
 
 export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
-  const products = (input.products || IMPORTED_MASTER_PRODUCTS).map((product) => ({
+  const products = deduplicateProductsById((input.products || IMPORTED_MASTER_PRODUCTS).map((product) => ({
     ...product,
     itemType: product.itemType === 'subproduct' ? 'subproduct' as const : 'product' as const,
     parentProductId: product.parentProductId?.trim() || undefined,
@@ -212,7 +237,7 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     takeatBarcode: product.takeatBarcode?.trim() || undefined,
     supplierIds: product.supplierIds || (product.defaultSupplierId ? [product.defaultSupplierId] : []),
     history: (product.history || []).map((entry) => ({ ...entry }))
-  }));
+  })));
   const supplierProductLinks = input.supplierProductLinks || products.flatMap((product) =>
     product.supplierIds.map((supplierId) => ({
       id: `link_${product.id}_${supplierId}`,
@@ -1174,7 +1199,7 @@ export function generateManagerCatalog(products: Product[]): WeeklyOrderExport {
     generatedBy: 'admin',
     orderDate: dateStr,
     title: `Checklist de Compras - ${dateStr}`,
-    items: products.filter((p) => !p.inventoryOnly).map((p) => {
+    items: deduplicateProductsById(products).filter((p) => !p.inventoryOnly).map((p) => {
       const last = getLastPurchase(p);
       return {
         productId: p.id,

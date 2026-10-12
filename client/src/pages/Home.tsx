@@ -2815,7 +2815,11 @@ export default function Home() {
       toast.error('Atribua ao menos um fornecedor antes de aprovar.');
       return;
     }
-    const productId = `prod_${Date.now()}`;
+    const existingProductIds = new Set(db.products.map((product) => product.id));
+    let productId = '';
+    do {
+      productId = `prod_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    } while (existingProductIds.has(productId));
     const product: Product = {
       id: productId,
       name: reviewName.trim(),
@@ -2831,12 +2835,12 @@ export default function Home() {
       linkedAt: new Date().toISOString(),
       source: 'manual'
     }));
-    const newDb: AppDatabase = {
+    const newDb = normalizeDatabase({
       ...db,
       products: [product, ...db.products],
       pendingProductSuggestions: db.pendingProductSuggestions.filter((item) => item.id !== reviewSuggestion.id),
       supplierProductLinks: [...db.supplierProductLinks, ...links]
-    };
+    });
     saveDatabase(newDb);
     setDb(newDb);
     setReviewSuggestion(null);

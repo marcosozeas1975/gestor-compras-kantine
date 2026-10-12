@@ -120,6 +120,22 @@ describe('controle de estoque', () => {
     expect(normalized.products[1]).toMatchObject({ itemType: 'subproduct', parentProductId: 'parent_product' });
   });
 
+  it('deduplica produtos pelo ID sem descartar fornecedores nem histórico', () => {
+    const duplicate = {
+      ...product,
+      name: 'Nome alternativo do mesmo registro',
+      supplierIds: ['sup_outro_fornecedor'],
+      history: [{ id: 'hist_duplicate', date: '2026-10-01', weekLabel: 'Semana 40', quantityBought: 2, pricePaid: 5 }]
+    };
+    const normalized = normalizeDatabase({ products: [product, duplicate] });
+
+    expect(normalized.products).toHaveLength(1);
+    expect(normalized.products[0].id).toBe(product.id);
+    expect(normalized.products[0].supplierIds).toEqual([product.supplierIds[0], 'sup_outro_fornecedor']);
+    expect(normalized.products[0].history.map((entry) => entry.id)).toContain('hist_duplicate');
+    expect(generateManagerCatalog([product, duplicate]).items.map((item) => item.productId)).toEqual([product.id]);
+  });
+
   it('não inclui itens exclusivos do estoque na demanda de compras', () => {
     const normalized = normalizeDatabase({ products: [{ ...product, inventoryOnly: true }, { ...product, id: 'purchase_product', name: 'Produto comprável' }] });
     expect(generateManagerCatalog(normalized.products).items.map((item) => item.productId)).toEqual(['purchase_product']);
