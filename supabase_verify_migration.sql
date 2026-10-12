@@ -52,17 +52,35 @@ from public.purchase_receipts
 group by purchase_order_id
 having count(*) > 1;
 
--- Conferências que excedem a quantidade comprada por item devem retornar zero.
-select r.purchase_order_id, i.product_id,
-       sum(i.quantity_received) as total_received,
-       max(oi.quantity_bought) as quantity_bought
+-- Conferências que excedem a quantidade comprada por produto devem retornar zero.
+-- As quantidades compradas são somadas por produto para respeitar linhas duplicadas.
+with received_by_product as (
+  select r.purchase_order_id, i.product_id, sum(i.quantity_received) as total_received
+  from public.purchase_receipts r
+  join public.purchase_receipt_items i on i.receipt_id = r.id
+  group by r.purchase_order_id, i.product_id
+), ordered_by_product as (
+  select purchase_order_id, product_id, sum(quantity_bought) as quantity_bought
+  from public.purchase_order_items
+  group by purchase_order_id, product_id
+)
+select received.purchase_order_id, received.product_id,
+       received.total_received, ordered.quantity_bought
+from received_by_product received
+join ordered_by_product ordered
+  on ordered.purchase_order_id = received.purchase_order_id
+ and ordered.product_id = received.product_id
+where received.total_received > ordered.quantity_bought;
+
+-- Vínculos a linhas de pedido de outro pedido/produto devem retornar zero.
+select r.purchase_order_id, ri.id as receipt_item_id,
+       ri.purchase_order_item_id, ri.product_id as receipt_product_id,
+       oi.purchase_order_id as linked_order_id, oi.product_id as linked_product_id
 from public.purchase_receipts r
-join public.purchase_receipt_items i on i.receipt_id = r.id
-join public.purchase_order_items oi
-  on oi.purchase_order_id = r.purchase_order_id
- and oi.product_id = i.product_id
-group by r.purchase_order_id, i.product_id
-having sum(i.quantity_received) > max(oi.quantity_bought);
+join public.purchase_receipt_items ri on ri.receipt_id = r.id
+join public.purchase_order_items oi on oi.id = ri.purchase_order_item_id
+where ri.purchase_order_item_id is not null
+  and (oi.purchase_order_id <> r.purchase_order_id or oi.product_id <> ri.product_id);
 
 -- Referências órfãs — todas devem retornar zero.
 select 'links_without_product' as check_name, count(*) as total

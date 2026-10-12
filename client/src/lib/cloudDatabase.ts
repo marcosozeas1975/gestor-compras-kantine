@@ -346,7 +346,7 @@ export function buildPurchaseOrderCloudRow(
 export function buildPurchaseOrderItemCloudRows(order: PurchaseOrderRecord): Record<string, unknown>[] {
   const itemIds = buildStableChildIds(order.id, order.items.map((item) => item.productId));
   return order.items.map((item, index) => ({
-    id: itemIds[index],
+    id: item.lineId || itemIds[index],
     purchase_order_id: order.id,
     product_id: item.productId,
     product_name_snapshot: item.productName,
@@ -741,6 +741,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
   purchaseItemRows.forEach((row) => {
     const items = purchaseItemsByOrder.get(String(row.purchase_order_id)) || [];
     items.push({
+      lineId: String(row.id),
       productId: String(row.product_id),
       productName: String(row.product_name_snapshot || ''),
       unit: asUnit(row.unit),
@@ -782,6 +783,7 @@ export async function loadDatabaseFromSupabase(): Promise<Partial<AppDatabase> |
   (purchaseReceiptItemRows || []).forEach((row) => {
     const items = receiptItemsByReceipt.get(String(row.receipt_id)) || [];
     items.push({
+      purchaseOrderItemId: row.purchase_order_item_id ? String(row.purchase_order_item_id) : undefined,
       productId: String(row.product_id),
       productName: String(row.product_name_snapshot || ''),
       unit: asUnit(row.unit),
@@ -1125,6 +1127,7 @@ export async function saveDatabaseToSupabase(
   const receiptItemRows = (database.purchaseReceipts || []).flatMap((receipt) => receipt.items.map((item, index) => ({
     id: `${receipt.id}_${item.productId}_${index}`,
     receipt_id: receipt.id,
+    purchase_order_item_id: item.purchaseOrderItemId || null,
     product_id: item.productId,
     product_name_snapshot: item.productName,
     unit: item.unit,

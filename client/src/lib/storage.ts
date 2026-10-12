@@ -51,16 +51,66 @@ function getReceivedQuantities(receipts: PurchaseReceiptRecord[]): Map<string, n
   return quantities;
 }
 
+export function getPurchaseOrderLineIds(order: { id: string; items: Array<{ productId: string; lineId?: string }> }): string[] {
+  const occurrences = new Map<string, number>();
+  const usedIds = new Set<string>();
+  return order.items.map((item, index) => {
+    const base = `${order.id}_${item.productId}`;
+    const occurrence = occurrences.get(base) || 0;
+    occurrences.set(base, occurrence + 1);
+    const proposed = item.lineId || (occurrence === 0 ? base : `${base}_${occurrence}`);
+    const lineId = usedIds.has(proposed) ? `${proposed}_dup_${index}` : proposed;
+    usedIds.add(lineId);
+    return lineId;
+  });
+}
+
+/** Quantidade recebida por linha; recibos legados sem ID de linha são distribuídos em ordem. */
+export function getPurchaseOrderLineReceivedQuantities(
+  db: AppDatabase,
+  order: PurchaseOrderRecord
+): Map<string, number> {
+  const lineIds = getPurchaseOrderLineIds(order);
+  const receivedByLine = new Map<string, number>();
+  const legacyByProduct = new Map<string, number>();
+  (db.purchaseReceipts || [])
+    .filter((receipt) => receipt.purchaseOrderId === order.id)
+    .forEach((receipt) => receipt.items.forEach((item) => {
+      if (item.purchaseOrderItemId) {
+        receivedByLine.set(item.purchaseOrderItemId, (receivedByLine.get(item.purchaseOrderItemId) || 0) + Math.max(0, item.quantityReceived || 0));
+      } else {
+        legacyByProduct.set(item.productId, (legacyByProduct.get(item.productId) || 0) + Math.max(0, item.quantityReceived || 0));
+      }
+    }));
+
+  const productIds = new Set(order.items.map((item) => item.productId));
+  productIds.forEach((productId) => {
+    let legacyRemaining = legacyByProduct.get(productId) || 0;
+    order.items.forEach((item, index) => {
+      if (item.productId !== productId || legacyRemaining <= 0) return;
+      const lineId = lineIds[index];
+      const explicitReceived = receivedByLine.get(lineId) || 0;
+      const availableOnLine = Math.max(0, item.quantityBought - explicitReceived);
+      const legacyAllocated = Math.min(legacyRemaining, availableOnLine);
+      if (legacyAllocated > 0) receivedByLine.set(lineId, explicitReceived + legacyAllocated);
+      legacyRemaining -= legacyAllocated;
+    });
+  });
+  return new Map(lineIds.map((lineId, index) => [lineId, receivedByLine.get(lineId) || 0]));
+}
+
 function getReceiptStatusFromQuantities(
   order: PurchaseOrderRecord,
   quantities: Map<string, number>
 ): PurchaseOrderReceiptStatus {
   let receivedAny = false;
   let fullyReceived = true;
-  order.items.forEach((item) => {
-    const received = quantities.get(item.productId) || 0;
+  const requiredByProduct = new Map<string, number>();
+  order.items.forEach((item) => requiredByProduct.set(item.productId, (requiredByProduct.get(item.productId) || 0) + item.quantityBought));
+  requiredByProduct.forEach((required, productId) => {
+    const received = quantities.get(productId) || 0;
     receivedAny ||= received > 0;
-    if (received + 0.000001 < item.quantityBought) fullyReceived = false;
+    if (received + 0.000001 < required) fullyReceived = false;
   });
   if (fullyReceived && order.items.length > 0) return 'received';
   return receivedAny ? 'partially_received' : 'pending';
@@ -264,15 +314,22 @@ export function normalizeDatabase(input: Partial<AppDatabase>): AppDatabase {
     .map(normalizeSupplier);
   const rawPurchaseOrders = input.purchaseOrders || [];
   const rawReceipts = input.purchaseReceipts || [];
-  const purchaseOrders = rawPurchaseOrders.map((order) => ({
-    ...order,
-    orderStatus: order.orderStatus === 'cancelled' ? 'cancelled' as const : 'active' as const,
-    cancellationReason: order.orderStatus === 'cancelled' ? order.cancellationReason?.trim() || 'Motivo não informado no registro legado' : undefined,
-    cancelledAt: order.orderStatus === 'cancelled' ? order.cancelledAt : undefined,
-    cancelledBy: order.orderStatus === 'cancelled' ? order.cancelledBy : undefined,
-    cancelledByName: order.orderStatus === 'cancelled' ? order.cancelledByName : undefined,
-    receiptStatus: normalizePurchaseOrderReceiptStatus(order.receiptStatus, order, rawReceipts)
-  }));
+  const purchaseOrders = rawPurchaseOrders.map((order) => {
+    const lineIds = getPurchaseOrderLineIds(order);
+    const normalizedOrder = {
+      ...order,
+      items: order.items.map((item, index) => ({ ...item, lineId: lineIds[index] }))
+    };
+    return {
+      ...normalizedOrder,
+      orderStatus: order.orderStatus === 'cancelled' ? 'cancelled' as const : 'active' as const,
+      cancellationReason: order.orderStatus === 'cancelled' ? order.cancellationReason?.trim() || 'Motivo não informado no registro legado' : undefined,
+      cancelledAt: order.orderStatus === 'cancelled' ? order.cancelledAt : undefined,
+      cancelledBy: order.orderStatus === 'cancelled' ? order.cancelledBy : undefined,
+      cancelledByName: order.orderStatus === 'cancelled' ? order.cancelledByName : undefined,
+      receiptStatus: normalizePurchaseOrderReceiptStatus(order.receiptStatus, normalizedOrder, rawReceipts)
+    };
+  });
   const cancelledPurchaseOrderIds = new Set(
     purchaseOrders.filter((order) => order.orderStatus === 'cancelled').map((order) => order.id)
   );
@@ -395,21 +452,37 @@ export function confirmPurchaseReceipt(
   }
 ): { db: AppDatabase; receipt: PurchaseReceiptRecord } {
   if (!input.items.length) throw new Error('Informe pelo menos um item recebido.');
-  const orderItemMap = new Map(input.purchaseOrder.items.map((item) => [item.productId, item]));
+  const lineIds = getPurchaseOrderLineIds(input.purchaseOrder);
+  const orderItemMap = new Map(input.purchaseOrder.items.map((item, index) => [lineIds[index], item]));
+  const usedFallbackLines = new Set<string>();
+  const receiptItems = input.items.map((item) => {
+    if (item.purchaseOrderItemId) return item;
+    const fallbackIndex = input.purchaseOrder.items.findIndex((orderItem, index) =>
+      orderItem.productId === item.productId && !usedFallbackLines.has(lineIds[index])
+    );
+    if (fallbackIndex < 0) return item;
+    const lineId = lineIds[fallbackIndex];
+    usedFallbackLines.add(lineId);
+    return { ...item, purchaseOrderItemId: lineId };
+  });
+  const receivedByLine = getPurchaseOrderLineReceivedQuantities(db, input.purchaseOrder);
   const receivedQuantities = getPurchaseOrderReceivedQuantities(db, input.purchaseOrder.id);
-  const invalid = input.items.find((item) => {
-    const orderItem = orderItemMap.get(item.productId);
-    const alreadyReceived = receivedQuantities.get(item.productId) || 0;
+  const invalid = receiptItems.find((item) => {
+    const orderItem = item.purchaseOrderItemId ? orderItemMap.get(item.purchaseOrderItemId) : undefined;
+    const alreadyReceived = item.purchaseOrderItemId ? receivedByLine.get(item.purchaseOrderItemId) || 0 : 0;
     const remaining = Math.max(0, (orderItem?.quantityBought || 0) - alreadyReceived);
-    return !orderItem || item.quantityReceived < 0 || !Number.isFinite(item.quantityReceived) || item.quantityReceived > remaining + 0.000001;
+    return !orderItem || orderItem.productId !== item.productId || item.quantityReceived < 0 || !Number.isFinite(item.quantityReceived) || item.quantityReceived > remaining + 0.000001;
   });
   if (invalid) {
-    const orderItem = orderItemMap.get(invalid.productId);
-    const alreadyReceived = receivedQuantities.get(invalid.productId) || 0;
+    const orderItem = invalid.purchaseOrderItemId ? orderItemMap.get(invalid.purchaseOrderItemId) : undefined;
+    const alreadyReceived = invalid.purchaseOrderItemId ? receivedByLine.get(invalid.purchaseOrderItemId) || 0 : 0;
     const remaining = Math.max(0, (orderItem?.quantityBought || 0) - alreadyReceived);
     throw new Error(`Quantidade recebida inválida para ${invalid.productName}. Restante disponível: ${remaining} ${invalid.unit}.`);
   }
-  if (!input.items.some((item) => item.quantityReceived > 0)) {
+  if (new Set(receiptItems.map((item) => item.purchaseOrderItemId)).size !== receiptItems.length) {
+    throw new Error('Cada linha do recebimento deve corresponder a uma linha diferente do pedido.');
+  }
+  if (!receiptItems.some((item) => item.quantityReceived > 0)) {
     throw new Error('Informe pelo menos uma quantidade recebida maior que zero.');
   }
 
@@ -422,13 +495,13 @@ export function confirmPurchaseReceipt(
     confirmedBy: input.confirmedBy,
     confirmedByName: input.confirmedByName,
     notes: input.notes?.trim() || undefined,
-    items: input.items.map((item) => ({
+    items: receiptItems.map((item) => ({
       ...item,
-      quantityOrdered: orderItemMap.get(item.productId)?.quantityBought || item.quantityOrdered,
+      quantityOrdered: orderItemMap.get(item.purchaseOrderItemId || '')?.quantityBought || item.quantityOrdered,
       notes: item.notes?.trim() || undefined
     }))
   };
-  const movements: InventoryMovementRecord[] = input.items
+  const movements: InventoryMovementRecord[] = receiptItems
     .filter((item) => item.quantityReceived > 0)
     .map((item) => ({
       id: createInventoryMovementId('movement'),
@@ -450,7 +523,7 @@ export function confirmPurchaseReceipt(
       purchaseOrders: db.purchaseOrders.map((order) => {
         if (order.id !== input.purchaseOrder.id) return order;
         const nextQuantities = new Map(receivedQuantities);
-        input.items.forEach((item) => nextQuantities.set(item.productId, (nextQuantities.get(item.productId) || 0) + item.quantityReceived));
+        receiptItems.forEach((item) => nextQuantities.set(item.productId, (nextQuantities.get(item.productId) || 0) + item.quantityReceived));
         return { ...order, receiptStatus: getReceiptStatusFromQuantities(order, nextQuantities) };
       }),
       purchaseReceipts: [...(db.purchaseReceipts || []), receipt],
@@ -910,8 +983,10 @@ export function recordFinalPurchase(
       : `Semana de ${dateLabel}`;
   const purchaseOrderId = `purchase_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const recordedAt = new Date().toISOString();
+  const lineIds = getPurchaseOrderLineIds({ id: purchaseOrderId, items: supplierItems });
 
-  const purchaseItems = supplierItems.map((item) => ({
+  const purchaseItems = supplierItems.map((item, index) => ({
+    lineId: lineIds[index],
     productId: item.productId,
     productName: item.productName,
     unit: item.unit,
@@ -927,11 +1002,10 @@ export function recordFinalPurchase(
   }));
 
   const updatedProducts = db.products.map((product) => {
-    const item = purchaseItems.find((purchaseItem) => purchaseItem.productId === product.id);
-    if (!item) return product;
-
-    const historyEntry = {
-      id: `${purchaseOrderId}_${product.id}`,
+    const matchingItems = purchaseItems.filter((purchaseItem) => purchaseItem.productId === product.id);
+    if (!matchingItems.length) return product;
+    const historyEntries = matchingItems.map((item, index) => ({
+      id: `${purchaseOrderId}_${item.lineId || `${product.id}_${index}`}_history`,
       date: orderDate,
       weekLabel,
       purchaseOrderId,
@@ -943,12 +1017,11 @@ export function recordFinalPurchase(
       requesterName: item.requesterName,
       buyerId: item.buyerId,
       buyerName: item.buyerName
-    };
-
+    }));
     return {
       ...product,
-      supplierIds: Array.from(new Set([...(product.supplierIds || []), item.supplierId])),
-      history: [...(product.history || []), historyEntry]
+      supplierIds: Array.from(new Set([...(product.supplierIds || []), ...matchingItems.map((item) => item.supplierId)])),
+      history: [...(product.history || []), ...historyEntries]
     };
   });
 
@@ -965,8 +1038,8 @@ export function recordFinalPurchase(
     }
   });
 
-  const purchaseQuotes: QuoteHistoryEntry[] = purchaseItems.map((item) => ({
-    id: `${purchaseOrderId}_quote_${item.productId}`,
+  const purchaseQuotes: QuoteHistoryEntry[] = purchaseItems.map((item, index) => ({
+    id: `${purchaseOrderId}_quote_${item.lineId || `${item.productId}_${index}`}`,
     productId: item.productId,
     supplierId: item.supplierId,
     date: orderDate,
@@ -1016,7 +1089,7 @@ export function recordFinalPurchase(
 export function updatePurchaseOrderItems(
   db: AppDatabase,
   purchaseOrderId: string,
-  input: Array<{ productId: string; unit: UnitOfMeasure; quantityBought: number }>
+  input: Array<{ lineId?: string; productId: string; unit: UnitOfMeasure; quantityBought: number }>
 ): { db: AppDatabase; purchaseOrder?: PurchaseOrderRecord } {
   const purchaseOrder = db.purchaseOrders.find((order) => order.id === purchaseOrderId);
   if (!purchaseOrder) throw new Error('Não foi possível localizar o pedido para edição.');
@@ -1024,20 +1097,33 @@ export function updatePurchaseOrderItems(
   if (!input.length) throw new Error('O pedido precisa ter ao menos um item.');
   if (input.length !== purchaseOrder.items.length) throw new Error('A edição deve manter todos os itens do pedido.');
 
-  const originalByProduct = new Map(purchaseOrder.items.map((item) => [item.productId, item]));
-  const receivedQuantities = getPurchaseOrderReceivedQuantities(db, purchaseOrderId);
-  const inputProductIds = new Set(input.map((item) => item.productId));
-  if (inputProductIds.size !== purchaseOrder.items.length || purchaseOrder.items.some((item) => !inputProductIds.has(item.productId))) {
+  const lineIds = getPurchaseOrderLineIds(purchaseOrder);
+  const orderItemByLine = new Map(purchaseOrder.items.map((item, index) => [lineIds[index], item]));
+  const unusedLinesByProduct = new Map<string, string[]>();
+  purchaseOrder.items.forEach((item, index) => {
+    const lines = unusedLinesByProduct.get(item.productId) || [];
+    lines.push(lineIds[index]);
+    unusedLinesByProduct.set(item.productId, lines);
+  });
+  const usedLineIds = new Set<string>();
+  const normalizedInput = input.map((item) => {
+    let lineId = item.lineId && orderItemByLine.has(item.lineId) ? item.lineId : undefined;
+    if (!lineId) lineId = unusedLinesByProduct.get(item.productId)?.find((candidate) => !usedLineIds.has(candidate));
+    if (lineId) usedLineIds.add(lineId);
+    return { ...item, lineId };
+  });
+  if (normalizedInput.length !== purchaseOrder.items.length || usedLineIds.size !== purchaseOrder.items.length || normalizedInput.some((item) => !item.lineId || orderItemByLine.get(item.lineId)?.productId !== item.productId)) {
     throw new Error('A edição permite somente alterar unidade e quantidade, sem incluir ou remover produtos.');
   }
 
-  input.forEach((item) => {
-    const original = originalByProduct.get(item.productId);
+  const receivedQuantities = getPurchaseOrderLineReceivedQuantities(db, purchaseOrder);
+  normalizedInput.forEach((item) => {
+    const original = orderItemByLine.get(item.lineId || '');
     if (!original) throw new Error('Existe um produto inválido na edição do pedido.');
     if (!Number.isFinite(item.quantityBought) || item.quantityBought <= 0) {
       throw new Error(`Informe uma quantidade maior que zero para ${original.productName}.`);
     }
-    const received = receivedQuantities.get(item.productId) || 0;
+    const received = receivedQuantities.get(item.lineId || '') || 0;
     if (item.quantityBought + 0.000001 < received) {
       throw new Error(`A quantidade de ${original.productName} não pode ficar abaixo do já recebido (${received} ${original.unit}).`);
     }
@@ -1046,8 +1132,9 @@ export function updatePurchaseOrderItems(
     }
   });
 
-  const editedItems = purchaseOrder.items.map((item) => {
-    const edited = input.find((candidate) => candidate.productId === item.productId)!;
+  const editedByLineId = new Map(normalizedInput.map((item) => [item.lineId as string, item]));
+  const editedItems = purchaseOrder.items.map((item, index) => {
+    const edited = editedByLineId.get(lineIds[index])!;
     return { ...item, unit: edited.unit, quantityBought: edited.quantityBought };
   });
   const editedOrder: PurchaseOrderRecord = {
@@ -1058,21 +1145,24 @@ export function updatePurchaseOrderItems(
       ? 'not_tracked'
       : getReceiptStatusFromQuantities({ ...purchaseOrder, items: editedItems }, receivedQuantities)
   };
-  const editedByProduct = new Map(editedItems.map((item) => [item.productId, item]));
+  const editedByProduct = new Map<string, typeof editedItems>();
+  editedItems.forEach((item) => editedByProduct.set(item.productId, [...(editedByProduct.get(item.productId) || []), item]));
   const newDb: AppDatabase = {
     ...db,
     purchaseOrders: db.purchaseOrders.map((order) => order.id === purchaseOrderId ? editedOrder : order),
     products: db.products.map((product) => ({
       ...product,
-      history: product.history.map((entry) => {
+      history: product.history.map((entry, historyIndex) => {
         if (entry.purchaseOrderId !== purchaseOrderId) return entry;
-        const edited = editedByProduct.get(product.id);
+        const sameOrderProductEntries = product.history.slice(0, historyIndex + 1).filter((candidate) => candidate.purchaseOrderId === purchaseOrderId).length - 1;
+        const edited = editedByProduct.get(product.id)?.[sameOrderProductEntries];
         return edited ? { ...entry, quantityBought: edited.quantityBought } : entry;
       })
     })),
     quoteHistory: db.quoteHistory.map((entry) => {
       if (!entry.id.startsWith(`${purchaseOrderId}_quote_`)) return entry;
-      const edited = editedByProduct.get(entry.productId);
+      const lineId = entry.id.slice(`${purchaseOrderId}_quote_`.length);
+      const edited = editedByLineId.get(lineId) || editedByProduct.get(entry.productId)?.[0];
       return edited ? { ...entry, quantity: edited.quantityBought, unit: edited.unit } : entry;
     })
   };

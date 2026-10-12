@@ -28,7 +28,7 @@ import {
   resolveRegularizationBuyer,
   linkProductToTakeatSku
 } from '../lib/takeatIntegration';
-import { saveDatabase, confirmPurchaseReceipt, deletePurchaseOrder } from '../lib/storage';
+import { saveDatabase, confirmPurchaseReceipt, deletePurchaseOrder, getPurchaseOrderLineIds } from '../lib/storage';
 import { deletePurchaseOrderFromSupabase } from '../lib/cloudDatabase';
 import { toast } from 'sonner';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
@@ -362,12 +362,21 @@ export function TakeatIntegrationSection({
     }
 
     // Mapear quantidades e valores efetivamente faturados na NF-e para cada item do pedido
-    const receiptItems = targetOrder.items.map((orderItem) => {
-      const matchedLine = sideBySideLines.find((line) => line.productId === orderItem.productId);
+    const linesByProduct = new Map<string, typeof sideBySideLines>();
+    sideBySideLines.forEach((line) => {
+      if (!line.productId) return;
+      const lines = linesByProduct.get(line.productId) || [];
+      lines.push(line);
+      linesByProduct.set(line.productId, lines);
+    });
+    const orderLineIds = getPurchaseOrderLineIds(targetOrder);
+    const receiptItems = targetOrder.items.map((orderItem, index) => {
+      const matchedLine = linesByProduct.get(orderItem.productId)?.shift();
       const qtyReceived = matchedLine ? matchedLine.quantity : 0;
       const priceReceived = matchedLine?.unitPrice ?? orderItem.pricePaid;
 
       return {
+        purchaseOrderItemId: orderLineIds[index],
         productId: orderItem.productId,
         productName: orderItem.productName,
         unit: orderItem.unit,

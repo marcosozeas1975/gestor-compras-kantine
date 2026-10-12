@@ -173,6 +173,28 @@ describe('cloudDatabase mapping & normalization', () => {
     });
   });
 
+  it('preserva identidade, quantidade e preço de linhas duplicadas ao montar payload cloud', () => {
+    const order = {
+      id: 'purchase_duplicate_lines',
+      orderDate: '2026-10-10',
+      recordedAt: '2026-10-10T10:00:00.000Z',
+      weekLabel: 'Lista dinâmica',
+      supplierId: 'sup_test_1',
+      source: 'operational' as const,
+      receiptStatus: 'pending' as const,
+      totalAmount: 330,
+      items: [
+        { lineId: 'purchase_duplicate_lines_prod_test_1', productId: 'prod_test_1', productName: 'Mel', unit: 'KG' as const, quantityBought: 8, pricePaid: 35, supplierId: 'sup_test_1' },
+        { lineId: 'purchase_duplicate_lines_prod_test_1_1', productId: 'prod_test_1', productName: 'Mel', unit: 'KG' as const, quantityBought: 1, pricePaid: 50, supplierId: 'sup_test_1' }
+      ]
+    };
+
+    expect(buildPurchaseOrderItemCloudRows(order)).toMatchObject([
+      { id: 'purchase_duplicate_lines_prod_test_1', product_id: 'prod_test_1', quantity_bought: 8, price_paid: 35 },
+      { id: 'purchase_duplicate_lines_prod_test_1_1', product_id: 'prod_test_1', quantity_bought: 1, price_paid: 50 }
+    ]);
+  });
+
   it('preserva a lista de pendências atual ao confirmar recebimento', () => {
     const supplier: Supplier = { id: 'sup_test_1', name: 'Fornecedor Teste' };
     const products: Product[] = [

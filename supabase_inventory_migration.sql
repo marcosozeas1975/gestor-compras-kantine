@@ -72,6 +72,7 @@ create index if not exists purchase_receipts_order_idx
 create table if not exists public.purchase_receipt_items (
   id text primary key default (gen_random_uuid()::text),
   receipt_id text not null references public.purchase_receipts(id) on delete cascade,
+  purchase_order_item_id text references public.purchase_order_items(id) on delete set null,
   product_id text not null references public.products(id) on delete restrict,
   product_name_snapshot text not null,
   unit text not null default 'UN'
@@ -80,9 +81,33 @@ create table if not exists public.purchase_receipt_items (
   quantity_received numeric(14,3) not null default 0 check (quantity_received >= 0),
   ordered_unit_price numeric(14,4),
   received_unit_price numeric(14,4),
-  notes text,
-  unique (receipt_id, product_id)
+  notes text
 );
+
+alter table public.purchase_receipt_items
+  add column if not exists purchase_order_item_id text references public.purchase_order_items(id) on delete set null;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.purchase_receipt_items'::regclass
+      and conname = 'purchase_receipt_items_purchase_order_item_id_fkey'
+  ) then
+    alter table public.purchase_receipt_items
+      add constraint purchase_receipt_items_purchase_order_item_id_fkey
+      foreign key (purchase_order_item_id)
+      references public.purchase_order_items(id)
+      on delete set null;
+  end if;
+end $$;
+
+-- Versões iniciais só permitiam uma linha por produto em cada recebimento.
+-- Remover essa unicidade permite registrar linhas distintas do mesmo produto.
+alter table public.purchase_receipt_items
+  drop constraint if exists purchase_receipt_items_receipt_id_product_id_key;
+create index if not exists purchase_receipt_items_order_item_idx
+  on public.purchase_receipt_items (purchase_order_item_id);
 
 create index if not exists purchase_receipt_items_product_idx
   on public.purchase_receipt_items (product_id);

@@ -174,6 +174,8 @@ export interface PurchaseOrderRecord {
   receiptStatus?: PurchaseOrderReceiptStatus;
   totalAmount: number;
   items: Array<{
+    /** Identidade da linha do pedido; diferencia o mesmo produto em linhas distintas. */
+    lineId?: string;
     productId: string;
     productName: string;
     unit: UnitOfMeasure;
@@ -190,6 +192,8 @@ export interface PurchaseOrderRecord {
 }
 
 export interface PurchaseReceiptItem {
+  /** Linha exata do pedido atendida por este item do recebimento. */
+  purchaseOrderItemId?: string;
   productId: string;
   productName: string;
   unit: UnitOfMeasure;

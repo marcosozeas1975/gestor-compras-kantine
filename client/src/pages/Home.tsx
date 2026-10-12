@@ -42,6 +42,8 @@ import {
   getInventoryBalanceMap,
   getInventoryLastCostMap,
   getPurchaseOrderReceivedQuantities,
+  getPurchaseOrderLineIds,
+  getPurchaseOrderLineReceivedQuantities,
   getPurchaseOrderReceiptStatus,
   updatePurchaseOrderItems,
   recordInventoryCount,
@@ -291,6 +293,7 @@ export default function Home() {
   const [reopenPurchaseTarget, setReopenPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
   const [editPurchaseTarget, setEditPurchaseTarget] = useState<PurchaseOrderRecord | null>(null);
   const [editPurchaseItems, setEditPurchaseItems] = useState<Array<{
+    lineId: string;
     productId: string;
     productName: string;
     unit: UnitOfMeasure;
@@ -1183,16 +1186,18 @@ export default function Home() {
       toast.info('Este pedido já foi recebido integralmente.');
       return;
     }
-    const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
+    const receivedByLine = getPurchaseOrderLineReceivedQuantities(db, order);
+    const lineIds = getPurchaseOrderLineIds(order);
     setReceiptTarget(order);
     setReceiptDate(new Date().toISOString().split('T')[0]);
     setReceiptNotes('');
-    setReceiptItems(order.items.map((item) => ({
+    setReceiptItems(order.items.map((item, index) => ({
+      purchaseOrderItemId: lineIds[index],
       productId: item.productId,
       productName: item.productName,
       unit: item.unit,
       quantityOrdered: item.quantityBought,
-      quantityReceived: Math.max(0, item.quantityBought - (receivedQuantities.get(item.productId) || 0)),
+      quantityReceived: Math.max(0, item.quantityBought - (receivedByLine.get(lineIds[index]) || 0)),
       ...(item.pricePaid === undefined ? {} : { orderedUnitPrice: item.pricePaid, receivedUnitPrice: item.pricePaid }),
       notes: item.notes
     })));
@@ -1228,14 +1233,16 @@ export default function Home() {
       toast.info('Pedidos cancelados permanecem bloqueados para edição.');
       return;
     }
-    const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
+    const receivedQuantities = getPurchaseOrderLineReceivedQuantities(db, order);
+    const lineIds = getPurchaseOrderLineIds(order);
     setEditPurchaseTarget(order);
-    setEditPurchaseItems(order.items.map((item) => ({
+    setEditPurchaseItems(order.items.map((item, index) => ({
+      lineId: lineIds[index],
       productId: item.productId,
       productName: item.productName,
       unit: item.unit,
       quantityBought: item.quantityBought,
-      receivedQuantity: receivedQuantities.get(item.productId) || 0
+      receivedQuantity: receivedQuantities.get(lineIds[index]) || 0
     })));
   };
 
@@ -1247,6 +1254,7 @@ export default function Home() {
         db,
         editPurchaseTarget.id,
         editPurchaseItems.map((item) => ({
+          lineId: item.lineId,
           productId: item.productId,
           unit: item.unit,
           quantityBought: item.quantityBought
@@ -3621,13 +3629,13 @@ export default function Home() {
                     {pendingReceiptOrders.map((order) => {
                       const supplier = order.supplierId ? supplierMap.get(order.supplierId) : undefined;
                       const status = receiptStatusByOrderId.get(order.id) || order.receiptStatus;
-                      const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
+                      const receivedQuantities = getPurchaseOrderLineReceivedQuantities(db, order);
                       return (
                         <div key={order.id} className="rounded-lg border border-amber-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900">{supplier?.name || 'Fornecedor não informado'}</p>
                             <div className="flex flex-wrap items-center gap-2 mt-1"><p className="text-[11px] text-slate-500">Pedido de {order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns) • R$ {order.totalAmount.toFixed(2)}</p><Badge variant="outline" className={`text-[10px] ${receiptStatusClass(status)}`}>{receiptStatusLabel(status)}</Badge></div>
-                            <p className="text-[11px] text-slate-600 mt-1 truncate">{order.items.map((item) => `${item.productName} (${receivedQuantities.get(item.productId) || 0}/${item.quantityBought} ${item.unit})`).join(' • ')}</p>
+                            <p className="text-[11px] text-slate-600 mt-1 truncate">{order.items.map((item) => `${item.productName} (${receivedQuantities.get(item.lineId || '') || 0}/${item.quantityBought} ${item.unit})`).join(' • ')}</p>
                           </div>
                           <Button type="button" size="sm" onClick={() => handleOpenReceipt(order)} className="h-9 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white">
                             <ClipboardCheck className="w-4 h-4" /> {status === 'partially_received' ? 'Receber saldo' : 'Conferir recebimento'}
@@ -3656,11 +3664,11 @@ export default function Home() {
                         {trackedPurchaseOrders.map((order) => {
                           const supplier = order.supplierId ? supplierMap.get(order.supplierId) : undefined;
                           const status = receiptStatusByOrderId.get(order.id) || order.receiptStatus;
-                          const receivedQuantities = getPurchaseOrderReceivedQuantities(db, order.id);
+                          const receivedQuantities = getPurchaseOrderLineReceivedQuantities(db, order);
                           return <tr key={order.id} className="border-t border-slate-100 align-top hover:bg-slate-50/70">
                             <td className="px-3 py-2"><div className="font-semibold text-slate-800">{supplier?.name || 'Fornecedor não informado'}</div><div className="text-[10px] text-slate-500">{order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns)</div></td>
                             <td className="px-3 py-2"><Badge variant="outline" className={`text-[10px] ${receiptStatusClass(status)}`}>{receiptStatusLabel(status)}</Badge></td>
-                            <td className="px-3 py-2"><div className="space-y-1">{order.items.map((item) => <div key={item.productId} className="flex items-center justify-between gap-3"><span className="max-w-[260px] truncate text-slate-600" title={item.productName}>{item.productName}</span><span className="whitespace-nowrap font-semibold text-slate-700">{receivedQuantities.get(item.productId) || 0}/{item.quantityBought} {item.unit}</span></div>)}</div></td>
+                            <td className="px-3 py-2"><div className="space-y-1">{order.items.map((item) => <div key={item.lineId || `${order.id}_${item.productId}`} className="flex items-center justify-between gap-3"><span className="max-w-[260px] truncate text-slate-600" title={item.productName}>{item.productName}</span><span className="whitespace-nowrap font-semibold text-slate-700">{receivedQuantities.get(item.lineId || '') || 0}/{item.quantityBought} {item.unit}</span></div>)}</div></td>
                             <td className="px-3 py-2 text-right font-semibold text-slate-700">{formatCurrency(order.totalAmount)}</td>
                           </tr>;
                         })}
@@ -4612,14 +4620,14 @@ export default function Home() {
                 <div className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 bg-slate-50 px-3 py-2 text-[10px] uppercase font-semibold tracking-wide text-slate-500"><span>Produto</span><span>Pedido</span><span>Já recebido</span><span>Receber agora</span><span>Preço recebido</span></div>
                 <div className="divide-y divide-slate-100">
                   {receiptItems.map((item) => {
-                    const alreadyReceived = getPurchaseOrderReceivedQuantities(db, receiptTarget.id).get(item.productId) || 0;
+                    const alreadyReceived = getPurchaseOrderLineReceivedQuantities(db, receiptTarget).get(item.purchaseOrderItemId || '') || 0;
                     const remaining = Math.max(0, item.quantityOrdered - alreadyReceived);
-                    return <div key={item.productId} className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 items-center px-3 py-2">
+                    return <div key={item.purchaseOrderItemId || `${receiptTarget.id}_${item.productId}`} className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 items-center px-3 py-2">
                       <div className="min-w-0"><p className="text-xs font-semibold text-slate-800 truncate">{item.productName}</p><div className="flex items-center gap-1.5 text-[10px] text-slate-500"><span>{item.unit}</span><Badge variant="outline" className={`px-1 py-0 text-[9px] ${receiptItemStatusClass(alreadyReceived, item.quantityOrdered)}`}>{receiptItemStatusLabel(alreadyReceived, item.quantityOrdered)}</Badge></div></div>
                       <span className="text-xs text-center text-slate-600">{item.quantityOrdered}</span>
                       <span className="text-xs text-center font-semibold text-blue-700">{alreadyReceived}</span>
-                      <Input type="number" min="0" max={remaining} step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.productId === item.productId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" aria-label={`Quantidade recebida agora de ${item.productName}`} />
-                      <Input inputMode="decimal" value={item.receivedUnitPrice ?? ''} placeholder="sem preço" onChange={(event) => setReceiptItems((items) => items.map((current) => { if (current.productId !== item.productId) return current; const value = parseBrazilianNumber(event.target.value); const { receivedUnitPrice: _removed, ...withoutPrice } = current; return value === undefined ? withoutPrice : { ...withoutPrice, receivedUnitPrice: value }; }))} className="h-8 text-xs text-right" />
+                      <Input type="number" min="0" max={remaining} step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.purchaseOrderItemId === item.purchaseOrderItemId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" aria-label={`Quantidade recebida agora de ${item.productName}`} />
+                      <Input inputMode="decimal" value={item.receivedUnitPrice ?? ''} placeholder="sem preço" onChange={(event) => setReceiptItems((items) => items.map((current) => { if (current.purchaseOrderItemId !== item.purchaseOrderItemId) return current; const value = parseBrazilianNumber(event.target.value); const { receivedUnitPrice: _removed, ...withoutPrice } = current; return value === undefined ? withoutPrice : { ...withoutPrice, receivedUnitPrice: value }; }))} className="h-8 text-xs text-right" />
                     </div>;
                   })}
                 </div>
@@ -4894,16 +4902,16 @@ export default function Home() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {editPurchaseItems.map((item) => {
-                      const original = editPurchaseTarget.items.find((orderItem) => orderItem.productId === item.productId);
+                      const original = editPurchaseTarget.items.find((orderItem) => orderItem.lineId === item.lineId);
                       return (
-                        <tr key={item.productId} className="align-middle">
+                        <tr key={item.lineId} className="align-middle">
                           <td className="px-3 py-2 font-semibold text-slate-800">{item.productName}</td>
                           <td className="px-3 py-2 text-right text-slate-600 whitespace-nowrap">{item.receivedQuantity > 0 ? `${item.receivedQuantity} ${item.unit}` : 'Nenhum'}</td>
                           <td className="px-3 py-2">
                             <select
                               value={item.unit}
                               disabled={item.receivedQuantity > 0 || isSavingPurchaseEdit}
-                              onChange={(event) => setEditPurchaseItems((current) => current.map((candidate) => candidate.productId === item.productId ? { ...candidate, unit: event.target.value as UnitOfMeasure } : candidate))}
+                              onChange={(event) => setEditPurchaseItems((current) => current.map((candidate) => candidate.lineId === item.lineId ? { ...candidate, unit: event.target.value as UnitOfMeasure } : candidate))}
                               className="h-8 w-24 rounded-md border border-slate-200 bg-white px-2 text-xs disabled:bg-slate-100 disabled:text-slate-500"
                               title={item.receivedQuantity > 0 ? 'Unidade bloqueada após recebimento' : 'Alterar unidade'}
                             >
@@ -4917,7 +4925,7 @@ export default function Home() {
                               step="any"
                               value={item.quantityBought}
                               disabled={isSavingPurchaseEdit}
-                              onChange={(event) => setEditPurchaseItems((current) => current.map((candidate) => candidate.productId === item.productId ? { ...candidate, quantityBought: event.target.value === '' ? 0 : Number(event.target.value) } : candidate))}
+                              onChange={(event) => setEditPurchaseItems((current) => current.map((candidate) => candidate.lineId === item.lineId ? { ...candidate, quantityBought: event.target.value === '' ? 0 : Number(event.target.value) } : candidate))}
                               className="h-8 w-32 text-xs text-right"
                             />
                           </td>
@@ -4931,7 +4939,7 @@ export default function Home() {
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-950">
                 <span>O total será recalculado pela quantidade × preço unitário.</span>
                 <strong className="text-sm">Novo total: {formatCurrency(editPurchaseItems.reduce((total, item) => {
-                  const original = editPurchaseTarget.items.find((orderItem) => orderItem.productId === item.productId);
+                  const original = editPurchaseTarget.items.find((orderItem) => orderItem.lineId === item.lineId);
                   return total + item.quantityBought * (original?.pricePaid || 0);
                 }, 0))}</strong>
               </div>

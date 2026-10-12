@@ -4,6 +4,7 @@ import {
   confirmPurchaseReceipt,
   cancelPurchaseOrder,
   getInventoryBalanceMap,
+  getPurchaseOrderLineReceivedQuantities,
   getPurchaseOrderReceivedQuantities,
   generateManagerCatalog,
   normalizeDatabase,
@@ -199,6 +200,58 @@ describe('controle de estoque', () => {
     expect(second.db.purchaseOrders[0].receiptStatus).toBe('received');
     expect(getPurchaseOrderReceivedQuantities(second.db, purchaseOrder.id).get(product.id)).toBe(10);
     expect(getInventoryBalanceMap(second.db).get(product.id)).toBe(10);
+  });
+
+  it('recebe separadamente linhas do mesmo produto com preços e quantidades diferentes', () => {
+    const order = {
+      id: 'purchase_duplicate_product_lines',
+      orderDate: '2026-10-10',
+      recordedAt: '2026-10-10T10:00:00.000Z',
+      weekLabel: 'Lista dinâmica de 10/10',
+      supplierId: supplier.id,
+      source: 'operational' as const,
+      orderStatus: 'active' as const,
+      receiptStatus: 'pending' as const,
+      totalAmount: 330,
+      items: [
+        { lineId: 'purchase_duplicate_product_lines_prod_inventory_test_line_1', productId: product.id, productName: product.name, unit: 'KG' as const, quantityBought: 8, pricePaid: 35, supplierId: supplier.id },
+        { lineId: 'purchase_duplicate_product_lines_prod_inventory_test_line_2', productId: product.id, productName: product.name, unit: 'KG' as const, quantityBought: 1, pricePaid: 50, supplierId: supplier.id }
+      ]
+    };
+    const db = normalizeDatabase({ products: [product], suppliers: [supplier], purchaseOrders: [order] });
+    const normalizedOrder = db.purchaseOrders[0];
+    const firstLineId = normalizedOrder.items[0].lineId!;
+    const secondLineId = normalizedOrder.items[1].lineId!;
+
+    const firstReceipt = confirmPurchaseReceipt(db, {
+      purchaseOrder: normalizedOrder,
+      receivedDate: '2026-10-12',
+      items: [
+        { purchaseOrderItemId: firstLineId, productId: product.id, productName: product.name, unit: 'KG', quantityOrdered: 8, quantityReceived: 3, orderedUnitPrice: 35, receivedUnitPrice: 35 },
+        { purchaseOrderItemId: secondLineId, productId: product.id, productName: product.name, unit: 'KG', quantityOrdered: 1, quantityReceived: 1, orderedUnitPrice: 50, receivedUnitPrice: 50 }
+      ]
+    });
+
+    expect(firstReceipt.receipt.items.map((item) => [item.purchaseOrderItemId, item.quantityReceived, item.receivedUnitPrice])).toEqual([
+      [firstLineId, 3, 35],
+      [secondLineId, 1, 50]
+    ]);
+    expect(getPurchaseOrderLineReceivedQuantities(firstReceipt.db, normalizedOrder)).toEqual(new Map([[firstLineId, 3], [secondLineId, 1]]));
+    expect(getPurchaseOrderReceivedQuantities(firstReceipt.db, normalizedOrder.id).get(product.id)).toBe(4);
+    expect(getInventoryBalanceMap(firstReceipt.db).get(product.id)).toBe(4);
+    expect(firstReceipt.db.purchaseOrders[0].receiptStatus).toBe('partially_received');
+
+    const secondReceipt = confirmPurchaseReceipt(firstReceipt.db, {
+      purchaseOrder: normalizedOrder,
+      receivedDate: '2026-10-13',
+      items: [
+        { purchaseOrderItemId: firstLineId, productId: product.id, productName: product.name, unit: 'KG', quantityOrdered: 8, quantityReceived: 5 },
+        { purchaseOrderItemId: secondLineId, productId: product.id, productName: product.name, unit: 'KG', quantityOrdered: 1, quantityReceived: 0 }
+      ]
+    });
+    expect(getPurchaseOrderLineReceivedQuantities(secondReceipt.db, normalizedOrder)).toEqual(new Map([[firstLineId, 8], [secondLineId, 1]]));
+    expect(secondReceipt.db.purchaseOrders[0].receiptStatus).toBe('received');
+    expect(getInventoryBalanceMap(secondReceipt.db).get(product.id)).toBe(9);
   });
 
   it('cancela logicamente o pedido, exige motivo e remove seus preços dos ativos', () => {
