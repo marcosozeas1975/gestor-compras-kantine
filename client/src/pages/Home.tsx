@@ -308,6 +308,7 @@ export default function Home() {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [receiptDate, setReceiptDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [receiptItems, setReceiptItems] = useState<PurchaseReceiptItem[]>([]);
+  const [receiptPriceDrafts, setReceiptPriceDrafts] = useState<Record<string, string>>({});
   const [receiptNotes, setReceiptNotes] = useState('');
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
   const [issueProductId, setIssueProductId] = useState('');
@@ -1192,6 +1193,9 @@ export default function Home() {
     setReceiptTarget(order);
     setReceiptDate(new Date().toISOString().split('T')[0]);
     setReceiptNotes('');
+    setReceiptPriceDrafts(Object.fromEntries(order.items.map((item, index) => [
+      lineIds[index], item.pricePaid === undefined ? '' : String(item.pricePaid)
+    ])));
     setReceiptItems(order.items.map((item, index) => ({
       purchaseOrderItemId: lineIds[index],
       productId: item.productId,
@@ -1208,6 +1212,18 @@ export default function Home() {
   const handleConfirmReceipt = () => {
     if (!receiptTarget) return;
     try {
+      const itemsWithParsedPrices = receiptItems.map((item) => {
+        const lineId = item.purchaseOrderItemId || '';
+        const draft = receiptPriceDrafts[lineId];
+        if (draft === undefined) return item;
+        const { receivedUnitPrice: _oldPrice, ...withoutPrice } = item;
+        if (!draft.trim()) return withoutPrice;
+        const parsedPrice = parseBrazilianNumber(draft);
+        if (parsedPrice === undefined || parsedPrice < 0) {
+          throw new Error(`Preço recebido inválido para ${item.productName}. Digite um valor como 12,50.`);
+        }
+        return { ...withoutPrice, receivedUnitPrice: parsedPrice };
+      });
       // Defesa adicional contra uma ação de estoque disparada no mesmo ciclo
       // de renderização em que currentOrder foi atualizado.
       const demandSynchronizedDb = withActiveWeeklyDemand(db, currentOrder, user?.id);
@@ -1217,7 +1233,7 @@ export default function Home() {
         confirmedBy: user?.id,
         confirmedByName: currentBuyerName,
         notes: receiptNotes,
-        items: receiptItems
+        items: itemsWithParsedPrices
       });
       saveDatabase(result.db);
       setDb(result.db);
@@ -4640,7 +4656,7 @@ export default function Home() {
                       <span className="text-xs text-center text-slate-600">{item.quantityOrdered}</span>
                       <span className="text-xs text-center font-semibold text-blue-700">{alreadyReceived}</span>
                       <Input type="number" min="0" max={remaining} step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.purchaseOrderItemId === item.purchaseOrderItemId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" aria-label={`Quantidade recebida agora de ${item.productName}`} />
-                      <Input inputMode="decimal" value={item.receivedUnitPrice ?? ''} placeholder="sem preço" onChange={(event) => setReceiptItems((items) => items.map((current) => { if (current.purchaseOrderItemId !== item.purchaseOrderItemId) return current; const value = parseBrazilianNumber(event.target.value); const { receivedUnitPrice: _removed, ...withoutPrice } = current; return value === undefined ? withoutPrice : { ...withoutPrice, receivedUnitPrice: value }; }))} className="h-8 text-xs text-right" />
+                      <Input type="text" inputMode="decimal" value={receiptPriceDrafts[item.purchaseOrderItemId || ''] ?? (item.receivedUnitPrice === undefined ? '' : String(item.receivedUnitPrice))} placeholder="sem preço" onChange={(event) => setReceiptPriceDrafts((drafts) => ({ ...drafts, [item.purchaseOrderItemId || '']: event.target.value }))} className="h-8 text-xs text-right" aria-label={`Preço recebido de ${item.productName}`} />
                     </div>;
                   })}
                 </div>
