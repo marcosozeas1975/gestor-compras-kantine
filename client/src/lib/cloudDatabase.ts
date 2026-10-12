@@ -279,6 +279,43 @@ export async function deletePurchaseOrderFromSupabase(purchaseOrderId: string): 
   const client = getSupabaseClient();
   if (!client || !purchaseOrderId) return;
 
+  const { data: receipts, error: receiptLookupError } = await client
+    .from('purchase_receipts')
+    .select('id')
+    .eq('purchase_order_id', purchaseOrderId);
+  if (receiptLookupError) throw receiptLookupError;
+
+  const receiptIds = (receipts || []).map((receipt) => receipt.id).filter(Boolean);
+  if (receiptIds.length > 0) {
+    const { data: receiptItems, error: receiptItemsLookupError } = await client
+      .from('purchase_receipt_items')
+      .select('quantity_received')
+      .in('receipt_id', receiptIds);
+    if (receiptItemsLookupError) throw receiptItemsLookupError;
+    if ((receiptItems || []).some((item) => Number(item.quantity_received || 0) > 0)) {
+      throw new Error('Este pedido já possui quantidade recebida no Supabase e não pode ser excluído.');
+    }
+
+    const { error: movementDeleteError } = await client
+      .from('inventory_movements')
+      .delete()
+      .eq('movement_type', 'purchase_receipt')
+      .in('reference_id', receiptIds);
+    if (movementDeleteError) throw movementDeleteError;
+
+    const { error: receiptItemsError } = await client
+      .from('purchase_receipt_items')
+      .delete()
+      .in('receipt_id', receiptIds);
+    if (receiptItemsError) throw receiptItemsError;
+
+    const { error: receiptsDeleteError } = await client
+      .from('purchase_receipts')
+      .delete()
+      .eq('purchase_order_id', purchaseOrderId);
+    if (receiptsDeleteError) throw receiptsDeleteError;
+  }
+
   const { error: itemError } = await client
     .from('purchase_order_items')
     .delete()

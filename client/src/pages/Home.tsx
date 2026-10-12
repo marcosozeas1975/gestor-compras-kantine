@@ -44,6 +44,7 @@ import {
   getPurchaseOrderReceivedQuantities,
   getPurchaseOrderLineIds,
   getPurchaseOrderLineReceivedQuantities,
+  hasPurchaseOrderReceiptActivity,
   getPurchaseOrderReceiptStatus,
   updatePurchaseOrderItems,
   recordInventoryCount,
@@ -3663,7 +3664,7 @@ export default function Home() {
                             <Button type="button" size="sm" onClick={() => handleOpenReceipt(order)} className="h-9 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white">
                               <ClipboardCheck className="w-4 h-4" /> {status === 'partially_received' ? 'Receber saldo' : 'Conferir recebimento'}
                             </Button>
-                            {!db.purchaseReceipts.some((receipt) => receipt.purchaseOrderId === order.id) && (
+                            {!hasPurchaseOrderReceiptActivity(db, order) && (
                               <Button type="button" size="sm" variant="outline" onClick={() => setDeletePurchaseTarget(order)} className="h-9 gap-1.5 border-rose-200 text-xs text-rose-700 hover:bg-rose-50">
                                 <Trash2 className="w-3.5 h-3.5" /> Excluir pedido
                               </Button>
@@ -5060,6 +5061,11 @@ export default function Home() {
                   ? 'O pedido e seus históricos serão removidos; a NF-e continuará preservada e voltará para Aguardando Conciliação.'
                   : 'Os históricos de preço e quantidade criados por este registro também serão removidos. Outros registros permanecerão intactos.'}
               </div>
+              {!hasPurchaseOrderReceiptActivity(db, deletePurchaseTarget) && (db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === deletePurchaseTarget.id) && (
+                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
+                  Há registro(s) de conferência, mas nenhuma quantidade foi recebida. Eles serão removidos junto com o pedido; não há entrada de estoque a reverter.
+                </p>
+              )}
             </div>
           )}
           <DialogFooter className="pt-2">

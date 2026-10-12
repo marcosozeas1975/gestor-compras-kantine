@@ -11,6 +11,7 @@ import {
   recordInventoryCount,
   recordManualInventoryIssue,
   recordFinalPurchase,
+  deletePurchaseOrder,
   markPurchaseOrderForReceiptTracking,
   updatePurchaseOrderItems
 } from './storage';
@@ -200,6 +201,48 @@ describe('controle de estoque', () => {
     expect(second.db.purchaseOrders[0].receiptStatus).toBe('received');
     expect(getPurchaseOrderReceivedQuantities(second.db, purchaseOrder.id).get(product.id)).toBe(10);
     expect(getInventoryBalanceMap(second.db).get(product.id)).toBe(10);
+  });
+
+  it('permite excluir pedido com recibo zerado, mas bloqueia quando houve entrada real', () => {
+    const { db: purchaseDb, purchaseOrder } = buildOrder(buildDatabase());
+    const receiptWithoutReceivedItems = {
+      id: 'receipt_empty',
+      purchaseOrderId: purchaseOrder.id,
+      receivedDate: '2026-10-06',
+      receivedAt: '2026-10-06T12:00:00.000Z',
+      items: [{
+        purchaseOrderItemId: purchaseOrder.items[0].lineId,
+        productId: product.id,
+        productName: product.name,
+        unit: product.unit,
+        quantityOrdered: 10,
+        quantityReceived: 0
+      }]
+    };
+    const withEmptyReceipt = normalizeDatabase({
+      ...purchaseDb,
+      purchaseReceipts: [receiptWithoutReceivedItems]
+    });
+    const deleted = deletePurchaseOrder(withEmptyReceipt, purchaseOrder.id);
+    expect(deleted.blockedByReceipt).toBeUndefined();
+    expect(deleted.db.purchaseOrders).toHaveLength(0);
+    expect(deleted.db.purchaseReceipts).toHaveLength(0);
+
+    const actualReceipt = confirmPurchaseReceipt(purchaseDb, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{
+        purchaseOrderItemId: purchaseOrder.items[0].lineId,
+        productId: product.id,
+        productName: product.name,
+        unit: product.unit,
+        quantityOrdered: 10,
+        quantityReceived: 1
+      }]
+    });
+    const blocked = deletePurchaseOrder(actualReceipt.db, purchaseOrder.id);
+    expect(blocked.blockedByReceipt).toBe(true);
+    expect(blocked.db.purchaseOrders).toHaveLength(1);
   });
 
   it('recebe separadamente linhas do mesmo produto com preços e quantidades diferentes', () => {

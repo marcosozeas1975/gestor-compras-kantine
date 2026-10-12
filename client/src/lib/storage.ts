@@ -99,6 +99,19 @@ export function getPurchaseOrderLineReceivedQuantities(
   return new Map(lineIds.map((lineId, index) => [lineId, receivedByLine.get(lineId) || 0]));
 }
 
+/** Indica se existe quantidade recebida que já possa ter abastecido o estoque. */
+export function hasPurchaseOrderReceiptActivity(db: AppDatabase, order: PurchaseOrderRecord): boolean {
+  const receipts = (db.purchaseReceipts || []).filter((receipt) => receipt.purchaseOrderId === order.id);
+  if (receipts.some((receipt) => receipt.items.some((item) => Number(item.quantityReceived || 0) > 0))) return true;
+
+  const receiptIds = new Set(receipts.map((receipt) => receipt.id));
+  return (db.inventoryMovements || []).some((movement) =>
+    movement.movementType === 'purchase_receipt' &&
+    Boolean(movement.referenceId && receiptIds.has(movement.referenceId)) &&
+    movement.quantityDelta > 0
+  );
+}
+
 function getReceiptStatusFromQuantities(
   order: PurchaseOrderRecord,
   quantities: Map<string, number>
@@ -1179,9 +1192,15 @@ export function deletePurchaseOrder(
   if (purchaseOrder.orderStatus === 'cancelled') {
     return { db, purchaseOrder, blockedByCancellation: true };
   }
-  if ((db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === purchaseOrderId)) {
+  if (hasPurchaseOrderReceiptActivity(db, purchaseOrder)) {
     return { db, purchaseOrder, blockedByReceipt: true };
   }
+
+  const receiptIds = new Set(
+    (db.purchaseReceipts || [])
+      .filter((receipt) => receipt.purchaseOrderId === purchaseOrderId)
+      .map((receipt) => receipt.id)
+  );
 
   const convertedRequestIds = new Set(
     db.quoteRequests
@@ -1216,6 +1235,10 @@ export function deletePurchaseOrder(
     ),
     selectedQuoteLines: Object.fromEntries(
       Object.entries(db.selectedQuoteLines).filter(([, lineId]) => !convertedLineIds.has(lineId))
+    ),
+    purchaseReceipts: (db.purchaseReceipts || []).filter((receipt) => receipt.purchaseOrderId !== purchaseOrderId),
+    inventoryMovements: (db.inventoryMovements || []).filter((movement) =>
+      movement.movementType !== 'purchase_receipt' || !receiptIds.has(movement.referenceId || '')
     ),
     purchaseOrders: db.purchaseOrders.filter((order) => order.id !== purchaseOrderId)
   };
