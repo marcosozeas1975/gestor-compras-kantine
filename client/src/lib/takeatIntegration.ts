@@ -187,15 +187,15 @@ export function buildWeeklyItemsFromTakeatLines(
 
   return lines.map((line) => {
     const product = line.productId ? productMap.get(line.productId) : matchProductForTakeatLine(line, products);
-    const resolvedProductId = product?.id || `prod_regularization_${line.takeatSku || Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const resolvedProductName = product?.name || line.productName;
-    const resolvedUnit = product?.unit || line.unit;
+    if (!product) {
+      throw new Error(`O item "${line.productName}" da NF-e não foi vinculado a um produto de estoque. Reabra a conciliação e tente novamente.`);
+    }
 
     return {
-      productId: resolvedProductId,
-      productName: resolvedProductName,
-      category: product?.category || 'Geral',
-      unit: resolvedUnit,
+      productId: product.id,
+      productName: product.name,
+      category: product.category || 'Geral',
+      unit: product.unit || line.unit,
       selected: true,
       desiredQuantity: line.quantity,
       requestedQuantity: line.quantity,
@@ -207,6 +207,52 @@ export function buildWeeklyItemsFromTakeatLines(
       notes: line.takeatSku ? `Takeat SKU: ${line.takeatSku}` : undefined
     };
   });
+}
+
+/** Garante um registro de catálogo/estoque real para cada linha fiscal antes de criar o pedido. */
+function ensureTakeatProductsForLines(
+  db: AppDatabase,
+  nfe: TakeatNfeImportRecord
+): { db: AppDatabase; lines: TakeatNfeImportLine[] } {
+  const products = [...db.products];
+  const lines = nfe.lines.map((line, index) => {
+    const byId = line.productId ? products.find((product) => product.id === line.productId) : undefined;
+    const product = byId || matchProductForTakeatLine(line, products);
+    if (product) return { ...line, productId: product.id, productName: product.name, unit: product.unit };
+
+    const name = line.productName.trim();
+    if (!name) throw new Error(`A linha ${line.lineNumber || index + 1} da NF-e não tem descrição de produto.`);
+
+    const identity = line.takeatSku?.trim()
+      ? `sku_${line.takeatSku.trim()}`
+      : `${nfe.accessKey}_${line.lineNumber || index + 1}`;
+    const baseId = `prod_takeat_${identity.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`;
+    let id = baseId;
+    let suffix = 1;
+    while (products.some((candidate) => candidate.id === id)) {
+      id = `${baseId}_${suffix++}`;
+    }
+
+    const stockProduct: Product = {
+      id,
+      name,
+      category: 'Geral',
+      unit: line.unit,
+      takeatSku: line.takeatSku?.trim() || undefined,
+      takeatBarcode: line.takeatBarcode?.trim() || undefined,
+      itemType: 'product',
+      inventoryOnly: true,
+      supplierIds: [],
+      history: []
+    };
+    products.push(stockProduct);
+    return { ...line, productId: stockProduct.id, productName: stockProduct.name, unit: stockProduct.unit };
+  });
+
+  return {
+    db: products.length === db.products.length ? db : { ...db, products },
+    lines
+  };
 }
 
 /** Cria um pedido espelho de regularização pendente (sem contabilizar estoque ainda). */
@@ -223,16 +269,17 @@ export function createRegularizationDraftOrder(
 ): { db: AppDatabase; purchaseOrder: PurchaseOrderRecord; updatedNfe: TakeatNfeImportRecord } {
   const reasonObj = REGULARIZATION_REASONS.find((r) => r.code === input.regularizationReasonCode);
   const fullReason = input.regularizationReason?.trim() || reasonObj?.label || 'Regularização de compra';
+  const prepared = ensureTakeatProductsForLines(db, input.nfe);
 
   const items = buildWeeklyItemsFromTakeatLines(
-    input.nfe.lines,
-    db.products,
+    prepared.lines,
+    prepared.db.products,
     input.nfe.supplierId,
     input.buyerId,
     input.buyerName
   );
 
-  const { db: dbWithOrder, purchaseOrder } = recordFinalPurchase(db, {
+  const { db: dbWithOrder, purchaseOrder } = recordFinalPurchase(prepared.db, {
     date: input.orderDate || input.nfe.issuedAt.slice(0, 10),
     items,
     supplierId: input.nfe.supplierId,
@@ -244,6 +291,7 @@ export function createRegularizationDraftOrder(
 
   const updatedNfe: TakeatNfeImportRecord = {
     ...input.nfe,
+    lines: prepared.lines,
     status: 'regularization_pending',
     resolutionType: 'regularization',
     purchaseOrderId: purchaseOrder.id,

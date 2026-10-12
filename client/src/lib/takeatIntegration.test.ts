@@ -237,6 +237,50 @@ describe('Takeat Integration Rules & Matching', () => {
     expect(result.updatedNfe.purchaseOrderId).toBe(result.purchaseOrder.id);
   });
 
+  it('creates a real inventory-only product when a saved NF line has a stale or missing catalog link', () => {
+    const db = normalizeDatabase({
+      products: sampleProducts,
+      suppliers: sampleSuppliers
+    });
+    const nfe: TakeatNfeImportRecord = {
+      id: 'nfe_import_stale_product',
+      takeatNfeId: 'NF-STALE-1',
+      restaurantId: 'restaurant_1',
+      accessKey: 'access-key-stale-product',
+      issuedAt: '2026-10-08T10:00:00Z',
+      supplierName: 'MUSEU DA GULA DISTRIBUIDORA',
+      supplierId: 'sup_2',
+      totalAmount: 42,
+      status: 'pending_review',
+      importedAt: '2026-10-08T10:05:00Z',
+      lines: [{
+        lineNumber: '1',
+        productId: '1000 Cartao de Visita 48x88mm em Couche Fosco 300g (1)',
+        productName: '1000 Cartao de Visita 48x88mm em Couche Fosco 300g',
+        unit: 'UN',
+        quantity: 2,
+        unitPrice: 21,
+        totalPrice: 42
+      }]
+    };
+
+    const result = createRegularizationDraftOrder(db, {
+      nfe,
+      buyerName: 'Responsável da compra',
+      regularizationReasonCode: 'ceo_purchase',
+      regularizationReason: 'Compra feita pela CEO'
+    });
+    const orderLine = result.purchaseOrder.items[0];
+    const stockProduct = result.db.products.find((product) => product.id === orderLine.productId);
+
+    expect(stockProduct).toBeDefined();
+    expect(stockProduct?.name).toBe('1000 Cartao de Visita 48x88mm em Couche Fosco 300g');
+    expect(stockProduct?.inventoryOnly).toBe(true);
+    expect(stockProduct?.id).not.toBe(nfe.lines[0].productId);
+    expect(orderLine.productId).toBe(stockProduct?.id);
+    expect(result.updatedNfe.lines[0].productId).toBe(stockProduct?.id);
+  });
+
   it('returns an NF-e to review after deleting an unreceived regularization order', () => {
     const nfe: TakeatNfeImportRecord = {
       id: 'nfe_import_to_delete',

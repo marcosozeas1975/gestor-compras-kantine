@@ -519,17 +519,26 @@ export function TakeatIntegrationSection({
       importedBy: currentUserId
     };
 
-    const { db: dbWithOrder, purchaseOrder } = createRegularizationDraftOrder(baseDb, {
-      nfe: {
-        ...importRecord,
-        lines: sideBySideLines,
-        supplierId: supplierId || importRecord.supplierId
-      },
-      buyerId: buyer.buyerId,
-      buyerName: buyer.buyerName,
-      regularizationReasonCode,
-      regularizationReason: finalReason
-    });
+    let dbWithOrder: AppDatabase;
+    let purchaseOrder: PurchaseOrderRecord;
+    try {
+      const result = createRegularizationDraftOrder(baseDb, {
+        nfe: {
+          ...importRecord,
+          lines: sideBySideLines,
+          supplierId: supplierId || importRecord.supplierId
+        },
+        buyerId: buyer.buyerId,
+        buyerName: buyer.buyerName,
+        regularizationReasonCode,
+        regularizationReason: finalReason
+      });
+      dbWithOrder = result.db;
+      purchaseOrder = result.purchaseOrder;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível criar o pedido de regularização. Revise os itens da NF-e.');
+      return;
+    }
 
     saveDatabase(dbWithOrder);
     onUpdateDb(dbWithOrder);
