@@ -59,6 +59,7 @@ import {
   saveQuoteResponse,
   deleteQuoteRequest,
   deletePurchaseOrder,
+  restoreTakeatNfeAfterRegularizationDelete,
   cancelPurchaseOrder,
   removeSupplierFromCatalog
 } from '../lib/storage';
@@ -1478,14 +1479,17 @@ export default function Home() {
       toast.error('Este pedido já tem recebimento confirmado e não pode ser excluído. Ajuste o estoque por inventário ou baixa manual.');
       return;
     }
-    const newDb = result.db;
+    const deletedOrder = result.purchaseOrder;
+    const newDb = deletedOrder
+      ? restoreTakeatNfeAfterRegularizationDelete(result.db, deletedOrder)
+      : result.db;
     saveDatabase(newDb);
     setDb(newDb);
     void deletePurchaseOrderFromSupabase(result.purchaseOrder?.id || deletePurchaseTarget.id).catch((error) => {
       console.error('[Supabase] Não foi possível excluir o pedido remoto:', error);
       toast.error('O pedido foi removido localmente, mas não foi possível removê-lo do Supabase. Tente novamente.');
     });
-    if (result.purchaseOrder?.source !== 'manual' && result.purchaseOrder?.orderDate === currentOrder.date) {
+    if (result.purchaseOrder?.source !== 'manual' && result.purchaseOrder?.source !== 'regularization' && result.purchaseOrder?.orderDate === currentOrder.date) {
       const currentIds = new Set(currentOrder.items.map((item) => item.productId));
       const productsAfterDelete = new Map(newDb.products.map((product) => [product.id, product]));
       const restoredItems: WeeklyOrderSelectionItem[] = result.purchaseOrder.items
@@ -1513,7 +1517,9 @@ export default function Home() {
       }
     }
     setDeletePurchaseTarget(null);
-    toast.success('Compra excluída e históricos gerados por ela revertidos.');
+    toast.success(deletedOrder?.source === 'regularization'
+      ? 'Pedido de regularização excluído; a NF-e voltou para Aguardando Conciliação.'
+      : 'Compra excluída e históricos gerados por ela revertidos.');
   };
 
   const handleOpenCancelPurchase = (order: PurchaseOrderRecord) => {
@@ -3637,9 +3643,16 @@ export default function Home() {
                             <div className="flex flex-wrap items-center gap-2 mt-1"><p className="text-[11px] text-slate-500">Pedido de {order.orderDate.split('-').reverse().join('/')} • {order.items.length} item(ns) • R$ {order.totalAmount.toFixed(2)}</p><Badge variant="outline" className={`text-[10px] ${receiptStatusClass(status)}`}>{receiptStatusLabel(status)}</Badge></div>
                             <p className="text-[11px] text-slate-600 mt-1 truncate">{order.items.map((item) => `${item.productName} (${receivedQuantities.get(item.lineId || '') || 0}/${item.quantityBought} ${item.unit})`).join(' • ')}</p>
                           </div>
-                          <Button type="button" size="sm" onClick={() => handleOpenReceipt(order)} className="h-9 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white">
-                            <ClipboardCheck className="w-4 h-4" /> {status === 'partially_received' ? 'Receber saldo' : 'Conferir recebimento'}
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button type="button" size="sm" onClick={() => handleOpenReceipt(order)} className="h-9 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white">
+                              <ClipboardCheck className="w-4 h-4" /> {status === 'partially_received' ? 'Receber saldo' : 'Conferir recebimento'}
+                            </Button>
+                            {!db.purchaseReceipts.some((receipt) => receipt.purchaseOrderId === order.id) && (
+                              <Button type="button" size="sm" variant="outline" onClick={() => setDeletePurchaseTarget(order)} className="h-9 gap-1.5 border-rose-200 text-xs text-rose-700 hover:bg-rose-50">
+                                <Trash2 className="w-3.5 h-3.5" /> Excluir pedido
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -5021,12 +5034,16 @@ export default function Home() {
       <Dialog open={Boolean(deletePurchaseTarget)} onOpenChange={(open) => !open && setDeletePurchaseTarget(null)}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base text-rose-900"><Trash2 className="w-5 h-5 text-rose-600" /> Excluir compra registrada?</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-base text-rose-900"><Trash2 className="w-5 h-5 text-rose-600" /> Excluir ordem de compra?</DialogTitle>
           </DialogHeader>
           {deletePurchaseTarget && (
             <div className="space-y-3 text-xs text-slate-600">
               <p>Você está prestes a excluir <strong>{deletePurchaseTarget.items.length} item(s)</strong> de <strong>{supplierMap.get(deletePurchaseTarget.supplierId || deletePurchaseTarget.items[0]?.supplierId)?.name || 'fornecedor'}</strong>, registrado(s) em {deletePurchaseTarget.orderDate}.</p>
-              <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">Os históricos de preço e quantidade criados por este registro também serão removidos. Outros registros permanecerão intactos.</div>
+              <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">
+                {deletePurchaseTarget.source === 'regularization'
+                  ? 'O pedido e seus históricos serão removidos; a NF-e continuará preservada e voltará para Aguardando Conciliação.'
+                  : 'Os históricos de preço e quantidade criados por este registro também serão removidos. Outros registros permanecerão intactos.'}
+              </div>
             </div>
           )}
           <DialogFooter className="pt-2">

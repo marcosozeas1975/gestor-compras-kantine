@@ -35,3 +35,6 @@ from information_schema.columns
 where table_schema = 'public'
   and table_name = 'purchase_receipt_items'
   and column_name = 'purchase_order_item_id';
+
+-- Atualiza o cache do PostgREST para que o app reconheça a coluna imediatamente.
+notify pgrst, 'reload schema';

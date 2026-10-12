@@ -1223,6 +1223,30 @@ export function deletePurchaseOrder(
   return { db: newDb, purchaseOrder };
 }
 
+/** Reabre a NF-e relacionada quando a ordem espelho é excluída antes do recebimento. */
+export function restoreTakeatNfeAfterRegularizationDelete(
+  db: AppDatabase,
+  purchaseOrder: PurchaseOrderRecord
+): AppDatabase {
+  if (purchaseOrder.source !== 'regularization') return db;
+  const takeatNfeImports = (db.takeatNfeImports || []).map((entry) =>
+    entry.purchaseOrderId === purchaseOrder.id || entry.id === purchaseOrder.takeatNfeImportId
+      ? {
+          ...entry,
+          status: 'pending_review' as const,
+          resolutionType: undefined,
+          purchaseOrderId: undefined,
+          supplierId: undefined,
+          regularizationReasonCode: undefined,
+          regularizationReason: undefined,
+          buyerId: undefined,
+          buyerName: undefined
+        }
+      : entry
+  );
+  return { ...db, takeatNfeImports };
+}
+
 /** Cancela logicamente um pedido; o pedido e o motivo ficam no histórico, mas a compra cancelada deixa de compor preços ativos. */
 export function cancelPurchaseOrder(
   db: AppDatabase,

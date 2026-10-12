@@ -10,7 +10,7 @@ import {
   REGULARIZATION_REASONS
 } from './takeatIntegration';
 import { AppDatabase, Product, Supplier, TakeatNfeImportRecord } from '../types';
-import { normalizeDatabase } from './storage';
+import { deletePurchaseOrder, normalizeDatabase, restoreTakeatNfeAfterRegularizationDelete } from './storage';
 
 describe('Takeat Integration Rules & Matching', () => {
   const sampleProducts: Product[] = [
@@ -235,5 +235,55 @@ describe('Takeat Integration Rules & Matching', () => {
     expect(result.purchaseOrder.receiptStatus).toBe('pending');
     expect(result.updatedNfe.status).toBe('regularization_pending');
     expect(result.updatedNfe.purchaseOrderId).toBe(result.purchaseOrder.id);
+  });
+
+  it('returns an NF-e to review after deleting an unreceived regularization order', () => {
+    const nfe: TakeatNfeImportRecord = {
+      id: 'nfe_import_to_delete',
+      takeatNfeId: 'NF-77',
+      restaurantId: 'restaurant_1',
+      accessKey: 'access-key-77',
+      number: '77',
+      issuedAt: '2026-10-10T10:00:00Z',
+      supplierName: 'Fornecedor regularizado',
+      supplierId: 'sup_1',
+      totalAmount: 100,
+      status: 'regularization_pending',
+      resolutionType: 'regularization',
+      purchaseOrderId: 'order_regularization_to_delete',
+      regularizationReasonCode: 'ceo_purchase',
+      regularizationReason: 'Compra feita pela CEO',
+      buyerId: 'buyer_1',
+      buyerName: 'CEO Kantine',
+      lines: [],
+      importedAt: '2026-10-10T10:05:00Z'
+    };
+    const order = {
+      id: nfe.purchaseOrderId!,
+      orderDate: '2026-10-10',
+      recordedAt: '2026-10-10T10:05:00Z',
+      weekLabel: 'Regularização NF-e 77',
+      supplierId: 'sup_1',
+      source: 'regularization' as const,
+      takeatNfeImportId: nfe.id,
+      orderStatus: 'active' as const,
+      receiptStatus: 'pending' as const,
+      totalAmount: 100,
+      items: []
+    };
+    const db = normalizeDatabase({ products: sampleProducts, suppliers: sampleSuppliers, purchaseOrders: [order], takeatNfeImports: [nfe] });
+    const deleted = deletePurchaseOrder(db, order.id);
+    const restored = restoreTakeatNfeAfterRegularizationDelete(deleted.db, deleted.purchaseOrder!);
+
+    expect(restored.purchaseOrders).toHaveLength(0);
+    expect(restored.takeatNfeImports[0]).toMatchObject({
+      id: nfe.id,
+      status: 'pending_review',
+      resolutionType: undefined,
+      purchaseOrderId: undefined,
+      supplierId: undefined,
+      regularizationReason: undefined,
+      buyerId: undefined
+    });
   });
 });
