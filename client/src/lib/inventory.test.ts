@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Product, Supplier, WeeklyOrderSelectionItem } from '../types';
 import {
   confirmPurchaseReceipt,
+  calculateUnitPriceFromLineTotal,
   cancelPurchaseOrder,
   getInventoryBalanceMap,
+  getUnitConversionFactor,
   getPurchaseOrderLineReceivedQuantities,
   getPurchaseOrderReceivedQuantities,
   generateManagerCatalog,
@@ -201,6 +203,92 @@ describe('controle de estoque', () => {
     expect(second.db.purchaseOrders[0].receiptStatus).toBe('received');
     expect(getPurchaseOrderReceivedQuantities(second.db, purchaseOrder.id).get(product.id)).toBe(10);
     expect(getInventoryBalanceMap(second.db).get(product.id)).toBe(10);
+  });
+
+  it('registra produto substituto e converte quantidades separadamente para pedido e unidade-base do estoque', () => {
+    const db = buildDatabase();
+    const substitute: Product = {
+      id: 'prod_substitute_test',
+      name: 'Produto substituto em unidade',
+      category: 'Geral',
+      unit: 'UN',
+      supplierIds: [supplier.id],
+      history: []
+    };
+    const { db: purchaseDb, purchaseOrder } = buildOrder(normalizeDatabase({
+      products: [product, substitute],
+      suppliers: [supplier],
+      categories: ['Geral']
+    }));
+    const first = confirmPurchaseReceipt(purchaseDb, {
+      purchaseOrder,
+      receivedDate: '2026-10-06',
+      items: [{
+        purchaseOrderItemId: purchaseOrder.items[0].lineId,
+        orderProductId: product.id,
+        orderQuantityReceived: 8,
+        orderConversionFactor: 4,
+        stockQuantityReceived: 24,
+        stockUnit: 'UN',
+        stockConversionFactor: 12,
+        receivedStockUnitPrice: 10,
+        receivedLineTotal: 240,
+        productId: substitute.id,
+        productName: substitute.name,
+        unit: 'CX',
+        quantityOrdered: 10,
+        quantityReceived: 2,
+        receivedUnitPrice: 120
+      }]
+    });
+
+    expect(first.db.purchaseOrders[0].receiptStatus).toBe('partially_received');
+    expect(getPurchaseOrderReceivedQuantities(first.db, purchaseOrder.id).get(product.id)).toBe(8);
+    expect(first.receipt.items[0]).toMatchObject({
+      orderProductId: product.id,
+      orderQuantityReceived: 8,
+      productId: substitute.id,
+      unit: 'CX',
+      quantityReceived: 2,
+      stockQuantityReceived: 24,
+      stockUnit: 'UN'
+    });
+    expect(getInventoryBalanceMap(first.db).get(substitute.id)).toBe(24);
+    expect(getInventoryBalanceMap(first.db).get(product.id)).toBeUndefined();
+
+    const final = confirmPurchaseReceipt(first.db, {
+      purchaseOrder,
+      receivedDate: '2026-10-07',
+      items: [{
+        purchaseOrderItemId: purchaseOrder.items[0].lineId,
+        orderProductId: product.id,
+        orderQuantityReceived: 2,
+        orderConversionFactor: 1,
+        stockQuantityReceived: 2,
+        stockUnit: 'KG',
+        stockConversionFactor: 1,
+        productId: product.id,
+        productName: product.name,
+        unit: 'KG',
+        quantityOrdered: 10,
+        quantityReceived: 2
+      }]
+    });
+    expect(final.db.purchaseOrders[0].receiptStatus).toBe('received');
+    expect(getInventoryBalanceMap(final.db).get(substitute.id)).toBe(24);
+    expect(getInventoryBalanceMap(final.db).get(product.id)).toBe(2);
+  });
+
+  it('converte automaticamente somente entre unidades conhecidas e equivalentes', () => {
+    expect(getUnitConversionFactor('ML', 'L')).toBe(0.001);
+    expect(getUnitConversionFactor('LT', 'L')).toBe(1);
+    expect(getUnitConversionFactor('KG', 'UN')).toBeUndefined();
+  });
+
+  it('recalcula o preço unitário da conferência pelo total fiscal e pela quantidade alterada', () => {
+    expect(calculateUnitPriceFromLineTotal(240, 8)).toBe(30);
+    expect(calculateUnitPriceFromLineTotal(240, 2)).toBe(120);
+    expect(calculateUnitPriceFromLineTotal(240, 0)).toBeUndefined();
   });
 
   it('permite excluir pedido com recibo zerado, mas bloqueia quando houve entrada real', () => {

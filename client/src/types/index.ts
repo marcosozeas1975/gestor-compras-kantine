@@ -194,6 +194,16 @@ export interface PurchaseOrderRecord {
 export interface PurchaseReceiptItem {
   /** Linha exata do pedido atendida por este item do recebimento. */
   purchaseOrderItemId?: string;
+  /** Produto/unidade do pedido usados para avançar o saldo, mesmo em caso de substituição na entrega. */
+  orderProductId?: string;
+  orderQuantityReceived?: number;
+  orderConversionFactor?: number;
+  /** Quantidade e unidade-base efetivamente lançadas no estoque após conversão. */
+  stockQuantityReceived?: number;
+  stockUnit?: UnitOfMeasure;
+  stockConversionFactor?: number;
+  receivedStockUnitPrice?: number;
+  receivedLineTotal?: number;
   productId: string;
   productName: string;
   unit: UnitOfMeasure;

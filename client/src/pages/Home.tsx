@@ -46,6 +46,8 @@ import {
   getPurchaseOrderLineReceivedQuantities,
   hasPurchaseOrderReceiptActivity,
   getPurchaseOrderReceiptStatus,
+  getUnitConversionFactor,
+  calculateUnitPriceFromLineTotal,
   updatePurchaseOrderItems,
   recordInventoryCount,
   recordManualInventoryIssue,
@@ -310,6 +312,11 @@ export default function Home() {
   const [receiptDate, setReceiptDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [receiptItems, setReceiptItems] = useState<PurchaseReceiptItem[]>([]);
   const [receiptPriceDrafts, setReceiptPriceDrafts] = useState<Record<string, string>>({});
+  const [receiptQuantityDrafts, setReceiptQuantityDrafts] = useState<Record<string, string>>({});
+  const [receiptOrderFactorDrafts, setReceiptOrderFactorDrafts] = useState<Record<string, string>>({});
+  const [receiptStockFactorDrafts, setReceiptStockFactorDrafts] = useState<Record<string, string>>({});
+  const [receiptLineTotalDrafts, setReceiptLineTotalDrafts] = useState<Record<string, string>>({});
+  const [receiptProductSearchDrafts, setReceiptProductSearchDrafts] = useState<Record<string, string>>({});
   const [receiptNotes, setReceiptNotes] = useState('');
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
   const [issueProductId, setIssueProductId] = useState('');
@@ -1183,6 +1190,172 @@ export default function Home() {
     }
   };
 
+  const receiptLineKey = (item: PurchaseReceiptItem) => item.purchaseOrderItemId || item.productId;
+
+  const getOrderLineForReceiptItem = (item: PurchaseReceiptItem) => {
+    if (!receiptTarget) return undefined;
+    const lineIds = getPurchaseOrderLineIds(receiptTarget);
+    const index = lineIds.indexOf(item.purchaseOrderItemId || '');
+    return index >= 0 ? receiptTarget.items[index] : undefined;
+  };
+
+  const parseConversionFactor = (raw?: string, fallback?: number) => {
+    if (raw === undefined) return fallback;
+    if (raw.trim() === '') return undefined;
+    const value = parseBrazilianNumber(raw);
+    return value !== undefined && value > 0 ? value : undefined;
+  };
+
+  const handleReceiptProductChange = (item: PurchaseReceiptItem, productId: string) => {
+    const product = db.products.find((candidate) => candidate.id === productId);
+    const orderItem = getOrderLineForReceiptItem(item);
+    if (!product || !orderItem) return;
+    const key = receiptLineKey(item);
+    const orderFactor = getUnitConversionFactor(product.unit, orderItem.unit);
+    setReceiptOrderFactorDrafts((drafts) => ({ ...drafts, [key]: orderFactor === undefined ? '' : String(orderFactor) }));
+    setReceiptStockFactorDrafts((drafts) => ({ ...drafts, [key]: '1' }));
+    setReceiptProductSearchDrafts((drafts) => ({ ...drafts, [key]: '' }));
+    setReceiptQuantityDrafts((drafts) => ({ ...drafts, [key]: '' }));
+    setReceiptLineTotalDrafts((drafts) => ({ ...drafts, [key]: '' }));
+    setReceiptPriceDrafts((drafts) => ({ ...drafts, [key]: product.id === orderItem.productId ? (orderItem.pricePaid === undefined ? '' : String(orderItem.pricePaid)) : '' }));
+    setReceiptItems((items) => items.map((current) => receiptLineKey(current) !== key ? current : {
+      ...current,
+      productId: product.id,
+      productName: product.name,
+      unit: product.unit,
+      orderProductId: orderItem.productId,
+      quantityReceived: 0,
+      orderConversionFactor: orderFactor,
+      orderQuantityReceived: 0,
+      stockUnit: product.unit,
+      stockConversionFactor: 1,
+      stockQuantityReceived: 0,
+      receivedUnitPrice: product.id === orderItem.productId ? orderItem.pricePaid : undefined,
+      receivedStockUnitPrice: product.id === orderItem.productId ? orderItem.pricePaid : undefined,
+      receivedLineTotal: undefined
+    }));
+  };
+
+  const handleReceiptUnitChange = (item: PurchaseReceiptItem, unit: UnitOfMeasure) => {
+    const key = receiptLineKey(item);
+    const orderItem = getOrderLineForReceiptItem(item);
+    const stockProduct = db.products.find((product) => product.id === item.productId);
+    if (!orderItem || !stockProduct) return;
+    const orderFactor = getUnitConversionFactor(unit, orderItem.unit);
+    const stockFactor = getUnitConversionFactor(unit, stockProduct.unit);
+    const orderFactorDraft = orderFactor === undefined ? '' : String(orderFactor);
+    const stockFactorDraft = stockFactor === undefined ? '' : String(stockFactor);
+    setReceiptOrderFactorDrafts((drafts) => ({ ...drafts, [key]: orderFactorDraft }));
+    setReceiptStockFactorDrafts((drafts) => ({ ...drafts, [key]: stockFactorDraft }));
+    setReceiptItems((items) => items.map((current) => {
+      if (receiptLineKey(current) !== key) return current;
+      const rawTotal = parseBrazilianNumber(receiptLineTotalDrafts[key] || '');
+      return {
+        ...current,
+        unit,
+        orderConversionFactor: orderFactor,
+        orderQuantityReceived: orderFactor === undefined ? undefined : current.quantityReceived * orderFactor,
+        stockConversionFactor: stockFactor,
+        stockQuantityReceived: stockFactor === undefined ? undefined : current.quantityReceived * stockFactor,
+        receivedLineTotal: rawTotal,
+        receivedUnitPrice: rawTotal !== undefined && current.quantityReceived > 0 ? rawTotal / current.quantityReceived : current.receivedUnitPrice,
+        receivedStockUnitPrice: rawTotal !== undefined && current.quantityReceived * (stockFactor || 0) > 0
+          ? rawTotal / (current.quantityReceived * (stockFactor as number))
+          : current.receivedStockUnitPrice
+      };
+    }));
+  };
+
+  const handleReceiptQuantityChange = (item: PurchaseReceiptItem, rawValue: string, commit = false) => {
+    const key = receiptLineKey(item);
+    setReceiptQuantityDrafts((drafts) => ({ ...drafts, [key]: rawValue }));
+    if (!commit && /[,.]$/.test(rawValue.trim())) return;
+    const quantity = rawValue.trim() ? parseBrazilianNumber(rawValue) : 0;
+    if (quantity === undefined || quantity < 0) return;
+    const orderFactor = parseConversionFactor(receiptOrderFactorDrafts[key], item.orderConversionFactor);
+    const stockFactor = parseConversionFactor(receiptStockFactorDrafts[key], item.stockConversionFactor);
+    const total = parseBrazilianNumber(receiptLineTotalDrafts[key] || '');
+    const price = parseBrazilianNumber(receiptPriceDrafts[key] || '');
+    setReceiptItems((items) => items.map((current) => receiptLineKey(current) !== key ? current : {
+      ...current,
+      quantityReceived: quantity,
+      orderQuantityReceived: orderFactor === undefined ? undefined : quantity * orderFactor,
+      stockQuantityReceived: stockFactor === undefined ? undefined : quantity * stockFactor,
+      receivedLineTotal: total,
+      receivedUnitPrice: total !== undefined ? calculateUnitPriceFromLineTotal(total, quantity) : price,
+      receivedStockUnitPrice: total !== undefined && quantity > 0 && stockFactor !== undefined
+        ? total / (quantity * stockFactor)
+        : (total === undefined && price !== undefined && stockFactor !== undefined ? price / stockFactor : undefined)
+    }));
+    if (commit) {
+      setReceiptQuantityDrafts((drafts) => {
+        const next = { ...drafts };
+        delete next[key];
+        return next;
+      });
+    }
+    if (total !== undefined && quantity > 0) {
+      const calculatedPrice = calculateUnitPriceFromLineTotal(total, quantity);
+      if (calculatedPrice !== undefined) setReceiptPriceDrafts((drafts) => ({ ...drafts, [key]: String(calculatedPrice) }));
+    }
+  };
+
+  const handleReceiptFactorChange = (item: PurchaseReceiptItem, kind: 'order' | 'stock', rawValue: string) => {
+    const key = receiptLineKey(item);
+    const value = parseConversionFactor(rawValue);
+    if (kind === 'order') setReceiptOrderFactorDrafts((drafts) => ({ ...drafts, [key]: rawValue }));
+    else setReceiptStockFactorDrafts((drafts) => ({ ...drafts, [key]: rawValue }));
+    if (value === undefined) return;
+    const quantity = parseBrazilianNumber(receiptQuantityDrafts[key] || '') ?? item.quantityReceived;
+    const orderFactor = kind === 'order' ? value : parseConversionFactor(receiptOrderFactorDrafts[key], item.orderConversionFactor);
+    const stockFactor = kind === 'stock' ? value : parseConversionFactor(receiptStockFactorDrafts[key], item.stockConversionFactor);
+    const total = parseBrazilianNumber(receiptLineTotalDrafts[key] || '');
+    const price = parseBrazilianNumber(receiptPriceDrafts[key] || '');
+    setReceiptItems((items) => items.map((current) => receiptLineKey(current) !== key ? current : {
+      ...current,
+      orderConversionFactor: orderFactor,
+      orderQuantityReceived: orderFactor === undefined ? undefined : quantity * orderFactor,
+      stockConversionFactor: stockFactor,
+      stockQuantityReceived: stockFactor === undefined ? undefined : quantity * stockFactor,
+      receivedStockUnitPrice: total !== undefined && quantity > 0 && stockFactor !== undefined
+        ? total / (quantity * stockFactor)
+        : (total === undefined && price !== undefined && stockFactor !== undefined ? price / stockFactor : undefined)
+    }));
+  };
+
+  const handleReceiptPriceChange = (item: PurchaseReceiptItem, rawValue: string) => {
+    const key = receiptLineKey(item);
+    setReceiptPriceDrafts((drafts) => ({ ...drafts, [key]: rawValue }));
+    setReceiptLineTotalDrafts((drafts) => ({ ...drafts, [key]: '' }));
+    const price = parseBrazilianNumber(rawValue);
+    const stockFactor = parseConversionFactor(receiptStockFactorDrafts[key], item.stockConversionFactor);
+    if (price === undefined || price < 0 || stockFactor === undefined) return;
+    setReceiptItems((items) => items.map((current) => receiptLineKey(current) === key ? {
+      ...current,
+      receivedUnitPrice: price,
+      receivedLineTotal: undefined,
+      receivedStockUnitPrice: price / stockFactor
+    } : current));
+  };
+
+  const handleReceiptTotalChange = (item: PurchaseReceiptItem, rawValue: string) => {
+    const key = receiptLineKey(item);
+    setReceiptLineTotalDrafts((drafts) => ({ ...drafts, [key]: rawValue }));
+    const total = parseBrazilianNumber(rawValue);
+    const quantity = parseBrazilianNumber(receiptQuantityDrafts[key] || '') ?? item.quantityReceived;
+    const stockFactor = parseConversionFactor(receiptStockFactorDrafts[key], item.stockConversionFactor);
+    if (total === undefined || total < 0 || quantity <= 0 || stockFactor === undefined) return;
+    const price = calculateUnitPriceFromLineTotal(total, quantity);
+    if (price === undefined) return;
+    setReceiptPriceDrafts((drafts) => ({ ...drafts, [key]: String(price) }));
+    setReceiptItems((items) => items.map((current) => receiptLineKey(current) === key ? {
+      ...current,
+      receivedLineTotal: total,
+      receivedUnitPrice: price,
+      receivedStockUnitPrice: total / (quantity * stockFactor)
+    } : current));
+  };
+
   const handleOpenReceipt = (order: PurchaseOrderRecord) => {
     const status = receiptStatusByOrderId.get(order.id);
     if (status === 'received') {
@@ -1194,11 +1367,23 @@ export default function Home() {
     setReceiptTarget(order);
     setReceiptDate(new Date().toISOString().split('T')[0]);
     setReceiptNotes('');
+    setReceiptQuantityDrafts({});
+    setReceiptOrderFactorDrafts({});
+    setReceiptStockFactorDrafts({});
+    setReceiptLineTotalDrafts({});
+    setReceiptProductSearchDrafts({});
     setReceiptPriceDrafts(Object.fromEntries(order.items.map((item, index) => [
       lineIds[index], item.pricePaid === undefined ? '' : String(item.pricePaid)
     ])));
     setReceiptItems(order.items.map((item, index) => ({
       purchaseOrderItemId: lineIds[index],
+      orderProductId: item.productId,
+      orderQuantityReceived: Math.max(0, item.quantityBought - (receivedByLine.get(lineIds[index]) || 0)),
+      orderConversionFactor: 1,
+      stockQuantityReceived: Math.max(0, item.quantityBought - (receivedByLine.get(lineIds[index]) || 0)),
+      stockUnit: item.unit,
+      stockConversionFactor: 1,
+      receivedStockUnitPrice: item.pricePaid,
       productId: item.productId,
       productName: item.productName,
       unit: item.unit,
@@ -1215,15 +1400,38 @@ export default function Home() {
     try {
       const itemsWithParsedPrices = receiptItems.map((item) => {
         const lineId = item.purchaseOrderItemId || '';
+        const orderItem = getOrderLineForReceiptItem(item);
+        if (!orderItem) throw new Error(`Não foi possível identificar a linha do pedido para ${item.productName}.`);
+        const quantity = parseBrazilianNumber(receiptQuantityDrafts[lineId] ?? String(item.quantityReceived)) ?? 0;
+        const orderFactor = parseConversionFactor(receiptOrderFactorDrafts[lineId], item.orderConversionFactor);
+        const stockFactor = parseConversionFactor(receiptStockFactorDrafts[lineId], item.stockConversionFactor);
+        const stockProduct = db.products.find((product) => product.id === item.productId);
+        if (quantity > 0 && orderFactor === undefined) {
+          throw new Error(`Informe o fator para converter ${item.unit} em ${orderItem.unit} para ${item.productName}.`);
+        }
+        if (quantity > 0 && stockFactor === undefined) {
+          throw new Error(`Informe o fator para converter ${item.unit} em ${stockProduct?.unit || 'a unidade-base do estoque'} para ${item.productName}.`);
+        }
         const draft = receiptPriceDrafts[lineId];
-        if (draft === undefined) return item;
-        const { receivedUnitPrice: _oldPrice, ...withoutPrice } = item;
-        if (!draft.trim()) return withoutPrice;
-        const parsedPrice = parseBrazilianNumber(draft);
-        if (parsedPrice === undefined || parsedPrice < 0) {
+        const lineTotal = parseBrazilianNumber(receiptLineTotalDrafts[lineId] || '');
+        let parsedPrice = draft === undefined || !draft.trim() ? item.receivedUnitPrice : parseBrazilianNumber(draft);
+        if (lineTotal !== undefined) parsedPrice = calculateUnitPriceFromLineTotal(lineTotal, quantity);
+        if (parsedPrice !== undefined && (parsedPrice < 0 || !Number.isFinite(parsedPrice))) {
           throw new Error(`Preço recebido inválido para ${item.productName}. Digite um valor como 12,50.`);
         }
-        return { ...withoutPrice, receivedUnitPrice: parsedPrice };
+        return {
+          ...item,
+          quantityReceived: quantity,
+          orderProductId: orderItem.productId,
+          orderQuantityReceived: quantity * (orderFactor ?? 1),
+          orderConversionFactor: orderFactor ?? 1,
+          stockUnit: stockProduct?.unit || item.unit,
+          stockQuantityReceived: quantity * (stockFactor ?? 1),
+          stockConversionFactor: stockFactor ?? 1,
+          receivedUnitPrice: parsedPrice,
+          receivedStockUnitPrice: parsedPrice === undefined ? undefined : parsedPrice / (stockFactor ?? 1),
+          receivedLineTotal: lineTotal ?? (parsedPrice === undefined ? undefined : quantity * parsedPrice)
+        };
       });
       // Defesa adicional contra uma ação de estoque disparada no mesmo ciclo
       // de renderização em que currentOrder foi atualizado.
@@ -4635,7 +4843,7 @@ export default function Home() {
 
       {/* MODAL: CONFIRMAÇÃO DE RECEBIMENTO */}
       <Dialog open={isReceiptModalOpen} onOpenChange={(open) => { setIsReceiptModalOpen(open); if (!open) setReceiptTarget(null); }}>
-        <DialogContent className="sm:max-w-[760px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[1120px] max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base text-amber-950"><ClipboardCheck className="w-5 h-5 text-amber-600" /> Confirmar recebimento</DialogTitle>
             <p className="text-xs text-slate-500">Ajuste quantidades e valores conferidos. Somente ao confirmar os itens recebidos serão lançados no estoque.</p>
@@ -4646,23 +4854,75 @@ export default function Home() {
                 <div><span className="text-slate-500">Fornecedor</span><p className="font-bold text-amber-950">{supplierMap.get(receiptTarget.supplierId || receiptTarget.items[0]?.supplierId)?.name || 'Não informado'}</p></div>
                 <div><label className="text-slate-500 block mb-1">Data do recebimento</label><Input type="date" value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} className="h-8 text-xs bg-white" /></div>
               </div>
-              <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <div className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 bg-slate-50 px-3 py-2 text-[10px] uppercase font-semibold tracking-wide text-slate-500"><span>Produto</span><span>Pedido</span><span>Já recebido</span><span>Receber agora</span><span>Preço recebido</span></div>
-                <div className="divide-y divide-slate-100">
-                  {receiptItems.map((item) => {
-                    const alreadyReceived = getPurchaseOrderLineReceivedQuantities(db, receiptTarget).get(item.purchaseOrderItemId || '') || 0;
-                    const remaining = Math.max(0, item.quantityOrdered - alreadyReceived);
-                    return <div key={item.purchaseOrderItemId || `${receiptTarget.id}_${item.productId}`} className="grid min-w-[700px] grid-cols-[minmax(220px,1fr)_76px_76px_105px_120px] gap-2 items-center px-3 py-2">
-                      <div className="min-w-0"><p className="text-xs font-semibold text-slate-800 truncate">{item.productName}</p><div className="flex items-center gap-1.5 text-[10px] text-slate-500"><span>{item.unit}</span><Badge variant="outline" className={`px-1 py-0 text-[9px] ${receiptItemStatusClass(alreadyReceived, item.quantityOrdered)}`}>{receiptItemStatusLabel(alreadyReceived, item.quantityOrdered)}</Badge></div></div>
-                      <span className="text-xs text-center text-slate-600">{item.quantityOrdered}</span>
-                      <span className="text-xs text-center font-semibold text-blue-700">{alreadyReceived}</span>
-                      <Input type="number" min="0" max={remaining} step="any" value={item.quantityReceived} onChange={(event) => setReceiptItems((items) => items.map((current) => current.purchaseOrderItemId === item.purchaseOrderItemId ? { ...current, quantityReceived: Number(event.target.value) || 0 } : current))} className="h-8 text-xs text-center" aria-label={`Quantidade recebida agora de ${item.productName}`} />
-                      <Input type="text" inputMode="decimal" value={receiptPriceDrafts[item.purchaseOrderItemId || ''] ?? (item.receivedUnitPrice === undefined ? '' : String(item.receivedUnitPrice))} placeholder="sem preço" onChange={(event) => setReceiptPriceDrafts((drafts) => ({ ...drafts, [item.purchaseOrderItemId || '']: event.target.value }))} className="h-8 text-xs text-right" aria-label={`Preço recebido de ${item.productName}`} />
-                    </div>;
-                  })}
-                </div>
+              <div className="space-y-3">
+                {receiptItems.map((item) => {
+                  const key = receiptLineKey(item);
+                  const orderItem = getOrderLineForReceiptItem(item);
+                  const alreadyReceived = getPurchaseOrderLineReceivedQuantities(db, receiptTarget).get(key) || 0;
+                  const remaining = Math.max(0, (orderItem?.quantityBought || item.quantityOrdered) - alreadyReceived);
+                  const quantityText = receiptQuantityDrafts[key] ?? String(item.quantityReceived).replace('.', ',');
+                  const quantity = parseBrazilianNumber(quantityText) ?? 0;
+                  const orderFactor = parseConversionFactor(receiptOrderFactorDrafts[key], item.orderConversionFactor);
+                  const stockFactor = parseConversionFactor(receiptStockFactorDrafts[key], item.stockConversionFactor);
+                  const totalDraft = receiptLineTotalDrafts[key] || '';
+                  const explicitTotal = parseBrazilianNumber(totalDraft);
+                  const unitPrice = parseBrazilianNumber(receiptPriceDrafts[key] || '') ?? item.receivedUnitPrice;
+                  const computedTotal = explicitTotal ?? (unitPrice === undefined ? undefined : quantity * unitPrice);
+                  const orderName = orderItem?.productName || item.productName;
+                  const productQuery = (receiptProductSearchDrafts[key] || '').trim().toLocaleLowerCase('pt-BR');
+                  const matchingProducts = db.products
+                    .filter((product) => product.id === item.productId || !productQuery || product.name.toLocaleLowerCase('pt-BR').includes(productQuery))
+                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+                  return <div key={key} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wide text-slate-700">Linha do pedido</span>
+                        <Badge variant="outline" className={`px-1.5 py-0 text-[10px] ${receiptItemStatusClass(alreadyReceived, orderItem?.quantityBought || item.quantityOrdered)}`}>{receiptItemStatusLabel(alreadyReceived, orderItem?.quantityBought || item.quantityOrdered)}</Badge>
+                      </div>
+                      <p className="text-[11px] text-slate-500">Pedido: <strong>{orderItem?.quantityBought || item.quantityOrdered} {orderItem?.unit || item.unit}</strong> · Já recebido: <strong className="text-blue-700">{alreadyReceived} {orderItem?.unit || item.unit}</strong> · Restante: <strong>{remaining} {orderItem?.unit || item.unit}</strong></p>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(250px,1.1fr)_minmax(200px,1fr)_110px_115px]">
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Produto efetivamente recebido / lançado no estoque</label>
+                        <Input type="search" value={receiptProductSearchDrafts[key] ?? ''} onChange={(event) => setReceiptProductSearchDrafts((drafts) => ({ ...drafts, [key]: event.target.value }))} placeholder="Pesquisar produto no catálogo..." className="h-8 text-xs" aria-label={`Pesquisar produto recebido na linha de ${orderName}`} />
+                        <select value={item.productId} onChange={(event) => handleReceiptProductChange(item, event.target.value)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-xs" aria-label={`Produto recebido para ${orderName}`}>
+                          {matchingProducts.map((product) => <option key={product.id} value={product.id}>{product.name} · unidade-base {product.unit}</option>)}
+                        </select>
+                        <p className="text-[10px] leading-snug text-slate-500">O item esperado no pedido é <strong>{orderName}</strong> ({orderItem?.unit || item.unit}). A substituição será registrada e a pendência continuará vinculada a essa linha do pedido.</p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Unidade informada na conferência</label>
+                        <select value={item.unit} onChange={(event) => handleReceiptUnitChange(item, event.target.value as UnitOfMeasure)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-xs" aria-label={`Unidade recebida de ${orderName}`}>
+                          {PRODUCT_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                        </select>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div><label className="mb-1 block text-[10px] text-slate-500">Para unidade do pedido ({orderItem?.unit || item.unit})</label><Input type="text" inputMode="decimal" value={receiptOrderFactorDrafts[key] ?? (item.orderConversionFactor === undefined ? '' : String(item.orderConversionFactor))} onChange={(event) => handleReceiptFactorChange(item, 'order', event.target.value)} placeholder="fator" className="h-8 text-xs text-right" aria-label={`Fator para unidade do pedido de ${orderName}`} /></div>
+                          <div><label className="mb-1 block text-[10px] text-slate-500">Para estoque ({db.products.find((product) => product.id === item.productId)?.unit || item.unit})</label><Input type="text" inputMode="decimal" value={receiptStockFactorDrafts[key] ?? (item.stockConversionFactor === undefined ? '' : String(item.stockConversionFactor))} onChange={(event) => handleReceiptFactorChange(item, 'stock', event.target.value)} placeholder="fator" className="h-8 text-xs text-right" aria-label={`Fator para unidade de estoque de ${orderName}`} /></div>
+                        </div>
+                        <p className="text-[10px] text-slate-500">Fatores: quanto 1 {item.unit} representa na unidade do pedido e na unidade-base do produto.</p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Receber agora</label>
+                        <Input type="text" inputMode="decimal" value={quantityText} onChange={(event) => handleReceiptQuantityChange(item, event.target.value)} onBlur={() => handleReceiptQuantityChange(item, quantityText, true)} className="h-9 text-right text-xs" aria-label={`Quantidade recebida agora de ${orderName}`} />
+                        <p className="text-[10px] text-slate-500">Pedido: {quantity * (orderFactor ?? 0)} {orderItem?.unit || item.unit}</p>
+                        <p className="text-[10px] text-slate-500">Estoque: {quantity * (stockFactor ?? 0)} {db.products.find((product) => product.id === item.productId)?.unit || item.unit}</p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Preço recebido / {item.unit}</label>
+                        <Input type="text" inputMode="decimal" value={receiptPriceDrafts[key] ?? ''} placeholder="sem preço" onChange={(event) => handleReceiptPriceChange(item, event.target.value)} className="h-9 text-right text-xs" aria-label={`Preço recebido de ${orderName}`} />
+                        <label className="block text-[10px] text-slate-500">Total da linha fiscal (opcional)</label>
+                        <Input type="text" inputMode="decimal" value={totalDraft} placeholder={computedTotal === undefined ? 'informe o total' : computedTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} onChange={(event) => handleReceiptTotalChange(item, event.target.value)} className="h-8 text-right text-xs" aria-label={`Total fiscal recebido de ${orderName}`} />
+                        <p className="text-[10px] font-medium text-slate-600">Preço calculado: {computedTotal === undefined || quantity <= 0 ? '—' : (computedTotal / quantity).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} / {item.unit}</p>
+                      </div>
+                    </div>
+                  </div>;
+                })}
               </div>
-              <p className="text-[11px] text-slate-500">Informe zero nos itens que não chegaram. O valor em “Receber agora” é somado ao histórico de recebimentos e nunca pode ultrapassar o saldo restante.</p>
+              <p className="text-[11px] text-slate-500">Informe zero nos itens que não chegaram. Quando a unidade recebida diferir da unidade do pedido ou do produto, confira/insira os fatores de conversão. Se informar o total fiscal da linha, o preço unitário é recalculado como total ÷ quantidade; sem total fiscal, o preço digitado é mantido.</p>
               <Textarea value={receiptNotes} onChange={(event) => setReceiptNotes(event.target.value)} placeholder="Observação geral do recebimento (avarias, faltas, substituições...)" className="text-xs min-h-20" />
             </div>
           )}

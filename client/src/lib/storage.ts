@@ -28,6 +28,25 @@ import { queueCloudDatabaseSync } from './cloudDatabase';
 const STORAGE_KEY = 'lista_compras_db_v1';
 const IMPORTED_DATA_VERSION = 'master-catalog-2026-09-28-v4-categorized';
 
+/** Fator conhecido para converter uma quantidade da unidade informada para outra. */
+export function getUnitConversionFactor(
+  fromUnit: UnitOfMeasure,
+  toUnit: UnitOfMeasure
+): number | undefined {
+  if (fromUnit === toUnit) return 1;
+  const volumeScale: Partial<Record<UnitOfMeasure, number>> = { ML: 1, L: 1000, LT: 1000 };
+  const fromScale = volumeScale[fromUnit];
+  const toScale = volumeScale[toUnit];
+  if (fromScale !== undefined && toScale !== undefined) return fromScale / toScale;
+  return undefined;
+}
+
+/** Recalcula o preço unitário sem alterar o total fiscal recebido na linha. */
+export function calculateUnitPriceFromLineTotal(lineTotal: number, quantity: number): number | undefined {
+  if (!Number.isFinite(lineTotal) || lineTotal < 0 || !Number.isFinite(quantity) || quantity <= 0) return undefined;
+  return lineTotal / quantity;
+}
+
 function normalizePurchaseOrderReceiptStatus(
   status: unknown,
   order: PurchaseOrderRecord,
@@ -40,13 +59,15 @@ function normalizePurchaseOrderReceiptStatus(
     }
     return 'not_tracked';
   }
-  return getReceiptStatusFromQuantities(order, getReceivedQuantities(orderReceipts));
+  return getReceiptStatusFromLineQuantities(order, getReceivedLineQuantitiesFromReceipts(order, orderReceipts));
 }
 
 function getReceivedQuantities(receipts: PurchaseReceiptRecord[]): Map<string, number> {
   const quantities = new Map<string, number>();
   receipts.forEach((receipt) => receipt.items.forEach((item) => {
-    quantities.set(item.productId, (quantities.get(item.productId) || 0) + Math.max(0, item.quantityReceived || 0));
+    const productId = item.orderProductId || item.productId;
+    const quantity = item.orderQuantityReceived ?? item.quantityReceived;
+    quantities.set(productId, (quantities.get(productId) || 0) + Math.max(0, quantity || 0));
   }));
   return quantities;
 }
@@ -65,23 +86,22 @@ export function getPurchaseOrderLineIds(order: { id: string; items: Array<{ prod
   });
 }
 
-/** Quantidade recebida por linha; recibos legados sem ID de linha são distribuídos em ordem. */
-export function getPurchaseOrderLineReceivedQuantities(
-  db: AppDatabase,
-  order: PurchaseOrderRecord
+function getReceivedLineQuantitiesFromReceipts(
+  order: PurchaseOrderRecord,
+  receipts: PurchaseReceiptRecord[]
 ): Map<string, number> {
   const lineIds = getPurchaseOrderLineIds(order);
   const receivedByLine = new Map<string, number>();
   const legacyByProduct = new Map<string, number>();
-  (db.purchaseReceipts || [])
-    .filter((receipt) => receipt.purchaseOrderId === order.id)
-    .forEach((receipt) => receipt.items.forEach((item) => {
-      if (item.purchaseOrderItemId) {
-        receivedByLine.set(item.purchaseOrderItemId, (receivedByLine.get(item.purchaseOrderItemId) || 0) + Math.max(0, item.quantityReceived || 0));
-      } else {
-        legacyByProduct.set(item.productId, (legacyByProduct.get(item.productId) || 0) + Math.max(0, item.quantityReceived || 0));
-      }
-    }));
+  receipts.filter((receipt) => receipt.purchaseOrderId === order.id).forEach((receipt) => receipt.items.forEach((item) => {
+    const quantity = item.orderQuantityReceived ?? item.quantityReceived;
+    if (item.purchaseOrderItemId) {
+      receivedByLine.set(item.purchaseOrderItemId, (receivedByLine.get(item.purchaseOrderItemId) || 0) + Math.max(0, quantity || 0));
+    } else {
+      const productId = item.orderProductId || item.productId;
+      legacyByProduct.set(productId, (legacyByProduct.get(productId) || 0) + Math.max(0, quantity || 0));
+    }
+  }));
 
   const productIds = new Set(order.items.map((item) => item.productId));
   productIds.forEach((productId) => {
@@ -90,13 +110,37 @@ export function getPurchaseOrderLineReceivedQuantities(
       if (item.productId !== productId || legacyRemaining <= 0) return;
       const lineId = lineIds[index];
       const explicitReceived = receivedByLine.get(lineId) || 0;
-      const availableOnLine = Math.max(0, item.quantityBought - explicitReceived);
-      const legacyAllocated = Math.min(legacyRemaining, availableOnLine);
-      if (legacyAllocated > 0) receivedByLine.set(lineId, explicitReceived + legacyAllocated);
-      legacyRemaining -= legacyAllocated;
+      const allocated = Math.min(legacyRemaining, Math.max(0, item.quantityBought - explicitReceived));
+      if (allocated > 0) receivedByLine.set(lineId, explicitReceived + allocated);
+      legacyRemaining -= allocated;
     });
   });
-  return new Map(lineIds.map((lineId, index) => [lineId, receivedByLine.get(lineId) || 0]));
+  return new Map(lineIds.map((lineId) => [lineId, receivedByLine.get(lineId) || 0]));
+}
+
+function getReceiptStatusFromLineQuantities(
+  order: PurchaseOrderRecord,
+  receivedByLine: Map<string, number>
+): PurchaseOrderReceiptStatus {
+  if (order.items.length === 0) return 'pending';
+  const lineIds = getPurchaseOrderLineIds(order);
+  let receivedAny = false;
+  let allReceived = true;
+  order.items.forEach((item, index) => {
+    const received = receivedByLine.get(lineIds[index]) || 0;
+    receivedAny ||= received > 0;
+    if (received + 0.000001 < item.quantityBought) allReceived = false;
+  });
+  if (allReceived) return 'received';
+  return receivedAny ? 'partially_received' : 'pending';
+}
+
+/** Quantidade recebida por linha; recibos legados sem ID de linha são distribuídos em ordem. */
+export function getPurchaseOrderLineReceivedQuantities(
+  db: AppDatabase,
+  order: PurchaseOrderRecord
+): Map<string, number> {
+  return getReceivedLineQuantitiesFromReceipts(order, (db.purchaseReceipts || []).filter((receipt) => receipt.purchaseOrderId === order.id));
 }
 
 /** Indica se existe quantidade recebida que já possa ter abastecido o estoque. */
@@ -110,23 +154,6 @@ export function hasPurchaseOrderReceiptActivity(db: AppDatabase, order: Purchase
     Boolean(movement.referenceId && receiptIds.has(movement.referenceId)) &&
     movement.quantityDelta > 0
   );
-}
-
-function getReceiptStatusFromQuantities(
-  order: PurchaseOrderRecord,
-  quantities: Map<string, number>
-): PurchaseOrderReceiptStatus {
-  let receivedAny = false;
-  let fullyReceived = true;
-  const requiredByProduct = new Map<string, number>();
-  order.items.forEach((item) => requiredByProduct.set(item.productId, (requiredByProduct.get(item.productId) || 0) + item.quantityBought));
-  requiredByProduct.forEach((required, productId) => {
-    const received = quantities.get(productId) || 0;
-    receivedAny ||= received > 0;
-    if (received + 0.000001 < required) fullyReceived = false;
-  });
-  if (fullyReceived && order.items.length > 0) return 'received';
-  return receivedAny ? 'partially_received' : 'pending';
 }
 
 /** Mantém no saldo somente entradas vinculadas a um recebimento de pedido real. */
@@ -446,7 +473,7 @@ export function getPurchaseOrderReceiptStatus(
   if (order.receiptStatus === 'not_tracked' && !(db.purchaseReceipts || []).some((receipt) => receipt.purchaseOrderId === order.id)) {
     return 'not_tracked';
   }
-  return getReceiptStatusFromQuantities(order, getPurchaseOrderReceivedQuantities(db, order.id));
+  return getReceiptStatusFromLineQuantities(order, getPurchaseOrderLineReceivedQuantities(db, order));
 }
 
 function createInventoryMovementId(prefix: string): string {
@@ -479,18 +506,29 @@ export function confirmPurchaseReceipt(
     return { ...item, purchaseOrderItemId: lineId };
   });
   const receivedByLine = getPurchaseOrderLineReceivedQuantities(db, input.purchaseOrder);
-  const receivedQuantities = getPurchaseOrderReceivedQuantities(db, input.purchaseOrder.id);
   const invalid = receiptItems.find((item) => {
     const orderItem = item.purchaseOrderItemId ? orderItemMap.get(item.purchaseOrderItemId) : undefined;
     const alreadyReceived = item.purchaseOrderItemId ? receivedByLine.get(item.purchaseOrderItemId) || 0 : 0;
     const remaining = Math.max(0, (orderItem?.quantityBought || 0) - alreadyReceived);
-    return !orderItem || orderItem.productId !== item.productId || item.quantityReceived < 0 || !Number.isFinite(item.quantityReceived) || item.quantityReceived > remaining + 0.000001;
+    const orderProductId = item.orderProductId || item.productId;
+    const orderQuantityReceived = item.orderQuantityReceived ?? item.quantityReceived;
+    const orderFactor = item.orderConversionFactor ?? 1;
+    const stockFactor = item.stockConversionFactor ?? 1;
+    const stockQuantity = item.stockQuantityReceived ?? item.quantityReceived;
+    const hasValidFactors = Number.isFinite(orderFactor) && orderFactor > 0 &&
+      Number.isFinite(stockFactor) && stockFactor > 0 &&
+      Math.abs(orderQuantityReceived - item.quantityReceived * orderFactor) < 0.000001 &&
+      Math.abs(stockQuantity - item.quantityReceived * stockFactor) < 0.000001;
+    return !orderItem || orderItem.productId !== orderProductId || item.quantityReceived < 0 || !Number.isFinite(item.quantityReceived) ||
+      !Number.isFinite(orderQuantityReceived) || orderQuantityReceived < 0 || orderQuantityReceived > remaining + 0.000001 ||
+      !db.products.some((product) => product.id === item.productId) || !hasValidFactors ||
+      (item.quantityReceived > 0 && stockQuantity <= 0);
   });
   if (invalid) {
     const orderItem = invalid.purchaseOrderItemId ? orderItemMap.get(invalid.purchaseOrderItemId) : undefined;
     const alreadyReceived = invalid.purchaseOrderItemId ? receivedByLine.get(invalid.purchaseOrderItemId) || 0 : 0;
     const remaining = Math.max(0, (orderItem?.quantityBought || 0) - alreadyReceived);
-    throw new Error(`Quantidade recebida inválida para ${invalid.productName}. Restante disponível: ${remaining} ${invalid.unit}.`);
+    throw new Error(`Quantidade recebida inválida para ${invalid.productName}. Restante disponível: ${remaining} ${orderItem?.unit || invalid.unit}.`);
   }
   if (new Set(receiptItems.map((item) => item.purchaseOrderItemId)).size !== receiptItems.length) {
     throw new Error('Cada linha do recebimento deve corresponder a uma linha diferente do pedido.');
@@ -515,15 +553,15 @@ export function confirmPurchaseReceipt(
     }))
   };
   const movements: InventoryMovementRecord[] = receiptItems
-    .filter((item) => item.quantityReceived > 0)
-    .map((item) => ({
-      id: createInventoryMovementId('movement'),
-      productId: item.productId,
-      productName: item.productName,
-      unit: item.unit,
-      movementType: 'purchase_receipt' as const,
-      quantityDelta: item.quantityReceived,
-      unitCost: item.receivedUnitPrice ?? item.orderedUnitPrice,
+      .filter((item) => item.quantityReceived > 0)
+      .map((item) => ({
+        id: createInventoryMovementId('movement'),
+        productId: item.productId,
+        productName: item.productName,
+        unit: item.stockUnit || item.unit,
+        movementType: 'purchase_receipt' as const,
+        quantityDelta: item.stockQuantityReceived ?? item.quantityReceived,
+        unitCost: item.receivedStockUnitPrice ?? item.receivedUnitPrice ?? item.orderedUnitPrice,
       movementDate: input.receivedDate,
       referenceId: receipt.id,
       notes: item.notes || input.notes?.trim() || undefined,
@@ -535,9 +573,9 @@ export function confirmPurchaseReceipt(
       ...db,
       purchaseOrders: db.purchaseOrders.map((order) => {
         if (order.id !== input.purchaseOrder.id) return order;
-        const nextQuantities = new Map(receivedQuantities);
-        receiptItems.forEach((item) => nextQuantities.set(item.productId, (nextQuantities.get(item.productId) || 0) + item.quantityReceived));
-        return { ...order, receiptStatus: getReceiptStatusFromQuantities(order, nextQuantities) };
+        const receiptsIncludingCurrent = [...(db.purchaseReceipts || []), receipt];
+        const receivedByLine = getReceivedLineQuantitiesFromReceipts(order, receiptsIncludingCurrent);
+        return { ...order, receiptStatus: getReceiptStatusFromLineQuantities(order, receivedByLine) };
       }),
       purchaseReceipts: [...(db.purchaseReceipts || []), receipt],
       inventoryMovements: [...(db.inventoryMovements || []), ...movements]
@@ -1156,7 +1194,7 @@ export function updatePurchaseOrderItems(
     items: editedItems,
     receiptStatus: purchaseOrder.receiptStatus === 'not_tracked' && receivedQuantities.size === 0
       ? 'not_tracked'
-      : getReceiptStatusFromQuantities({ ...purchaseOrder, items: editedItems }, receivedQuantities)
+      : getReceiptStatusFromLineQuantities({ ...purchaseOrder, items: editedItems }, receivedQuantities)
   };
   const editedByProduct = new Map<string, typeof editedItems>();
   editedItems.forEach((item) => editedByProduct.set(item.productId, [...(editedByProduct.get(item.productId) || []), item]));
