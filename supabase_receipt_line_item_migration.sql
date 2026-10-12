@@ -1,7 +1,15 @@
--- Gestor de Compras Kantine — recebimento por linha do pedido
+-- Gestor de Compras Kantine — recebimento por linha e entregas parciais
 -- Migração idempotente e não destrutiva. Execute no Supabase SQL Editor.
 -- Permite receber separadamente o mesmo produto quando ele aparece em mais
--- de uma linha do pedido, inclusive com preço unitário diferente.
+-- de uma linha do pedido, inclusive com preço unitário diferente, e permite
+-- registrar mais de um evento de recebimento para o mesmo pedido.
+
+-- Versões antigas limitavam a um único recebimento por pedido. Essa regra
+-- conflita com recebimentos parciais; removê-la preserva todos os registros.
+alter table public.purchase_receipts
+  drop constraint if exists purchase_receipts_purchase_order_id_key;
+alter table public.purchase_receipts
+  drop constraint if exists purchase_receipts_order_unique;
 
 alter table public.purchase_receipt_items
   add column if not exists purchase_order_item_id text;
@@ -38,3 +46,10 @@ where table_schema = 'public'
 
 -- Atualiza o cache do PostgREST para que o app reconheça a coluna imediatamente.
 notify pgrst, 'reload schema';
+
+-- Verificação: não deve retornar uma constraint UNIQUE que inclua purchase_order_id.
+select conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid = 'public.purchase_receipts'::regclass
+  and contype = 'u'
+  and pg_get_constraintdef(oid) ilike '%purchase_order_id%';
