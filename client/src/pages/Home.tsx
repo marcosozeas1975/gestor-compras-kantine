@@ -69,7 +69,7 @@ import {
 import { HISTORICAL_PRODUCT_REFERENCES } from '../lib/historicalProductReferences';
 import { findSimilarProductReferences } from '../lib/productSearch';
 import { parseBrazilianNumber, parseSupplierQuoteText } from '../lib/quoteParsing';
-import { cancelPurchaseOrderInSupabase, deletePurchaseOrderFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, savePurchaseOrderToSupabase, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
+import { cancelPurchaseOrderInSupabase, deletePurchaseOrderFromSupabase, deleteQuoteRequestFromSupabase, loadDatabaseFromSupabase, queueWeeklyDemandSync, savePurchaseOrderToSupabase, saveQuoteRequestToSupabase, subscribeToCloudDatabaseChanges, waitForCloudDatabaseSync } from '../lib/cloudDatabase';
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { TakeatIntegrationSection } from '../components/TakeatIntegrationSection';
@@ -239,6 +239,7 @@ export default function Home() {
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
   const [masterSupplierId, setMasterSupplierId] = useState('');
+  const [isSavingQuote, setIsSavingQuote] = useState(false);
   const [quoteEditorRequestId, setQuoteEditorRequestId] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem(ACTIVE_QUOTE_EDITOR_STORAGE_KEY);
@@ -735,7 +736,11 @@ export default function Home() {
     }));
   };
 
-  const handleSendMasterQuote = (mode: 'copy' | 'whatsapp') => {
+  const handleSendMasterQuote = async (mode: 'copy' | 'whatsapp') => {
+    if (isCloudAuth && isCloudLoading) {
+      toast.info('Aguarde o carregamento do Supabase antes de gerar uma cotação.');
+      return;
+    }
     const supplier = supplierMap.get(masterSupplierId);
     if (!supplier || masterSupplierItems.length === 0) {
       toast.warning('Selecione um fornecedor com ao menos uma pendência vinculada.');
@@ -757,8 +762,12 @@ export default function Home() {
       })),
       operationDate
     );
-    const quoteRequest = upsertQuoteRequest(supplier, masterSupplierItems, message);
-    if (!quoteRequest) return;
+    const whatsappWindow = mode === 'whatsapp' ? window.open('about:blank', '_blank') : null;
+    const quoteRequest = await upsertQuoteRequest(supplier, masterSupplierItems, message);
+    if (!quoteRequest) {
+      whatsappWindow?.close();
+      return;
+    }
     openQuoteEditor(quoteRequest);
     setMasterSupplierId('');
     if (mode === 'copy') {
@@ -770,7 +779,8 @@ export default function Home() {
     const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
     const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
     const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
-    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`, '_blank');
+    if (whatsappWindow) whatsappWindow.location.href = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
+    else toast.warning('A cotação foi salva, mas o navegador bloqueou a janela do WhatsApp. Permita pop-ups para este site.');
     toast.success(`Cotação para ${supplier.name} registrada e WhatsApp preparado.`);
   };
 
@@ -791,7 +801,7 @@ export default function Home() {
     }
   };
 
-  const persistQuoteDraft = (): AppDatabase | null => {
+  const persistQuoteDraft = async (): Promise<AppDatabase | null> => {
     const request = getQuoteEditorRequest();
     if (!request) {
       toast.warning('Selecione uma cotação para editar.');
@@ -831,6 +841,20 @@ export default function Home() {
       : draftMessage;
     const itemsDb = updateQuoteRequestItems(db, request.id, items);
     const newDb = updateQuoteRequestMessage(itemsDb, request.id, message);
+    const requestToSave = newDb.quoteRequests.find((item) => item.id === request.id);
+    if (!requestToSave) return null;
+    if (isCloudAuth) {
+      setIsSavingQuote(true);
+      try {
+        await saveQuoteRequestToSupabase(requestToSave, user?.id);
+      } catch (error) {
+        console.error('[Supabase] Falha ao salvar a cotação:', error);
+        toast.error('A cotação não foi salva no Supabase. Verifique as permissões do perfil ou a migração de cotações.');
+        return null;
+      } finally {
+        setIsSavingQuote(false);
+      }
+    }
     saveDatabase(newDb);
     setDb(newDb);
     setQuoteDraftItems(items);
@@ -838,18 +862,18 @@ export default function Home() {
     return newDb;
   };
 
-  const handleSaveQuoteDraft = () => {
-    if (!persistQuoteDraft()) return;
+  const handleSaveQuoteDraft = async () => {
+    if (!await persistQuoteDraft()) return;
     toast.success('Cotação e itens atualizados.');
   };
 
-  const handleSendEditedQuote = () => {
+  const handleSendEditedQuote = async () => {
     const request = getQuoteEditorRequest();
     if (!request) {
       toast.warning('Selecione uma cotação antes de enviar.');
       return;
     }
-    const savedDb = persistQuoteDraft();
+    const savedDb = await persistQuoteDraft();
     if (!savedDb) return;
     const savedRequest = savedDb.quoteRequests.find((item) => item.id === request.id);
     const message = savedRequest?.message || quoteDraftMessage.trim();
@@ -868,7 +892,7 @@ export default function Home() {
       toast.warning('Selecione uma cotação antes de copiar.');
       return;
     }
-    const savedDb = persistQuoteDraft();
+    const savedDb = await persistQuoteDraft();
     if (!savedDb) return;
     const savedRequest = savedDb.quoteRequests.find((item) => item.id === request.id);
     await navigator.clipboard.writeText(savedRequest?.message || quoteDraftMessage.trim());
@@ -883,8 +907,8 @@ export default function Home() {
     setQuoteDraftItems((items) => items.filter((_, itemIndex) => itemIndex !== index));
   };
 
-  const handleConvertQuoteToOrder = (request: QuoteRequestRecord) => {
-    const savedDb = persistQuoteDraft();
+  const handleConvertQuoteToOrder = async (request: QuoteRequestRecord) => {
+    const savedDb = await persistQuoteDraft();
     if (!savedDb) return;
     const savedRequest = savedDb.quoteRequests.find((item) => item.id === request.id);
     if (!savedRequest) return;
@@ -2205,7 +2229,7 @@ export default function Home() {
     ).slice(0, 80);
   }, [currentOrder.items, db.products, weeklyItemProductSearch]);
 
-  const upsertQuoteRequest = (supplier: Supplier, items: WeeklyOrderSelectionItem[], message: string): QuoteRequestRecord | null => {
+  const upsertQuoteRequest = async (supplier: Supplier, items: WeeklyOrderSelectionItem[], message: string): Promise<QuoteRequestRecord | null> => {
     if (supplier.id === 'sem_fornecedor') {
       toast.warning('Atribua um fornecedor antes de enviar a cotação.');
       return null;
@@ -2223,25 +2247,40 @@ export default function Home() {
       ['sent', 'awaiting_response'].includes(request.status) &&
       request.items.map((item) => `${item.productId}:${item.quantity}`).sort().join('|') === itemKey
     );
+    let refreshedDb: AppDatabase;
+    let quoteRequest: QuoteRequestRecord;
     if (existing) {
-      const refreshedDb = updateQuoteRequestMessage(
+      refreshedDb = updateQuoteRequestMessage(
         updateQuoteRequestItems(db, existing.id, quoteItems),
         existing.id,
         message
       );
-      saveDatabase(refreshedDb);
-      setDb(refreshedDb);
-      return refreshedDb.quoteRequests.find((request) => request.id === existing.id) || existing;
+      quoteRequest = refreshedDb.quoteRequests.find((request) => request.id === existing.id) || existing;
+    } else {
+      const created = createQuoteRequest(db, {
+        supplierId: supplier.id,
+        orderDate: operationDate,
+        message,
+        items: quoteItems
+      });
+      refreshedDb = created.db;
+      quoteRequest = created.quoteRequest;
     }
 
-    const { db: newDb, quoteRequest } = createQuoteRequest(db, {
-      supplierId: supplier.id,
-      orderDate: operationDate,
-      message,
-      items: quoteItems
-    });
-    saveDatabase(newDb);
-    setDb(newDb);
+    if (isCloudAuth) {
+      setIsSavingQuote(true);
+      try {
+        await saveQuoteRequestToSupabase(quoteRequest, user?.id);
+      } catch (error) {
+        console.error('[Supabase] Falha ao salvar a cotação:', error);
+        toast.error('A cotação não foi salva no Supabase. Verifique as permissões do perfil ou a migração de cotações.');
+        return null;
+      } finally {
+        setIsSavingQuote(false);
+      }
+    }
+    saveDatabase(refreshedDb);
+    setDb(refreshedDb);
     return quoteRequest;
   };
 
@@ -2406,10 +2445,17 @@ export default function Home() {
     toast.success(`Retorno de ${supplierMap.get(request.supplierId)?.name || 'fornecedor'} salvo para conferência.`);
   };
 
-  const handleDeleteQuoteRequest = (request: QuoteRequestRecord) => {
+  const handleDeleteQuoteRequest = async (request: QuoteRequestRecord) => {
     const supplierName = supplierMap.get(request.supplierId)?.name || 'este fornecedor';
     const responseWarning = request.response ? ' O retorno recebido e suas linhas também serão excluídos.' : '';
     if (!confirm(`Excluir a cotação para ${supplierName}?${responseWarning}`)) return;
+    try {
+      if (isCloudAuth) await deleteQuoteRequestFromSupabase(request.id);
+    } catch (error) {
+      console.error('[Supabase] Falha ao excluir a cotação:', error);
+      toast.error('Não foi possível excluir a cotação do Supabase. Nenhum dado local foi removido.');
+      return;
+    }
     const newDb = deleteQuoteRequest(db, request.id);
     saveDatabase(newDb);
     setDb(newDb);
@@ -3627,8 +3673,8 @@ export default function Home() {
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3">
                         <div className="text-xs text-slate-600">Total deste fornecedor: <strong className="text-sm text-slate-900">R$ {masterSupplierItems.reduce((total, item) => total + (item.desiredQuantity || 0) * (item.currentPrice || 0), 0).toFixed(2)}</strong></div>
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" variant="outline" size="sm" onClick={() => handleSendMasterQuote('copy')} className="h-9 text-xs gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50"><Copy className="w-3.5 h-3.5" /> Gerar cotação e copiar</Button>
-                          <Button type="button" size="sm" onClick={() => handleSendMasterQuote('whatsapp')} className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5" /> Gerar Cotação e enviar por WhatsApp</Button>
+                          <Button type="button" variant="outline" size="sm" disabled={isSavingQuote || (isCloudAuth && isCloudLoading)} onClick={() => void handleSendMasterQuote('copy')} className="h-9 text-xs gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50"><Copy className="w-3.5 h-3.5" /> Gerar cotação e copiar</Button>
+                          <Button type="button" size="sm" disabled={isSavingQuote || (isCloudAuth && isCloudLoading)} onClick={() => void handleSendMasterQuote('whatsapp')} className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5" /> Gerar Cotação e enviar por WhatsApp</Button>
                           <Button type="button" size="sm" onClick={() => requestPurchaseConfirmation(masterSupplierId, masterSupplierItems.map((item) => ({ ...item, supplierId: masterSupplierId })), operationDate, 'operational')} className="h-9 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5" /> Fechar compra</Button>
                         </div>
                       </div>
@@ -3755,10 +3801,10 @@ export default function Home() {
                       {quoteDraftItems.length} item(ns) • gerada em {new Date(quoteEditorRequest.sentAt || quoteEditorRequest.createdAt).toLocaleString('pt-BR')}
                     </span>
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={handleSaveQuoteDraft} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white">Salvar cotação</Button>
-                      <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyEditedQuote()} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white"><Copy className="w-3.5 h-3.5 mr-1" /> Copiar</Button>
-                      <Button type="button" size="sm" onClick={handleSendEditedQuote} className="h-8 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5 mr-1" /> Enviar por WhatsApp</Button>
-                      <Button type="button" size="sm" onClick={() => handleConvertQuoteToOrder(quoteEditorRequest)} className="h-8 text-[11px] bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Gerar pedido direto</Button>
+                      <Button type="button" variant="outline" size="sm" disabled={isSavingQuote} onClick={() => void handleSaveQuoteDraft()} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white">Salvar cotação</Button>
+                      <Button type="button" variant="outline" size="sm" disabled={isSavingQuote} onClick={() => void handleCopyEditedQuote()} className="h-8 text-[11px] border-blue-200 text-blue-700 hover:bg-white"><Copy className="w-3.5 h-3.5 mr-1" /> Copiar</Button>
+                      <Button type="button" size="sm" disabled={isSavingQuote} onClick={() => void handleSendEditedQuote()} className="h-8 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"><Send className="w-3.5 h-3.5 mr-1" /> Enviar por WhatsApp</Button>
+                      <Button type="button" size="sm" disabled={isSavingQuote} onClick={() => void handleConvertQuoteToOrder(quoteEditorRequest)} className="h-8 text-[11px] bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Gerar pedido direto</Button>
                       <Button type="button" variant="ghost" size="sm" onClick={() => openQuoteResponseModal(quoteEditorRequest.id)} className="h-8 text-[11px] text-blue-700 hover:bg-white"><Upload className="w-3.5 h-3.5 mr-1" /> {quoteEditorRequest.response ? 'Revisar retorno' : 'Carregar retorno'}</Button>
                       <Button type="button" variant="ghost" size="sm" onClick={() => handleDeleteQuoteRequest(quoteEditorRequest)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir cotação{quoteEditorRequest.response ? ' e retorno' : ''}</Button>
                     </div>

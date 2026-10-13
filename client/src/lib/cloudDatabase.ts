@@ -250,6 +250,74 @@ export function findStaleIds(existingIds: string[], desiredIds: string[]): strin
   return existingIds.filter((id) => Boolean(id) && !desired.has(id));
 }
 
+export function buildQuoteRequestCloudRow(request: QuoteRequestRecord, userId?: string): Record<string, unknown> {
+  return {
+    id: request.id,
+    supplier_id: request.supplierId,
+    order_date: request.orderDate,
+    created_at: request.createdAt,
+    sent_at: request.sentAt || null,
+    status: request.status,
+    converted_purchase_order_id: request.convertedPurchaseOrderId || null,
+    message: request.message,
+    created_by: toNullableUuid(userId)
+  };
+}
+
+export function buildQuoteRequestItemCloudRows(request: QuoteRequestRecord): Record<string, unknown>[] {
+  return request.items.map((item, index) => ({
+    id: `${request.id}_${item.productId}_${index}`,
+    quote_request_id: request.id,
+    product_id: item.productId,
+    product_name_snapshot: item.productName,
+    unit: item.unit,
+    quantity: item.quantity,
+    unit_price: item.unitPrice ?? null,
+    notes: item.notes || null
+  }));
+}
+
+/** Grava uma cotação e suas linhas diretamente, sem depender do snapshot global. */
+export async function saveQuoteRequestToSupabase(request: QuoteRequestRecord, userId?: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase não está configurado para salvar a cotação.');
+
+  await waitForCloudDatabaseSync();
+  await upsertInBatches(client, 'quote_requests', [buildQuoteRequestCloudRow(request, userId)]);
+  const rows = buildQuoteRequestItemCloudRows(request);
+  try {
+    await upsertInBatches(client, 'quote_request_items', rows);
+  } catch (error) {
+    if (!normalizeError(error).message.toLowerCase().includes('unit_price')) throw error;
+    await upsertInBatches(client, 'quote_request_items', rows.map(({ unit_price: _unitPrice, ...legacyRow }) => legacyRow));
+  }
+
+  const { data: existing, error: existingError } = await client
+    .from('quote_request_items')
+    .select('id')
+    .eq('quote_request_id', request.id);
+  if (existingError) throw existingError;
+  const desiredIds = new Set(rows.map((row) => String(row.id)));
+  const staleIds = ((existing || []) as Array<{ id: string }>)
+    .map((row) => row.id)
+    .filter((id) => !desiredIds.has(id));
+  if (staleIds.length > 0) {
+    const { error: deleteError } = await client
+      .from('quote_request_items')
+      .delete()
+      .eq('quote_request_id', request.id)
+      .in('id', staleIds);
+    if (deleteError) throw deleteError;
+  }
+}
+
+export async function deleteQuoteRequestFromSupabase(quoteRequestId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.from('quote_requests').delete().eq('id', quoteRequestId);
+  if (error) throw error;
+}
+
 async function deleteByIdsNotIn(
   client: SupabaseClient,
   table: string,
@@ -1353,43 +1421,16 @@ export async function saveDatabaseToSupabase(
     source: entry.source
   })));
 
-  await upsertInBatches(client, 'quote_requests', database.quoteRequests.map((request) => ({
-    id: request.id,
-    supplier_id: request.supplierId,
-    order_date: request.orderDate,
-    created_at: request.createdAt,
-    sent_at: request.sentAt || null,
-    status: request.status,
-    converted_purchase_order_id: request.convertedPurchaseOrderId || null,
-    message: request.message,
-    created_by: cloudUserId
-  })));
-  const quoteRequestItemRows = database.quoteRequests.flatMap((request) => request.items.map((item, index) => ({
-    id: `${request.id}_${item.productId}_${index}`,
-    quote_request_id: request.id,
-    product_id: item.productId,
-    product_name_snapshot: item.productName,
-    unit: item.unit,
-    quantity: item.quantity,
-    unit_price: item.unitPrice ?? null,
-    notes: item.notes || null
-  })));
+  await upsertInBatches(client, 'quote_requests', database.quoteRequests.map((request) => buildQuoteRequestCloudRow(request, cloudUserId || undefined)));
+  const quoteRequestItemRows = database.quoteRequests.flatMap(buildQuoteRequestItemCloudRows);
   try {
     await upsertInBatches(client, 'quote_request_items', quoteRequestItemRows);
   } catch (error) {
     // Bases antigas podem ainda não ter a coluna de preço. Preserva a cotação
     // e os demais campos até que a migração seja aplicada, sem quebrar o app.
-    if (!String(normalizeError(error).message).toLowerCase().includes('unit_price')) throw error;
+    if (!normalizeError(error).message.toLowerCase().includes('unit_price')) throw error;
     await upsertInBatches(client, 'quote_request_items', quoteRequestItemRows.map(({ unit_price: _unitPrice, ...row }) => row));
   }
-  await deleteByIdsNotIn(
-    client,
-    'quote_request_items',
-    'id',
-    database.quoteRequests.flatMap((request) => request.items.map((item, index) => `${request.id}_${item.productId}_${index}`)),
-    { allowEmpty: true }
-  );
-
   const responses = database.quoteRequests.filter((request) => request.response).map((request) => ({ request, response: request.response! }));
   await upsertInBatches(client, 'quote_responses', responses.map(({ request, response }) => ({
     id: response.id,
@@ -1428,6 +1469,8 @@ export async function saveDatabaseToSupabase(
   // Pedidos não são substituídos por um snapshot parcial. A exclusão de compra
   // ocorre somente pela ação explícita do usuário, via helper acima. Fornecedores
   // e produtos também não são hard-deletados, preservando auditoria.
-  await deleteByIdsNotIn(client, 'quote_requests', 'id', database.quoteRequests.map((request) => request.id));
+  // Cotações não são removidas pela ausência em um snapshot: outro cliente pode
+  // ainda não ter recebido o evento Realtime e apagaria registros válidos.
+  // Exclusões reais usam deleteQuoteRequestFromSupabase por ID.
   await deleteByIdsNotIn(client, 'quote_history', 'id', database.quoteHistory.map((entry) => entry.id));
 }

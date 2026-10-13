@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AppDatabase, Product, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
-import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildStableChildIds, findStaleIds, normalizeLegacyPurchaseOrderSource, toNullableUuid } from './cloudDatabase';
+import type { AppDatabase, Product, QuoteRequestRecord, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
+import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildQuoteRequestCloudRow, buildQuoteRequestItemCloudRows, buildStableChildIds, findStaleIds, normalizeLegacyPurchaseOrderSource, toNullableUuid } from './cloudDatabase';
 import { buildQuoteRequestItems, calculateQuoteItemTotal, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
@@ -41,6 +41,39 @@ describe('cloudDatabase mapping & normalization', () => {
     expect(toNullableUuid('not-a-uuid')).toBeNull();
     expect(toNullableUuid('')).toBeNull();
     expect(toNullableUuid('550e8400-e29b-41d4-a716-446655440000')).toBe('550e8400-e29b-41d4-a716-446655440000');
+  });
+
+  it('mapeia cabeçalho e itens de cotação para payloads persistíveis no Supabase', () => {
+    const request: QuoteRequestRecord = {
+      id: 'quote_request_test',
+      supplierId: 'supplier_test',
+      orderDate: '2026-10-13',
+      createdAt: '2026-10-13T12:00:00.000Z',
+      status: 'sent',
+      message: 'Favor enviar proposta',
+      items: [
+        { productId: 'product_a', productName: 'Produto A', unit: 'KG', quantity: 2.5, unitPrice: 12.34, notes: 'entrega urgente' },
+        { productId: 'product_b', productName: 'Produto B', unit: 'UN', quantity: 3 }
+      ]
+    };
+    const cloudUserId = '550e8400-e29b-41d4-a716-446655440000';
+
+    expect(buildQuoteRequestCloudRow(request, cloudUserId)).toMatchObject({
+      id: 'quote_request_test', supplier_id: 'supplier_test', order_date: '2026-10-13',
+      status: 'sent', message: 'Favor enviar proposta', created_by: cloudUserId
+    });
+    expect(buildQuoteRequestItemCloudRows(request)).toEqual([
+      {
+        id: 'quote_request_test_product_a_0', quote_request_id: 'quote_request_test',
+        product_id: 'product_a', product_name_snapshot: 'Produto A', unit: 'KG',
+        quantity: 2.5, unit_price: 12.34, notes: 'entrega urgente'
+      },
+      {
+        id: 'quote_request_test_product_b_1', quote_request_id: 'quote_request_test',
+        product_id: 'product_b', product_name_snapshot: 'Produto B', unit: 'UN',
+        quantity: 3, unit_price: null, notes: null
+      }
+    ]);
   });
 
   it('rebaixa regularization para manual somente no payload de schema antigo', () => {
