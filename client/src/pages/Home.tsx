@@ -853,10 +853,11 @@ export default function Home() {
     if (isCloudAuth) {
       setIsSavingQuote(true);
       try {
-        await saveQuoteRequestToSupabase(requestToSave, user?.id);
+        await saveQuoteRequestToSupabase(requestToSave, user?.id, newDb.products);
       } catch (error) {
         console.error('[Supabase] Falha ao salvar a cotação:', error);
-        toast.error('A cotação não foi salva no Supabase. Verifique as permissões do perfil ou a migração de cotações.');
+        const detail = error instanceof Error ? error.message : String(error);
+        toast.error(`A cotação não foi salva no Supabase. ${detail}`);
         return null;
       } finally {
         setIsSavingQuote(false);
@@ -2277,10 +2278,11 @@ export default function Home() {
     if (isCloudAuth) {
       setIsSavingQuote(true);
       try {
-        await saveQuoteRequestToSupabase(quoteRequest, user?.id);
+        await saveQuoteRequestToSupabase(quoteRequest, user?.id, db.products);
       } catch (error) {
         console.error('[Supabase] Falha ao salvar a cotação:', error);
-        toast.error('A cotação não foi salva no Supabase. Verifique as permissões do perfil ou a migração de cotações.');
+        const detail = error instanceof Error ? error.message : String(error);
+        toast.error(`A cotação não foi salva no Supabase. ${detail}`);
         return null;
       } finally {
         setIsSavingQuote(false);

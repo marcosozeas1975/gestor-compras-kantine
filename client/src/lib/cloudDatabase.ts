@@ -264,6 +264,21 @@ export function buildQuoteRequestCloudRow(request: QuoteRequestRecord, userId?: 
   };
 }
 
+/** Monta registros mínimos de catálogo para garantir a FK do item de cotação. */
+export function buildQuoteProductCloudRows(products: Product[], productIds: string[]): Record<string, unknown>[] {
+  const requestedIds = new Set(productIds);
+  const uniqueProducts = new Map<string, Product>();
+  products.forEach((product) => {
+    if (requestedIds.has(product.id) && !uniqueProducts.has(product.id)) uniqueProducts.set(product.id, product);
+  });
+  return Array.from(uniqueProducts.values()).map((product) => ({
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    unit: product.unit
+  }));
+}
+
 export function buildQuoteRequestItemCloudRows(request: QuoteRequestRecord): Record<string, unknown>[] {
   return request.items.map((item, index) => ({
     id: `${request.id}_${item.productId}_${index}`,
@@ -277,19 +292,51 @@ export function buildQuoteRequestItemCloudRows(request: QuoteRequestRecord): Rec
   }));
 }
 
-/** Grava uma cotação e suas linhas diretamente, sem depender do snapshot global. */
-export async function saveQuoteRequestToSupabase(request: QuoteRequestRecord, userId?: string): Promise<void> {
+/** Grava catálogo, cotação e linhas diretamente, sem depender do snapshot global. */
+export async function saveQuoteRequestToSupabase(
+  request: QuoteRequestRecord,
+  userId: string | undefined,
+  products: Product[]
+): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase não está configurado para salvar a cotação.');
 
   await waitForCloudDatabaseSync();
+  const requestedProductIds = Array.from(new Set(request.items.map((item) => item.productId)));
+  const productRows = buildQuoteProductCloudRows(products, requestedProductIds);
+  const availableProductIds = new Set(productRows.map((row) => String(row.id)));
+  const missingProductNames = Array.from(new Set(request.items
+    .filter((item) => !availableProductIds.has(item.productId))
+    .map((item) => item.productName)));
+  if (missingProductNames.length > 0) {
+    throw new Error(`Produto(s) não localizado(s) no catálogo carregado: ${missingProductNames.join(', ')}. Atualize ou substitua esses itens antes de gerar a cotação.`);
+  }
+
+  // As linhas possuem FK para products. Sincronize primeiro os registros mínimos
+  // selecionados, pois a sincronização geral de catálogo pode ainda estar pendente.
+  await upsertInBatches(client, 'products', productRows);
+
+  const { data: existingRequest, error: existingRequestError } = await client
+    .from('quote_requests')
+    .select('id')
+    .eq('id', request.id)
+    .maybeSingle();
+  if (existingRequestError) throw existingRequestError;
+
   await upsertInBatches(client, 'quote_requests', [buildQuoteRequestCloudRow(request, userId)]);
   const rows = buildQuoteRequestItemCloudRows(request);
   try {
     await upsertInBatches(client, 'quote_request_items', rows);
   } catch (error) {
-    if (!normalizeError(error).message.toLowerCase().includes('unit_price')) throw error;
-    await upsertInBatches(client, 'quote_request_items', rows.map(({ unit_price: _unitPrice, ...legacyRow }) => legacyRow));
+    if (normalizeError(error).message.toLowerCase().includes('unit_price')) {
+      await upsertInBatches(client, 'quote_request_items', rows.map(({ unit_price: _unitPrice, ...legacyRow }) => legacyRow));
+    } else {
+      if (!existingRequest) {
+        const { error: cleanupError } = await client.from('quote_requests').delete().eq('id', request.id);
+        if (cleanupError) console.error('[Supabase] Não foi possível remover o cabeçalho vazio da cotação após falha dos itens:', cleanupError);
+      }
+      throw error;
+    }
   }
 
   const { data: existing, error: existingError } = await client

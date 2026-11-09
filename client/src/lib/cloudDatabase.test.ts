@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteRequestRecord, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
-import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildQuoteRequestCloudRow, buildQuoteRequestItemCloudRows, buildStableChildIds, findStaleIds, normalizeLegacyPurchaseOrderSource, toNullableUuid } from './cloudDatabase';
+import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildQuoteProductCloudRows, buildQuoteRequestCloudRow, buildQuoteRequestItemCloudRows, buildStableChildIds, findStaleIds, normalizeLegacyPurchaseOrderSource, toNullableUuid } from './cloudDatabase';
 import { buildQuoteRequestItems, calculateQuoteItemTotal, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
@@ -73,6 +73,18 @@ describe('cloudDatabase mapping & normalization', () => {
         product_id: 'product_b', product_name_snapshot: 'Produto B', unit: 'UN',
         quantity: 3, unit_price: null, notes: null
       }
+    ]);
+  });
+
+  it('prepara apenas os produtos existentes usados pelos itens da cotação, sem IDs duplicados', () => {
+    const products: Product[] = [
+      { id: 'product_a', name: 'Produto A', category: 'Limpeza', unit: 'KG', supplierIds: [], history: [] },
+      { id: 'product_b', name: 'Produto B', category: 'Bebidas', unit: 'UN', supplierIds: [], history: [] },
+      { id: 'product_a', name: 'Produto A duplicado', category: 'Geral', unit: 'UN', supplierIds: [], history: [] }
+    ];
+
+    expect(buildQuoteProductCloudRows(products, ['product_a', 'product_missing', 'product_a'])).toEqual([
+      { id: 'product_a', name: 'Produto A', category: 'Limpeza', unit: 'KG' }
     ]);
   });
 
