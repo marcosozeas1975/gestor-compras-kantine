@@ -1718,6 +1718,16 @@ function cleanWhatsAppValue(value: string): string {
     .trim();
 }
 
+/** Monta o link do WhatsApp codificando os parâmetros como texto de formulário. */
+export function buildWhatsAppSendUrl(phone: string | undefined, message: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  const normalizedPhone = digits && !digits.startsWith('55') ? `55${digits}` : digits;
+  const params = new URLSearchParams();
+  if (normalizedPhone) params.set('phone', normalizedPhone);
+  params.set('text', message);
+  return `https://api.whatsapp.com/send?${params.toString()}`;
+}
+
 // Disparo de cotação por fornecedor para WhatsApp
 export function formatSupplierOrderForWhatsApp(
   supplier: Supplier,

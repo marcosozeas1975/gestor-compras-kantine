@@ -26,6 +26,7 @@ import {
   sortPurchaseHistory,
   calculatePriceChange,
   recordFinalPurchase,
+  buildWhatsAppSendUrl,
   formatSupplierOrderForWhatsApp,
   formatPurchaseConfirmationForWhatsApp,
   DEFAULT_CATEGORIES,
@@ -783,10 +784,7 @@ export default function Home() {
       });
       return;
     }
-    const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
-    const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
-    const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
-    if (whatsappWindow) whatsappWindow.location.href = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
+    if (whatsappWindow) whatsappWindow.location.href = buildWhatsAppSendUrl(supplier.phone, message);
     else toast.warning('A cotação foi salva, mas o navegador bloqueou a janela do WhatsApp. Permita pop-ups para este site.');
     toast.success(`Cotação para ${supplier.name} registrada e WhatsApp preparado.`);
   };
@@ -887,10 +885,7 @@ export default function Home() {
     const message = savedRequest?.message || quoteDraftMessage.trim();
     const supplier = supplierMap.get(request.supplierId);
     if (!supplier) return;
-    const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
-    const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
-    const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
-    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`, '_blank');
+    window.open(buildWhatsAppSendUrl(supplier.phone, message), '_blank');
     toast.success(`Cotação para ${supplier.name} preparada no WhatsApp.`);
   };
 
@@ -1206,10 +1201,7 @@ export default function Home() {
 
       if (supplier) {
         const message = formatPurchaseConfirmationForWhatsApp(supplier, purchaseOrder);
-        const cleanPhone = (supplier.phone || '').replace(/\D/g, '');
-        const whatsappPhone = cleanPhone && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
-        const phoneParam = whatsappPhone ? `phone=${whatsappPhone}&` : '';
-        const url = `https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(message)}`;
+        const url = buildWhatsAppSendUrl(supplier.phone, message);
         window.open(url, '_blank');
         toast.success('Compra registrada e confirmação preparada no WhatsApp.');
       } else {
