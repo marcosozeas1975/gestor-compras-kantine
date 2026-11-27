@@ -49,6 +49,7 @@ import {
   getPurchaseOrderReceiptStatus,
   getUnitConversionFactor,
   calculateUnitPriceFromLineTotal,
+  calculateQuoteItemUnitPrice,
   updatePurchaseOrderItems,
   recordInventoryCount,
   recordManualInventoryIssue,
@@ -904,6 +905,18 @@ export default function Home() {
 
   const updateQuoteDraftItem = (index: number, patch: Partial<QuoteRequestItem>) => {
     setQuoteDraftItems((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  };
+
+  const updateQuoteDraftItemTotal = (index: number, rawTotal: string) => {
+    const item = quoteDraftItems[index];
+    if (!item) return;
+    if (rawTotal === '') {
+      updateQuoteDraftItem(index, { unitPrice: undefined });
+      return;
+    }
+    const total = Number(rawTotal);
+    if (!Number.isFinite(total) || total < 0) return;
+    updateQuoteDraftItem(index, { unitPrice: calculateQuoteItemUnitPrice(total, item.quantity) });
   };
 
   const removeQuoteDraftItem = (index: number) => {
@@ -3780,7 +3793,15 @@ export default function Home() {
                                 <td className="px-2 py-2"><Input value={item.productName} onChange={(event) => updateQuoteDraftItem(index, { productName: event.target.value })} className="h-8 min-w-[220px] text-xs" aria-label={`Produto da linha ${index + 1}`} /></td>
                                 <td className="px-2 py-2"><select value={item.unit} onChange={(event) => updateQuoteDraftItem(index, { unit: event.target.value as UnitOfMeasure })} className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="UN">UN</option><option value="CX">CX</option><option value="KG">KG</option><option value="PCT">PCT</option><option value="LT">LT</option><option value="L">L</option><option value="ML">ML</option><option value="FD">FD</option><option value="LATA">LATA</option><option value="MÇ">MÇ</option></select></td>
                                 <td className="px-2 py-2"><Input type="number" min="0.001" step="any" value={item.quantity} onChange={(event) => updateQuoteDraftItem(index, { quantity: parseFloat(event.target.value) || 0 })} className="h-8 w-24 text-center text-xs font-semibold" aria-label={`Quantidade da linha ${index + 1}`} /></td>
-                                <td className="px-2 py-2"><div className="flex items-center gap-1"><span className="text-slate-400">R$</span><Input type="number" min="0" step="0.01" value={item.unitPrice ?? ''} onChange={(event) => updateQuoteDraftItem(index, { unitPrice: event.target.value === '' ? undefined : parseFloat(event.target.value) || 0 })} className="h-8 w-28 text-right text-xs" placeholder="sem preço" aria-label={`Preço da linha ${index + 1}`} /></div></td>
+                                <td className="px-2 py-2"><div className="flex items-center gap-1"><span className="text-slate-400">R$</span><Input type="number" min="0" step="any" value={item.unitPrice ?? ''} onChange={(event) => {
+                                  const rawPrice = event.target.value;
+                                  if (rawPrice === '') {
+                                    updateQuoteDraftItem(index, { unitPrice: undefined });
+                                    return;
+                                  }
+                                  const unitPrice = Number(rawPrice);
+                                  if (Number.isFinite(unitPrice) && unitPrice >= 0) updateQuoteDraftItem(index, { unitPrice });
+                                }} className="h-8 w-28 text-right text-xs" placeholder="sem preço" aria-label={`Preço unitário da linha ${index + 1}`} /></div></td>
                                 <td className="px-2 py-2">
                                   {lastPurchase?.pricePaid !== undefined ? (
                                     <div className="min-w-[145px] rounded-md bg-amber-50 px-2 py-1.5 text-amber-950" aria-label={`Referência da última compra da linha ${index + 1}`}>
@@ -3793,7 +3814,7 @@ export default function Home() {
                                     <span className="text-[11px] text-slate-400">Sem preço histórico</span>
                                   )}
                                 </td>
-                                <td className="px-2 py-2 text-right"><span className={`inline-flex min-w-[92px] justify-end rounded-md px-2 py-1 font-bold ${item.unitPrice === undefined ? 'bg-slate-50 text-slate-400' : 'bg-blue-50 text-blue-800'}`} aria-label={`Total do item ${index + 1}`}>{item.unitPrice === undefined ? '—' : formatCurrency(calculateQuoteItemTotal(item))}</span></td>
+                                <td className="px-2 py-2"><div className="flex items-center justify-end gap-1"><span className="text-slate-400">R$</span><Input type="number" min="0" step="any" value={item.unitPrice === undefined ? '' : Number(calculateQuoteItemTotal(item).toFixed(2))} onChange={(event) => updateQuoteDraftItemTotal(index, event.target.value)} className="h-8 w-28 text-right text-xs font-bold" placeholder="sem preço" aria-label={`Preço total do item ${index + 1}`} /></div></td>
                                 <td className="px-2 py-2"><Input value={item.notes || ''} onChange={(event) => updateQuoteDraftItem(index, { notes: event.target.value })} className="h-8 min-w-[210px] text-xs" placeholder="Observação" aria-label={`Observação da linha ${index + 1}`} /></td>
                                 <td className="px-2 py-2 text-center"><Button type="button" variant="ghost" size="sm" onClick={() => removeQuoteDraftItem(index)} className="h-8 text-[11px] text-rose-600 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5 mr-1" /> Remover</Button></td>
                               </tr>
@@ -3805,7 +3826,7 @@ export default function Home() {
                     )}
                     {quoteDraftItems.length > 0 && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs">
-                        <span className="text-slate-600">Subtotal atualizado automaticamente: quantidade × preço unitário.</span>
+                        <span className="text-slate-600">Preço total e preço unitário sincronizados por item; o unitário é calculado sem arredondamento antecipado.</span>
                         <strong className="text-blue-950">Total da cotação: {formatCurrency(quoteDraftItems.reduce((total, item) => total + calculateQuoteItemTotal(item), 0))}</strong>
                       </div>
                     )}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDatabase, Product, QuoteRequestRecord, QuoteResponseRecord, Supplier, WeeklyOrderSelectionItem } from '../types';
 import { buildPurchaseOrderCloudRow, buildPurchaseOrderItemCloudRows, buildQuoteProductCloudRows, buildQuoteRequestCloudRow, buildQuoteRequestItemCloudRows, buildStableChildIds, findStaleIds, normalizeLegacyPurchaseOrderSource, toNullableUuid } from './cloudDatabase';
-import { buildQuoteRequestItems, calculateQuoteItemTotal, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
+import { buildQuoteRequestItems, calculateQuoteItemTotal, calculateQuoteItemUnitPrice, confirmPurchaseReceipt, createQuoteRequest, deleteQuoteRequest, demandNeedsIdentityRepair, isWeeklyOrderItemSelected, markQuoteRequestConverted, mergeWeeklyDemandSnapshots, normalizeDatabase, recordFinalPurchase, saveQuoteResponse, sortPurchaseHistory, updateQuoteRequestItems, updateQuoteRequestMessage, withActiveWeeklyDemand } from './storage';
 
 describe('cloudDatabase mapping & normalization', () => {
   it('garante que a estrutura local permanece íntegra após normalização', () => {
@@ -53,7 +53,8 @@ describe('cloudDatabase mapping & normalization', () => {
       message: 'Favor enviar proposta',
       items: [
         { productId: 'product_a', productName: 'Produto A', unit: 'KG', quantity: 2.5, unitPrice: 12.34, notes: 'entrega urgente' },
-        { productId: 'product_b', productName: 'Produto B', unit: 'UN', quantity: 3 }
+        { productId: 'product_b', productName: 'Produto B', unit: 'UN', quantity: 3 },
+        { productId: 'product_c', productName: 'Produto C', unit: 'KG', quantity: 3, unitPrice: 10 / 3 }
       ]
     };
     const cloudUserId = '550e8400-e29b-41d4-a716-446655440000';
@@ -72,6 +73,11 @@ describe('cloudDatabase mapping & normalization', () => {
         id: 'quote_request_test_product_b_1', quote_request_id: 'quote_request_test',
         product_id: 'product_b', product_name_snapshot: 'Produto B', unit: 'UN',
         quantity: 3, unit_price: null, notes: null
+      },
+      {
+        id: 'quote_request_test_product_c_2', quote_request_id: 'quote_request_test',
+        product_id: 'product_c', product_name_snapshot: 'Produto C', unit: 'KG',
+        quantity: 3, unit_price: 10 / 3, notes: null
       }
     ]);
   });
@@ -568,6 +574,25 @@ describe('cloudDatabase mapping & normalization', () => {
 
   it('calcula o total de cada item cotado e trata preço ausente como sem total', () => {
     expect(calculateQuoteItemTotal({ quantity: 3, unitPrice: 20 })).toBe(60);
+    expect(calculateQuoteItemTotal({ quantity: 2.5, unitPrice: 4.2 })).toBe(10.5);
     expect(calculateQuoteItemTotal({ quantity: 3, unitPrice: undefined })).toBe(0);
+    expect(calculateQuoteItemTotal({ quantity: 0, unitPrice: 20 })).toBe(0);
+    expect(calculateQuoteItemTotal({ quantity: 1e308, unitPrice: 1e308 })).toBe(0);
+  });
+
+  it('calcula o unitário a partir do total da linha sem arredondar e rejeita quantidade inválida', () => {
+    expect(calculateQuoteItemUnitPrice(10.5, 2.5)).toBe(4.2);
+    expect(calculateQuoteItemUnitPrice(10, 3)).toBe(10 / 3);
+    expect(calculateQuoteItemUnitPrice(10, 0)).toBeUndefined();
+    expect(calculateQuoteItemUnitPrice(10, -1)).toBeUndefined();
+    expect(calculateQuoteItemUnitPrice(10, Number.NaN)).toBeUndefined();
+    expect(calculateQuoteItemUnitPrice(Number.POSITIVE_INFINITY, 2)).toBeUndefined();
+    expect(calculateQuoteItemUnitPrice(1e308, 1e-308)).toBeUndefined();
+  });
+
+  it('atualiza o total da linha a partir do preço unitário e mantém o unitário calculado ao persistir', () => {
+    const unitPrice = calculateQuoteItemUnitPrice(10, 3);
+    expect(unitPrice).toBe(10 / 3);
+    expect(calculateQuoteItemTotal({ quantity: 3, unitPrice })).toBe(10);
   });
 });

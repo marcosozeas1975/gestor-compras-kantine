@@ -44,7 +44,8 @@ export function getUnitConversionFactor(
 /** Recalcula o preço unitário sem alterar o total fiscal recebido na linha. */
 export function calculateUnitPriceFromLineTotal(lineTotal: number, quantity: number): number | undefined {
   if (!Number.isFinite(lineTotal) || lineTotal < 0 || !Number.isFinite(quantity) || quantity <= 0) return undefined;
-  return lineTotal / quantity;
+  const unitPrice = lineTotal / quantity;
+  return Number.isFinite(unitPrice) ? unitPrice : undefined;
 }
 
 function normalizePurchaseOrderReceiptStatus(
@@ -899,11 +900,17 @@ export function updateQuoteRequestItems(
 export function calculateQuoteItemTotal(
   item: Pick<QuoteRequestItem, 'quantity' | 'unitPrice'>
 ): number {
-  const quantity = Number.isFinite(item.quantity) ? item.quantity : 0;
-  const unitPrice = item.unitPrice !== undefined && Number.isFinite(item.unitPrice)
+  const quantity = Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 0;
+  const unitPrice = item.unitPrice !== undefined && Number.isFinite(item.unitPrice) && item.unitPrice >= 0
     ? item.unitPrice
     : 0;
-  return quantity * unitPrice;
+  const total = quantity * unitPrice;
+  return Number.isFinite(total) ? total : 0;
+}
+
+/** Calcula o preço unitário editável de uma linha sem arredondar antes da exibição. */
+export function calculateQuoteItemUnitPrice(total: number, quantity: number): number | undefined {
+  return calculateUnitPriceFromLineTotal(total, quantity);
 }
 
 /** Remove uma cotação, incluindo seu retorno reconhecido quando existir. */
