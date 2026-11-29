@@ -1,4 +1,3 @@
-import { getAppSettings } from '../client/src/lib/authService.js';
 
 const TAKEAT_AUTH_URL = 'https://public-api.takeat.app/oauth/token';
 const TAKEAT_BASE_URL = 'https://public-api.takeat.app/v1';

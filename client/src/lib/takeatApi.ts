@@ -1,4 +1,17 @@
 import { UnitOfMeasure } from '../types';
+import { getSupabaseClient } from './supabaseClient';
+// Envia a sessão do usuário logado: o proxy da Takeat recusa chamadas anônimas.
+async function takeatFetch(input: string): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const client = getSupabaseClient();
+  if (client) {
+    const { data } = await client.auth.getSession();
+    const token = data.session?.access_token;
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  return fetch(input, { headers });
+}
+
 
 export interface TakeatIntegrationStatus {
   configured: boolean;
@@ -71,13 +84,13 @@ function normalizeUnit(raw?: string): UnitOfMeasure {
 }
 
 export async function fetchTakeatStatus(): Promise<TakeatIntegrationStatus> {
-  const res = await fetch('/api/takeat/status');
+  const res = await takeatFetch('/api/takeat/status');
   if (!res.ok) throw new Error(`Falha ao consultar status da Takeat (HTTP ${res.status})`);
   return res.json();
 }
 
 export async function fetchTakeatRestaurants(): Promise<TakeatRestaurantOption[]> {
-  const res = await fetch('/api/takeat/restaurants');
+  const res = await takeatFetch('/api/takeat/restaurants');
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || `HTTP ${res.status}`);
@@ -90,7 +103,7 @@ export async function fetchTakeatRestaurants(): Promise<TakeatRestaurantOption[]
 }
 
 export async function fetchTakeatBrands(restaurantId: string): Promise<TakeatBrandOption[]> {
-  const res = await fetch(`/api/takeat/brands?restaurant_id=${encodeURIComponent(restaurantId)}`);
+  const res = await takeatFetch(`/api/takeat/brands?restaurant_id=${encodeURIComponent(restaurantId)}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || `HTTP ${res.status}`);
@@ -118,7 +131,7 @@ export async function fetchTakeatReceivedNfes(params: {
   if (params.brandId) query.set('brand_id', params.brandId);
   if (params.pendente !== undefined) query.set('pendente', String(params.pendente));
 
-  const res = await fetch(`/api/takeat/nfe-received?${query.toString()}`);
+  const res = await takeatFetch(`/api/takeat/nfe-received?${query.toString()}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || `HTTP ${res.status}`);
@@ -144,7 +157,7 @@ export async function fetchTakeatNfeDetail(params: {
   nfeReceivedId: string;
 }): Promise<TakeatNfeDetailParsed> {
   const query = new URLSearchParams({ restaurant_id: params.restaurantId });
-  const res = await fetch(`/api/takeat/nfe-received/info/${encodeURIComponent(params.nfeReceivedId)}?${query.toString()}`);
+  const res = await takeatFetch(`/api/takeat/nfe-received/info/${encodeURIComponent(params.nfeReceivedId)}?${query.toString()}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || `HTTP ${res.status}`);
