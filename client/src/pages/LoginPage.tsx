@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 import {
   Lock,
   Mail,
-  ShieldCheck,
   KeyRound,
   Eye,
   EyeOff,
@@ -184,7 +183,6 @@ export default function LoginPage() {
                       <KeyRound className="w-3.5 h-3.5 text-slate-400" />
                       <span>Senha</span>
                     </label>
-                    <span className="text-[11px] text-slate-400">Padrão inicial: 123456</span>
                   </div>
                   <div className="relative">
                     <Input
@@ -206,12 +204,6 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <div className="p-3 bg-blue-950/40 border border-blue-800/40 rounded-lg text-[11px] text-blue-300 flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 shrink-0 text-blue-400 mt-0.5" />
-                  <p>
-                    O usuário administrador inicial é <strong>contato@mogsis.com.br</strong> com senha provisória <strong>123456</strong>.
-                  </p>
-                </div>
               </CardContent>
 
               <CardFooter className="flex flex-col gap-3 pt-2">
