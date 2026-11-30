@@ -4939,6 +4939,7 @@ export default function Home() {
         {activeTab === 'lancamentos' && (
           <NfeLaunchSection
             db={db}
+            onUpdateDb={(newDb) => setDb(newDb)}
             currentUserId={user?.id}
             currentUserName={user?.name || user?.email}
           />

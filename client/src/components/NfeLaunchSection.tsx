@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { AppDatabase } from '../types';
+import type { AppDatabase, Supplier } from '../types';
+import { matchSupplierForTakeatNfe, resolveOrCreateSupplierFromTakeatNfe } from '../lib/takeatIntegration';
+import { saveDatabase } from '../lib/storage';
 import {
   fetchTakeatNfeDetail,
   fetchTakeatReceivedNfes,
@@ -45,6 +47,7 @@ const MATRIZ_RESTAURANT_ID = '40695';
 
 interface Props {
   db: AppDatabase;
+  onUpdateDb: (db: AppDatabase) => void;
   currentUserId?: string;
   currentUserName?: string;
 }
@@ -86,7 +89,7 @@ const LINE_STATUS: Record<LaunchLine['status'], { label: string; cls: string }> 
   unit_changed: { label: 'Unidade mudou', cls: 'bg-rose-100 text-rose-800' }
 };
 
-export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) {
+export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserName }: Props) {
   const user = useMemo(() => ({ id: currentUserId, name: currentUserName }), [currentUserId, currentUserName]);
   const [periodDays, setPeriodDays] = useState(15);
   const [loadingList, setLoadingList] = useState(false);
@@ -107,6 +110,7 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
   const [launchNotes, setLaunchNotes] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [linkSupplierId, setLinkSupplierId] = useState('');
 
   const productsSorted = useMemo(
     () => [...db.products].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
@@ -115,10 +119,78 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
   const productById = useMemo(() => new Map(db.products.map((p) => [p.id, p])), [db.products]);
   const inputNames = useMemo(() => inputCatalog.map((i) => i.name), [inputCatalog]);
 
-  const supplier = useMemo(
-    () => (detail ? findSupplierByDocument(db.suppliers, detail.supplierDocument) : undefined),
-    [db.suppliers, detail]
+  const resolveSupplier = useCallback(
+    (nfe: { supplierName: string; supplierDocument?: string }): Supplier | undefined =>
+      findSupplierByDocument(db.suppliers, nfe.supplierDocument) ||
+      matchSupplierForTakeatNfe(nfe, db.suppliers, db.takeatNfeImports || []),
+    [db.suppliers, db.takeatNfeImports]
   );
+  const supplier = useMemo(() => (detail ? resolveSupplier(detail) : undefined), [detail, resolveSupplier]);
+  const suppliersWithoutDocument = useMemo(
+    () => db.suppliers.filter((s) => !s.taxDocument?.replace(/\D/g, '')).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    [db.suppliers]
+  );
+
+  // Quando o fornecedor passa a ser reconhecido (ex.: CNPJ vinculado agora), carrega as regras dele.
+  useEffect(() => {
+    if (!detail || !supplier) return;
+    let cancelled = false;
+    Promise.all([loadSupplierRules(supplier.id, MATRIZ_RESTAURANT_ID), loadFinanceDefaults(supplier.id)])
+      .then(([r, f]) => {
+        if (cancelled) return;
+        setRules(r);
+        setFinance(f);
+        setDrafts((prev) => {
+          const next = { ...prev };
+          for (const l of applyRulesToLines(detail.lines, r)) {
+            if (l.rule) {
+              next[l.itemKey] = {
+                productId: l.rule.productId || '',
+                takeatInputName: l.rule.takeatInputName || '',
+                takeatUnit: l.rule.takeatUnit || '',
+                conversionFactor: String(l.rule.conversionFactor)
+              };
+            }
+          }
+          return next;
+        });
+        if (f) {
+          setHandsAccount((cur) => cur || f.handsAccount || '');
+          setPaymentKind((cur) => cur || f.paymentKind || '');
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [detail, supplier?.id]);
+
+  const commitSuppliers = (nextSuppliers: Supplier[], message: string) => {
+    const updatedDb = { ...db, suppliers: nextSuppliers };
+    onUpdateDb(updatedDb);
+    saveDatabase(updatedDb);
+    toast.success(message);
+  };
+
+  const linkDocumentToSupplier = () => {
+    if (!detail || !linkSupplierId) return;
+    const target = db.suppliers.find((s) => s.id === linkSupplierId);
+    if (!target) return;
+    commitSuppliers(
+      db.suppliers.map((s) => (s.id === target.id ? { ...s, taxDocument: detail.supplierDocument } : s)),
+      `CNPJ vinculado a ${target.name}.`
+    );
+    setLinkSupplierId('');
+  };
+
+  const createSupplierFromNfe = () => {
+    if (!detail) return;
+    try {
+      const { supplier: created, created: isNew } = resolveOrCreateSupplierFromTakeatNfe(detail, db.suppliers, db.takeatNfeImports || []);
+      const next = isNew ? [...db.suppliers, created] : db.suppliers.map((s) => (s.id === created.id ? created : s));
+      commitSuppliers(next, isNew ? `Fornecedor ${created.name} cadastrado.` : `Fornecedor ${created.name} atualizado.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
   const launchLines = useMemo(() => (detail ? applyRulesToLines(detail.lines, rules) : []), [detail, rules]);
   const readiness = launchReadiness(launchLines);
   const openOrders = useMemo(() => openOrdersForSupplier(db.purchaseOrders, supplier?.id), [db.purchaseOrders, supplier]);
@@ -178,7 +250,7 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
     setLoadingDetail(true);
     try {
       const d = await fetchTakeatNfeDetail({ restaurantId: MATRIZ_RESTAURANT_ID, nfeReceivedId: nfe.id });
-      const sup = findSupplierByDocument(db.suppliers, d.supplierDocument);
+      const sup = resolveSupplier(d);
       const [r, f] = sup
         ? await Promise.all([loadSupplierRules(sup.id, MATRIZ_RESTAURANT_ID), loadFinanceDefaults(sup.id)])
         : [[], undefined];
@@ -203,20 +275,20 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
   const updateDraft = (key: string, patch: Partial<RuleDraft>) =>
     setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
 
-  const saveRule = async (l: LaunchLine) => {
+  const saveRule = async (l: LaunchLine, quiet = false): Promise<boolean> => {
     if (!supplier) {
       toast.error('Cadastre o fornecedor com o CNPJ antes de salvar regras.');
-      return;
+      return false;
     }
     const d = drafts[l.itemKey];
     const factor = Number(String(d?.conversionFactor || '').replace(',', '.'));
     if (!d?.takeatInputName.trim()) {
-      toast.error('Informe o insumo da Takeat.');
-      return;
+      if (!quiet) toast.error('Informe o insumo da Takeat.');
+      return false;
     }
     if (!(factor > 0)) {
-      toast.error('O fator de conversão precisa ser maior que zero.');
-      return;
+      if (!quiet) toast.error('O fator de conversão precisa ser maior que zero.');
+      return false;
     }
     setSavingKey(l.itemKey);
     try {
@@ -242,12 +314,26 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
         }, { onConflict: 'restaurant_id,name' });
         setInputCatalog((prev) => [...prev, { name: saved.takeatInputName!, unit: saved.takeatUnit }]);
       }
-      toast.success('Regra salva. A próxima NF deste fornecedor já vem convertida.');
+      if (!quiet) toast.success('Regra salva. A próxima NF deste fornecedor já vem convertida.');
+      return true;
     } catch (err) {
       toast.error(`Erro ao salvar a regra: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
     } finally {
       setSavingKey(null);
     }
+  };
+
+  const saveAllRules = async () => {
+    let saved = 0;
+    let skipped = 0;
+    for (const l of launchLines) {
+      const d = drafts[l.itemKey];
+      if (!d?.takeatInputName.trim()) { skipped += 1; continue; }
+      if (await saveRule(l, true)) saved += 1; else skipped += 1;
+    }
+    if (saved > 0) toast.success(`${saved} regra(s) salva(s).${skipped ? ` ${skipped} item(ns) ficaram sem insumo ou fator.` : ''}`);
+    else toast.error('Nenhuma regra salva: preencha o insumo da Takeat e o fator.');
   };
 
   const persist = async (patch: LaunchPatch, okMessage: string) => {
@@ -279,7 +365,7 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
 
   const approve = () => {
     if (!readiness.allReady) {
-      toast.error('Ainda há itens sem regra completa.');
+      toast.error(supplier ? 'Ainda há itens sem regra salva. Use “Salvar todas as regras”.' : 'Vincule ou cadastre o fornecedor antes de aprovar.');
       return;
     }
     if (!handsAccount.trim() || !paymentKind) {
@@ -377,7 +463,7 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
                 </thead>
                 <tbody>
                   {nfes.map((n) => {
-                    const known = Boolean(findSupplierByDocument(db.suppliers, n.supplierDocument));
+                    const known = Boolean(resolveSupplier(n));
                     return (
                       <tr key={n.id} className="border-b last:border-0 hover:bg-slate-50">
                         <td className="py-2 pr-3 whitespace-nowrap">{dateBr(n.issuedAt)}</td>
@@ -423,12 +509,31 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
           {detail && (
             <div className="space-y-5">
               {!supplier && (
-                <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>
-                    Nenhum fornecedor do gestor tem o CNPJ {detail.supplierDocument}. Cadastre (ou complete o CNPJ) na aba Fornecedores
-                    para poder salvar regras e o padrão da Hands.
-                  </span>
+                <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>
+                      Nenhum fornecedor do gestor tem o CNPJ {detail.supplierDocument}. Para salvar regras e o padrão da Hands,
+                      vincule este CNPJ a um fornecedor já cadastrado ou cadastre um novo com os dados da NF.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pl-6">
+                    <select
+                      className="h-8 max-w-xs rounded-md border border-amber-300 bg-white px-2 text-xs"
+                      value={linkSupplierId}
+                      onChange={(e) => setLinkSupplierId(e.target.value)}
+                    >
+                      <option value="">Fornecedor sem CNPJ…</option>
+                      {suppliersWithoutDocument.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                    <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!linkSupplierId} onClick={linkDocumentToSupplier}>
+                      Vincular CNPJ
+                    </Button>
+                    <span className="text-amber-700">ou</span>
+                    <Button size="sm" className="h-8 text-xs" onClick={createSupplierFromNfe}>
+                      Cadastrar “{detail.supplierName}”
+                    </Button>
+                  </div>
                 </div>
               )}
 
@@ -487,7 +592,12 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-800">Itens e conversão para o estoque da Takeat</h3>
-                  <span className="text-xs text-slate-500">{readiness.ready} de {launchLines.length} prontos</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-500">{readiness.ready} de {launchLines.length} prontos</span>
+                    <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!supplier || savingKey !== null} onClick={saveAllRules}>
+                      <Save className="w-3.5 h-3.5" /> Salvar todas as regras
+                    </Button>
+                  </div>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
@@ -583,7 +693,7 @@ export function NfeLaunchSection({ db, currentUserId, currentUserName }: Props) 
                                 variant="outline"
                                 className="h-8 text-xs gap-1"
                                 disabled={savingKey === l.itemKey || !supplier}
-                                onClick={() => saveRule(l)}
+                                onClick={() => { void saveRule(l); }}
                               >
                                 <Save className="w-3.5 h-3.5" /> Salvar regra
                               </Button>
