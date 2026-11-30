@@ -101,10 +101,45 @@ export function buildStableChildIds(parentId: string, childKeys: string[]): stri
   });
 }
 
+/** O Supabase devolve no máximo 1000 linhas por consulta; leia sempre em páginas. */
+export const SELECT_PAGE_SIZE = 1000;
+
+/** Colunas com ordem estável por tabela (as sem coluna id usam a chave primária). */
+const STABLE_ORDER_COLUMN: Record<string, string> = {
+  selected_quote_lines: 'product_id'
+};
+
+export async function selectAllPaged<T>(
+  client: SupabaseClient,
+  table: string,
+  columns = '*',
+  pageSize = SELECT_PAGE_SIZE
+): Promise<T[]> {
+  const orderColumn = STABLE_ORDER_COLUMN[table] || 'id';
+  const out: T[] = [];
+  let useOrder = true;
+  for (let from = 0; ; from += pageSize) {
+    let query = client.from(table).select(columns);
+    if (useOrder) query = query.order(orderColumn, { ascending: true });
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) {
+      // Tabela sem a coluna de ordenação: recomeça sem ordem explícita.
+      if (useOrder && from === 0 && /column|does not exist/i.test(error.message || '')) {
+        useOrder = false;
+        from = -pageSize;
+        continue;
+      }
+      throw error;
+    }
+    const rows = (data || []) as T[];
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out;
+}
+
 async function selectAll<T>(client: SupabaseClient, table: string): Promise<T[]> {
-  const { data, error } = await client.from(table).select('*');
-  if (error) throw error;
-  return (data || []) as T[];
+  return selectAllPaged<T>(client, table);
 }
 
 async function selectAllOptional<T>(client: SupabaseClient, table: string): Promise<T[] | null> {
@@ -374,10 +409,9 @@ async function deleteByIdsNotIn(
 ): Promise<void> {
   // A missing desired set means the caller is not asking for replacement.
   if (!options.allowEmpty && desiredIds.length === 0) return;
-  const { data, error } = await client.from(table).select(idColumn);
-  if (error) throw error;
+  const data = await selectAllPaged<Record<string, string>>(client, table, idColumn);
   const stale = findStaleIds(
-    ((data || []) as unknown as Array<Record<string, string>>)
+    (data as unknown as Array<Record<string, string>>)
       .map((row) => row[idColumn])
       .filter((id): id is string => Boolean(id)),
     desiredIds
@@ -1253,12 +1287,9 @@ export async function saveDatabaseToSupabase(
     supplier_id: supplierId
   })));
   await upsertInBatches(client, 'pending_product_suggestion_suppliers', suggestionSupplierLinks);
-  const { data: existingSuggestions, error: existingSuggestionsError } = await client
-    .from('pending_product_suggestions')
-    .select('id');
-  if (existingSuggestionsError) throw existingSuggestionsError;
+  const existingSuggestions = await selectAllPaged<{ id: string }>(client, 'pending_product_suggestions', 'id');
   const staleSuggestions = findStaleIds(
-    ((existingSuggestions || []) as Array<{ id: string }>).map((row) => row.id),
+    existingSuggestions.map((row) => row.id),
     Array.from(suggestionIds)
   );
   if (staleSuggestions.length > 0) {
