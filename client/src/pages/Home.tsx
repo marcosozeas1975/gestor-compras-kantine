@@ -75,6 +75,7 @@ import { cancelPurchaseOrderInSupabase, deletePurchaseOrderFromSupabase, deleteQ
 import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { TakeatIntegrationSection } from '../components/TakeatIntegrationSection';
+import { NfeLaunchSection } from '../components/NfeLaunchSection';
 import { useAuth } from '../contexts/AuthContext';
 import { getAppSettings, getUsers } from '../lib/authService';
 import { listActiveSupabaseBuyers, type BuyerOption } from '../lib/supabaseUserAdminService';
@@ -243,7 +244,7 @@ export default function Home() {
   const currentRequesterName = user?.name?.trim() || user?.email?.trim() || 'usuário não identificado';
   const [db, setDb] = useState<AppDatabase>(() => getDatabase());
   const [isCloudLoading, setIsCloudLoading] = useState(isCloudAuth);
-  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory' | 'issues' | 'takeat'>('order');
+  const [activeTab, setActiveTab] = useState<'order' | 'products' | 'suppliers' | 'history' | 'inventory' | 'issues' | 'takeat' | 'lancamentos'>('order');
   const [historyView, setHistoryView] = useState<'prices' | 'orders' | 'quotes'>('prices');
   const [historyRequesterFilter, setHistoryRequesterFilter] = useState('');
   const [historyBuyerFilter, setHistoryBuyerFilter] = useState('');
@@ -3517,6 +3518,17 @@ export default function Home() {
               </Badge>
             )}
           </button>
+          <button
+            onClick={() => setActiveTab('lancamentos')}
+            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors flex shrink-0 items-center gap-2 whitespace-nowrap ${
+              activeTab === 'lancamentos'
+                ? 'border-indigo-600 text-indigo-700 bg-indigo-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            <span>Lançamentos NF</span>
+          </button>
         </div>
       </header>
 
@@ -4919,6 +4931,14 @@ export default function Home() {
             onUpdateDb={(newDb) => {
               setDb(newDb);
             }}
+            currentUserId={user?.id}
+            currentUserName={user?.name || user?.email}
+          />
+        )}
+
+        {activeTab === 'lancamentos' && (
+          <NfeLaunchSection
+            db={db}
             currentUserId={user?.id}
             currentUserName={user?.name || user?.email}
           />

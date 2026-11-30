@@ -50,9 +50,16 @@ export interface TakeatNfeLineParsed {
   takeatBarcode?: string;
   productName: string;
   unit: UnitOfMeasure;
+  /** Unidade comercial exatamente como veio na NF-e (ex.: CX, PC, GL). */
+  rawUnit?: string;
   quantity: number;
   unitPrice?: number;
   totalPrice?: number;
+}
+
+export interface TakeatNfeBilling {
+  duplicatas: Array<{ numero?: string; vencimento?: string; valor: number }>;
+  formasPagamento: Array<{ forma?: string; valor: number }>;
 }
 
 export interface TakeatNfeDetailParsed {
@@ -68,6 +75,7 @@ export interface TakeatNfeDetailParsed {
   supplierDocument?: string;
   totalAmount: number;
   lines: TakeatNfeLineParsed[];
+  billing?: TakeatNfeBilling;
 }
 
 function normalizeUnit(raw?: string): UnitOfMeasure {
@@ -174,6 +182,7 @@ export async function fetchTakeatNfeDetail(params: {
       takeatBarcode: item.commercial?.codigo_barras_comercial ? String(item.commercial.codigo_barras_comercial) : undefined,
       productName: String(item.identification?.descricao || `Item ${idx + 1}`),
       unit: normalizeUnit(item.commercial?.unidade_comercial),
+      rawUnit: item.commercial?.unidade_comercial ? String(item.commercial.unidade_comercial).trim().toUpperCase() : undefined,
       quantity: qty > 0 ? qty : 1,
       unitPrice,
       totalPrice: total
@@ -192,6 +201,17 @@ export async function fetchTakeatNfeDetail(params: {
     supplierName: String(detail.invoice?.issuer?.nome_emitente || detail.issuer?.name || 'Fornecedor não informado'),
     supplierDocument: detail.invoice?.issuer?.cnpj_emitente || detail.issuer?.document || undefined,
     totalAmount: Number(detail.invoice?.totals?.valor_total || detail.amounts?.total || 0),
-    lines
+    lines,
+    billing: {
+      duplicatas: (detail.invoice?.billing?.duplicatas || []).map((dup: any) => ({
+        numero: dup.numero ? String(dup.numero) : undefined,
+        vencimento: dup.data_vencimento ? String(dup.data_vencimento) : undefined,
+        valor: Number(dup.valor || 0)
+      })),
+      formasPagamento: (detail.invoice?.billing?.formas_pagamento || []).map((fp: any) => ({
+        forma: fp.forma_pagamento ? String(fp.forma_pagamento) : undefined,
+        valor: Number(fp.valor_pagamento || 0)
+      }))
+    }
   };
 }
