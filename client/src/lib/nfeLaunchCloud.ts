@@ -4,7 +4,7 @@
 // colunas antigas a partir do estado em memória).
 
 import { getSupabaseClient } from './supabaseClient';
-import type { PaymentKind, SupplierFinanceDefaults, SupplierItemRule } from './nfeLaunch';
+import type { PaymentKind, SupplierFinanceDefaults, SupplierItemRule, SupplierProductConversion } from './nfeLaunch';
 import type { TakeatNfeDetailParsed } from './takeatApi';
 
 function client() {
@@ -225,5 +225,50 @@ export async function saveLaunchStatus(
     billing_json: billing,
     ...patch
   });
+  if (error) throw error;
+}
+
+/** Conversões cadastradas na cotação (fornecedor + produto). Sem a tabela, devolve vazio. */
+export async function loadProductConversions(supplierId: string, restaurantId: string): Promise<SupplierProductConversion[]> {
+  const { data, error } = await client()
+    .from('supplier_product_conversions')
+    .select('*')
+    .eq('supplier_id', supplierId)
+    .eq('restaurant_id', restaurantId);
+  if (error) {
+    if (/does not exist|could not find the table/i.test(error.message || '')) return [];
+    throw error;
+  }
+  return (data || []).map((row: Record<string, any>) => ({
+    supplierId: String(row.supplier_id),
+    restaurantId: String(row.restaurant_id),
+    productId: String(row.product_id),
+    supplierUnit: row.supplier_unit || undefined,
+    conversionFactor: Number(row.conversion_factor || 1),
+    takeatInputName: row.takeat_input_name || undefined,
+    takeatUnit: row.takeat_unit || undefined
+  }));
+}
+
+export async function saveProductConversions(
+  conversions: SupplierProductConversion[],
+  user: { id?: string; name?: string }
+): Promise<void> {
+  if (conversions.length === 0) return;
+  const now = new Date().toISOString();
+  const { error } = await client()
+    .from('supplier_product_conversions')
+    .upsert(conversions.map((c) => ({
+      supplier_id: c.supplierId,
+      restaurant_id: c.restaurantId,
+      product_id: c.productId,
+      supplier_unit: c.supplierUnit?.trim().toUpperCase() || null,
+      conversion_factor: c.conversionFactor,
+      takeat_input_name: c.takeatInputName?.trim() || null,
+      takeat_unit: c.takeatUnit?.trim().toUpperCase() || null,
+      updated_by: user.id || null,
+      updated_by_name: user.name || null,
+      updated_at: now
+    })), { onConflict: 'supplier_id,restaurant_id,product_id' });
   if (error) throw error;
 }

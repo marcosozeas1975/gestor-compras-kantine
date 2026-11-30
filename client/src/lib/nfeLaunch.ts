@@ -212,3 +212,71 @@ export function suggestInputs(description: string, inputNames: string[], limit =
     .slice(0, limit)
     .map((s) => s.name);
 }
+
+/**
+ * Conversão cadastrada na cotação, por fornecedor + produto do gestor.
+ * Ainda não conhece o código do item na NF; vira regra quando a NF chega.
+ */
+export interface SupplierProductConversion {
+  supplierId: string;
+  restaurantId: string;
+  productId: string;
+  /** Unidade em que o fornecedor vende (ex.: CX). */
+  supplierUnit?: string;
+  /** Quantas unidades de estoque há em 1 unidade do fornecedor. */
+  conversionFactor: number;
+  takeatInputName?: string;
+  takeatUnit?: string;
+}
+
+export interface ConversionSuggestion {
+  productId: string;
+  takeatInputName?: string;
+  takeatUnit?: string;
+  /** Indefinido quando a unidade da NF não bate com a da cotação. */
+  conversionFactor?: number;
+  note: string;
+}
+
+function descriptionScore(a: string, b: string): number {
+  const words = normalizeDescription(a).split(/[^A-Z0-9]+/).filter((w) => w.length >= 3 && !/^\d+$/.test(w));
+  const target = normalizeDescription(b);
+  let score = 0;
+  for (const w of words) if (target.includes(w)) score += w.length;
+  return score;
+}
+
+/**
+ * Para um item da NF sem regra, procura entre as conversões da cotação do
+ * mesmo fornecedor o produto mais parecido pela descrição.
+ */
+export function suggestRuleFromConversions(
+  line: TakeatNfeLineParsed,
+  conversions: SupplierProductConversion[],
+  productNameById: Map<string, string>
+): ConversionSuggestion | undefined {
+  let best: { conv: SupplierProductConversion; score: number } | undefined;
+  for (const conv of conversions) {
+    const name = productNameById.get(conv.productId);
+    if (!name) continue;
+    const score = Math.max(descriptionScore(name, line.productName), descriptionScore(line.productName, name));
+    if (score >= 4 && (!best || score > best.score)) best = { conv, score };
+  }
+  if (!best) return undefined;
+  const { conv } = best;
+  const nfUnit = (line.rawUnit || line.unit || '').toUpperCase();
+  const supplierUnit = (conv.supplierUnit || '').toUpperCase();
+  const stockUnit = (conv.takeatUnit || '').toUpperCase();
+  let conversionFactor: number | undefined;
+  let note = 'Sugerido pela cotação';
+  if (!supplierUnit || supplierUnit === nfUnit) conversionFactor = conv.conversionFactor;
+  else if (stockUnit && stockUnit === nfUnit) conversionFactor = 1;
+  else note = `Cotação em ${supplierUnit}, NF em ${nfUnit}: confira o fator`;
+  return {
+    productId: conv.productId,
+    takeatInputName: conv.takeatInputName,
+    takeatUnit: conv.takeatUnit,
+    conversionFactor,
+    note
+  };
+}

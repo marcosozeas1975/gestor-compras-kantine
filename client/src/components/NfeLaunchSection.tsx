@@ -18,7 +18,9 @@ import {
   launchReadiness,
   openOrdersForSupplier,
   suggestInputs,
+  suggestRuleFromConversions,
   type LaunchLine,
+  type SupplierProductConversion,
   type PaymentKind,
   type SupplierFinanceDefaults,
   type SupplierItemRule
@@ -26,6 +28,7 @@ import {
 import {
   loadFinanceDefaults,
   loadLaunchStatuses,
+  loadProductConversions,
   loadSupplierRules,
   loadTakeatInputNames,
   saveFinanceDefaults,
@@ -111,12 +114,40 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
   const [selectedOrderId, setSelectedOrderId] = useState('');
   const [busy, setBusy] = useState(false);
   const [linkSupplierId, setLinkSupplierId] = useState('');
+  const [suggestionNotes, setSuggestionNotes] = useState<Record<string, string>>({});
 
   const productsSorted = useMemo(
     () => [...db.products].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     [db.products]
   );
   const productById = useMemo(() => new Map(db.products.map((p) => [p.id, p])), [db.products]);
+  const productNameById = useMemo(() => new Map(db.products.map((p) => [p.id, p.name])), [db.products]);
+
+  /** Rascunho de regra: a regra salva; sem ela, a conversão da cotação; sem nada, vazio. */
+  const draftsFor = (lines: LaunchLine[], conversions: SupplierProductConversion[]) => {
+    const next: Record<string, RuleDraft> = {};
+    const notes: Record<string, string> = {};
+    for (const l of lines) {
+      if (l.rule) {
+        next[l.itemKey] = {
+          productId: l.rule.productId || '',
+          takeatInputName: l.rule.takeatInputName || '',
+          takeatUnit: l.rule.takeatUnit || '',
+          conversionFactor: String(l.rule.conversionFactor)
+        };
+        continue;
+      }
+      const sug = suggestRuleFromConversions(l.line, conversions, productNameById);
+      if (sug) notes[l.itemKey] = sug.note;
+      next[l.itemKey] = {
+        productId: sug?.productId || '',
+        takeatInputName: sug?.takeatInputName || '',
+        takeatUnit: sug?.takeatUnit || (l.line.rawUnit || l.line.unit || ''),
+        conversionFactor: sug?.conversionFactor !== undefined ? String(sug.conversionFactor) : (sug ? '' : '1')
+      };
+    }
+    return { next, notes };
+  };
   const inputNames = useMemo(() => inputCatalog.map((i) => i.name), [inputCatalog]);
 
   const resolveSupplier = useCallback(
@@ -135,22 +166,23 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
   useEffect(() => {
     if (!detail || !supplier) return;
     let cancelled = false;
-    Promise.all([loadSupplierRules(supplier.id, MATRIZ_RESTAURANT_ID), loadFinanceDefaults(supplier.id)])
-      .then(([r, f]) => {
+    Promise.all([
+      loadSupplierRules(supplier.id, MATRIZ_RESTAURANT_ID),
+      loadFinanceDefaults(supplier.id),
+      loadProductConversions(supplier.id, MATRIZ_RESTAURANT_ID).catch(() => [])
+    ])
+      .then(([r, f, convs]) => {
         if (cancelled) return;
         setRules(r);
         setFinance(f);
+        const { next: fresh, notes } = draftsFor(applyRulesToLines(detail.lines, r), convs);
+        setSuggestionNotes(notes);
         setDrafts((prev) => {
           const next = { ...prev };
-          for (const l of applyRulesToLines(detail.lines, r)) {
-            if (l.rule) {
-              next[l.itemKey] = {
-                productId: l.rule.productId || '',
-                takeatInputName: l.rule.takeatInputName || '',
-                takeatUnit: l.rule.takeatUnit || '',
-                conversionFactor: String(l.rule.conversionFactor)
-              };
-            }
+          for (const [key, draft] of Object.entries(fresh)) {
+            const current = prev[key];
+            // Mantém o que o usuário já digitou; só preenche o que está vazio.
+            if (!current || !current.takeatInputName.trim() || r.some((rule) => rule.supplierItemCode === key)) next[key] = draft;
           }
           return next;
         });
@@ -228,19 +260,6 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
     loadTakeatInputNames(MATRIZ_RESTAURANT_ID).then(setInputCatalog).catch(() => setInputCatalog([]));
   }, []);
 
-  const buildDrafts = (lines: LaunchLine[]) => {
-    const next: Record<string, RuleDraft> = {};
-    for (const l of lines) {
-      next[l.itemKey] = {
-        productId: l.rule?.productId || '',
-        takeatInputName: l.rule?.takeatInputName || '',
-        takeatUnit: l.rule?.takeatUnit || (l.line.rawUnit || l.line.unit || ''),
-        conversionFactor: String(l.rule?.conversionFactor ?? 1)
-      };
-    }
-    setDrafts(next);
-  };
-
   const openDetail = async (nfe: TakeatNfeListItem) => {
     setOpenNfe(nfe);
     setDetail(null);
@@ -251,13 +270,19 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
     try {
       const d = await fetchTakeatNfeDetail({ restaurantId: MATRIZ_RESTAURANT_ID, nfeReceivedId: nfe.id });
       const sup = resolveSupplier(d);
-      const [r, f] = sup
-        ? await Promise.all([loadSupplierRules(sup.id, MATRIZ_RESTAURANT_ID), loadFinanceDefaults(sup.id)])
-        : [[], undefined];
+      const [r, f, convs] = sup
+        ? await Promise.all([
+          loadSupplierRules(sup.id, MATRIZ_RESTAURANT_ID),
+          loadFinanceDefaults(sup.id),
+          loadProductConversions(sup.id, MATRIZ_RESTAURANT_ID).catch(() => [] as SupplierProductConversion[])
+        ])
+        : [[] as SupplierItemRule[], undefined, [] as SupplierProductConversion[]];
       setDetail(d);
       setRules(r);
       setFinance(f);
-      buildDrafts(applyRulesToLines(d.lines, r));
+      const { next, notes } = draftsFor(applyRulesToLines(d.lines, r), convs);
+      setDrafts(next);
+      setSuggestionNotes(notes);
       const st = statuses.get(nfe.accessKey);
       setHandsAccount(st?.handsAccount || f?.handsAccount || '');
       setPaymentKind(st?.paymentKind || f?.paymentKind || '');
@@ -626,6 +651,9 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                               <div className="font-medium text-slate-800">{l.line.productName}</div>
                               <div className="text-[10px] text-slate-500">cód. {l.line.takeatSku || '—'}</div>
                               <span className={`inline-block mt-1 rounded px-1.5 py-0.5 text-[10px] ${LINE_STATUS[l.status].cls}`}>{LINE_STATUS[l.status].label}</span>
+                              {!l.rule && suggestionNotes[l.itemKey] && (
+                                <div className="text-[10px] text-indigo-700 mt-0.5">{suggestionNotes[l.itemKey]}</div>
+                              )}
                               {l.status === 'unit_changed' && (
                                 <div className="text-[10px] text-rose-700 mt-0.5">Regra feita para {l.rule?.nfeUnit}; NF veio em {l.line.rawUnit || l.line.unit}.</div>
                               )}

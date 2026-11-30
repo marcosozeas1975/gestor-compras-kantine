@@ -121,3 +121,31 @@ describe('Período de busca na Takeat', () => {
     expect(daysAgoIso(15, new Date('2026-11-30T15:00:00Z'))).toBe('2026-11-15T00:00:00-03:00');
   });
 });
+
+import { suggestRuleFromConversions } from './nfeLaunch';
+
+describe('Conversão cadastrada na cotação', () => {
+  const names = new Map([['p_choc', 'CHOCOLATE BRANCO'], ['p_leite', 'LEITE CONDENSADO']]);
+  const convs = [
+    { supplierId: 's', restaurantId: '40695', productId: 'p_choc', supplierUnit: 'CX', conversionFactor: 10, takeatInputName: 'CHOCOLATE BRANCO *', takeatUnit: 'KG' },
+    { supplierId: 's', restaurantId: '40695', productId: 'p_leite', supplierUnit: 'CX', conversionFactor: 27, takeatInputName: 'LEITE CONDENSADO *', takeatUnit: 'KG' }
+  ];
+
+  it('sugere a regra pelo produto mais parecido e usa o fator quando a unidade bate', () => {
+    const s = suggestRuleFromConversions({ lineNumber: '1', productName: 'CHOC BRANCO CHOCOLATE NOBRE 1KG CX10', unit: 'CX', rawUnit: 'CX', quantity: 2 }, convs, names);
+    expect(s?.productId).toBe('p_choc');
+    expect(s?.conversionFactor).toBe(10);
+    expect(s?.takeatUnit).toBe('KG');
+  });
+
+  it('usa fator 1 quando a NF já vem na unidade de estoque e pede conferência se a unidade for outra', () => {
+    expect(suggestRuleFromConversions({ lineNumber: '1', productName: 'LEITE CONDENSADO ITAMBE', unit: 'KG', rawUnit: 'KG', quantity: 5 }, convs, names)?.conversionFactor).toBe(1);
+    const odd = suggestRuleFromConversions({ lineNumber: '1', productName: 'LEITE CONDENSADO ITAMBE', unit: 'UN', rawUnit: 'UN', quantity: 5 }, convs, names);
+    expect(odd?.conversionFactor).toBeUndefined();
+    expect(odd?.note).toMatch(/confira/);
+  });
+
+  it('não sugere nada quando nenhum produto da cotação parece com o item', () => {
+    expect(suggestRuleFromConversions({ lineNumber: '1', productName: 'DETERGENTE YPE', unit: 'UN', quantity: 1 }, convs, names)).toBeUndefined();
+  });
+});

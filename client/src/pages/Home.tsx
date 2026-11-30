@@ -76,6 +76,7 @@ import * as XLSX from 'xlsx';
 import { ProductReferenceMatches } from '../components/ProductReferenceMatches';
 import { TakeatIntegrationSection } from '../components/TakeatIntegrationSection';
 import { NfeLaunchSection } from '../components/NfeLaunchSection';
+import { QuoteConversionPanel } from '../components/QuoteConversionPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { getAppSettings, getUsers } from '../lib/authService';
 import { listActiveSupabaseBuyers, type BuyerOption } from '../lib/supabaseUserAdminService';
@@ -3841,6 +3842,15 @@ export default function Home() {
                         <span className="text-slate-600">Preço total e preço unitário sincronizados por item; o unitário é calculado sem arredondamento antecipado.</span>
                         <strong className="text-blue-950">Total da cotação: {formatCurrency(quoteDraftItems.reduce((total, item) => total + calculateQuoteItemTotal(item), 0))}</strong>
                       </div>
+                    )}
+                    {quoteDraftItems.length > 0 && quoteEditorRequest.supplierId && (
+                      <QuoteConversionPanel
+                        supplierId={quoteEditorRequest.supplierId}
+                        items={quoteDraftItems}
+                        productMap={productMap}
+                        currentUserId={user?.id}
+                        currentUserName={user?.name || user?.email}
+                      />
                     )}
                   </div>
                   <div>
