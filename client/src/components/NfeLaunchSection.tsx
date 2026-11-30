@@ -65,10 +65,11 @@ const dateBr = (s?: string) => {
   const d = new Date(s.length === 10 ? `${s}T12:00:00` : s);
   return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('pt-BR');
 };
-const daysAgoIso = (days: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+/** A Takeat exige data e hora ISO com fuso (ex.: 2026-11-15T00:00:00-03:00). */
+export const daysAgoIso = (days: number, now = new Date()) => {
+  const d = new Date(now.getTime() - days * 86_400_000);
+  const local = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  return `${local}T00:00:00-03:00`;
 };
 
 function statusBadge(status?: LaunchStatus) {

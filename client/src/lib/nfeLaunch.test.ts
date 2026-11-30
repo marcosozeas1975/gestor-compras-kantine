@@ -113,3 +113,11 @@ describe('Regras de lançamento de NF-e', () => {
     expect(s).not.toContain('ALHO *');
   });
 });
+
+import { daysAgoIso } from '../components/NfeLaunchSection';
+
+describe('Período de busca na Takeat', () => {
+  it('envia data e hora ISO com fuso de Brasília', () => {
+    expect(daysAgoIso(15, new Date('2026-11-30T15:00:00Z'))).toBe('2026-11-15T00:00:00-03:00');
+  });
+});
