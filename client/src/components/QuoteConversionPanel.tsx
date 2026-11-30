@@ -132,6 +132,11 @@ export function QuoteConversionPanel({ supplierId, items, productMap, currentUse
           Informe como o fornecedor vende cada produto e quanto isso vale no estoque. Ex.: vende em CX, 1 CX = 10 KG.
           Quando a NF chegar, a aba Lançamentos NF já sugere a regra com estes dados.
         </p>
+        {inputNames.length === 0 && !loading && (
+          <p className="text-[11px] text-amber-700">
+            A lista de insumos da Takeat ainda não foi carregada: use “Atualizar lista de insumos” na aba Lançamentos NF para ter sugestões.
+          </p>
+        )}
         {unavailable ? (
           <p className="text-xs text-amber-700">Não foi possível carregar as conversões agora.</p>
         ) : (
@@ -149,7 +154,8 @@ export function QuoteConversionPanel({ supplierId, items, productMap, currentUse
                 {uniqueItems.map((item) => {
                   const r = rows[item.productId];
                   if (!r) return null;
-                  const suggestions = r.takeatInputName ? [] : suggestInputs(item.productName, inputNames, 3);
+                  const exact = inputNames.includes(r.takeatInputName);
+                  const suggestions = exact ? [] : suggestInputs(r.takeatInputName || item.productName, inputNames, 5);
                   return (
                     <tr key={item.productId} className="align-top">
                       <td className="px-2 py-2 font-medium text-slate-800">{item.productName}</td>

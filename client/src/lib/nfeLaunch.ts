@@ -280,3 +280,50 @@ export function suggestRuleFromConversions(
     note
   };
 }
+
+export interface ParsedInputRow {
+  name: string;
+  unit?: string;
+  category?: string;
+}
+
+const NAME_HEADERS = ['insumo', 'nome', 'name', 'descricao', 'produto', 'item'];
+const UNIT_HEADERS = ['unidade', 'unid', 'un', 'unit', 'medida'];
+const CATEGORY_HEADERS = ['categoria', 'category', 'subcategoria', 'grupo'];
+
+function findHeader(headers: string[], candidates: string[]): number {
+  const norm = headers.map((h) => normalizeDescription(h).toLowerCase());
+  for (const c of candidates) {
+    const exact = norm.indexOf(c);
+    if (exact >= 0) return exact;
+  }
+  for (const c of candidates) {
+    const partial = norm.findIndex((h) => h.split(/[^a-z0-9]+/).includes(c));
+    if (partial >= 0) return partial;
+  }
+  return -1;
+}
+
+/**
+ * Lê as linhas de uma planilha exportada da Takeat (primeira linha com
+ * cabeçalho) e devolve os insumos sem duplicar nomes.
+ */
+export function parseInputSheetRows(rows: unknown[][]): ParsedInputRow[] {
+  const headerIndex = rows.findIndex((r) => Array.isArray(r) && findHeader(r.map((c) => String(c ?? '')), NAME_HEADERS) >= 0);
+  if (headerIndex < 0) return [];
+  const headers = rows[headerIndex].map((c) => String(c ?? ''));
+  const nameCol = findHeader(headers, NAME_HEADERS);
+  const unitCol = findHeader(headers, UNIT_HEADERS);
+  const catCol = findHeader(headers, CATEGORY_HEADERS);
+  const seen = new Set<string>();
+  const out: ParsedInputRow[] = [];
+  for (const row of rows.slice(headerIndex + 1)) {
+    const name = String(row?.[nameCol] ?? '').trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const unit = unitCol >= 0 ? String(row?.[unitCol] ?? '').trim().toUpperCase() || undefined : undefined;
+    const category = catCol >= 0 ? String(row?.[catCol] ?? '').trim() || undefined : undefined;
+    out.push({ name, unit, category });
+  }
+  return out;
+}

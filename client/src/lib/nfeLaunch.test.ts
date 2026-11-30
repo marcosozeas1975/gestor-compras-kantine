@@ -149,3 +149,26 @@ describe('Conversão cadastrada na cotação', () => {
     expect(suggestRuleFromConversions({ lineNumber: '1', productName: 'DETERGENTE YPE', unit: 'UN', quantity: 1 }, convs, names)).toBeUndefined();
   });
 });
+
+import { parseInputSheetRows } from './nfeLaunch';
+
+describe('Importação da lista de insumos da Takeat', () => {
+  it('acha as colunas pelo cabeçalho e ignora linhas vazias e repetidas', () => {
+    const rows = [
+      ['Relatório de insumos'],
+      ['Insumo', 'Unidade', 'Quantidade', 'Categoria'],
+      ['AÇUCAR CRISTAL *', 'kg', 1139, 'Despesas: Estoque'],
+      ['', '', '', ''],
+      ['ALHO *', 'KG', 105, 'Despesas: Estoque'],
+      ['ALHO *', 'KG', 3, 'Despesas: Estoque']
+    ];
+    expect(parseInputSheetRows(rows)).toEqual([
+      { name: 'AÇUCAR CRISTAL *', unit: 'KG', category: 'Despesas: Estoque' },
+      { name: 'ALHO *', unit: 'KG', category: 'Despesas: Estoque' }
+    ]);
+  });
+
+  it('devolve vazio quando não encontra a coluna de nome', () => {
+    expect(parseInputSheetRows([['a', 'b'], [1, 2]])).toEqual([]);
+  });
+});

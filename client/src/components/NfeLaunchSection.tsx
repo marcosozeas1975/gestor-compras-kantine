@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import type { AppDatabase, Supplier } from '../types';
 import { matchSupplierForTakeatNfe, resolveOrCreateSupplierFromTakeatNfe } from '../lib/takeatIntegration';
 import { saveDatabase } from '../lib/storage';
+import * as XLSX from 'xlsx';
 import {
   fetchTakeatNfeDetail,
   fetchTakeatReceivedNfes,
@@ -19,6 +20,7 @@ import {
   openOrdersForSupplier,
   suggestInputs,
   suggestRuleFromConversions,
+  parseInputSheetRows,
   type LaunchLine,
   type SupplierProductConversion,
   type PaymentKind,
@@ -29,6 +31,7 @@ import {
   loadFinanceDefaults,
   loadLaunchStatuses,
   loadProductConversions,
+  replaceTakeatInputCatalog,
   loadSupplierRules,
   loadTakeatInputNames,
   saveFinanceDefaults,
@@ -43,7 +46,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertTriangle, CheckCircle2, ClipboardCopy, FileCheck2, RefreshCw, Save } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCopy, FileCheck2, RefreshCw, Save, Upload } from 'lucide-react';
 
 /** Por enquanto o fluxo atende só a Kantine Matriz. */
 const MATRIZ_RESTAURANT_ID = '40695';
@@ -115,6 +118,31 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
   const [busy, setBusy] = useState(false);
   const [linkSupplierId, setLinkSupplierId] = useState('');
   const [suggestionNotes, setSuggestionNotes] = useState<Record<string, string>>({});
+  const [importingCatalog, setImportingCatalog] = useState(false);
+  const catalogFileRef = React.useRef<HTMLInputElement>(null);
+
+  const importCatalogFile = async (file: File) => {
+    setImportingCatalog(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, blankrows: false, defval: '' });
+      const inputs = parseInputSheetRows(rows);
+      if (inputs.length === 0) {
+        toast.error('Não encontrei a coluna com o nome do insumo. A planilha precisa ter um cabeçalho como "Insumo" ou "Nome".');
+        return;
+      }
+      const result = await replaceTakeatInputCatalog(MATRIZ_RESTAURANT_ID, inputs);
+      setInputCatalog(await loadTakeatInputNames(MATRIZ_RESTAURANT_ID));
+      toast.success(`${result.active} insumos carregados${result.deactivated ? `, ${result.deactivated} que não estavam na lista foram desativados` : ''}.`);
+    } catch (err) {
+      toast.error(`Erro ao importar a lista: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setImportingCatalog(false);
+      if (catalogFileRef.current) catalogFileRef.current.value = '';
+    }
+  };
 
   const productsSorted = useMemo(
     () => [...db.products].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
@@ -464,6 +492,19 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                 <option value={30}>Últimos 30 dias</option>
                 <option value={60}>Últimos 60 dias</option>
               </select>
+              <input
+                ref={catalogFileRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCatalogFile(f); }}
+              />
+              <Button size="sm" variant="outline" className="h-9 text-xs gap-1.5" disabled={importingCatalog}
+                title="Envie a planilha de insumos exportada da Takeat (Kantine Matriz)"
+                onClick={() => catalogFileRef.current?.click()}>
+                <Upload className="w-3.5 h-3.5" />
+                {importingCatalog ? 'Importando…' : `Atualizar lista de insumos (${inputCatalog.length})`}
+              </Button>
               <Button size="sm" variant="outline" onClick={refreshList} disabled={loadingList} className="h-9 text-xs gap-1.5">
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingList ? 'animate-spin' : ''}`} /> Atualizar
               </Button>
@@ -644,7 +685,8 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                         const d = drafts[l.itemKey] || { productId: '', takeatInputName: '', takeatUnit: '', conversionFactor: '1' };
                         const factor = Number(String(d.conversionFactor).replace(',', '.'));
                         const preview = factor > 0 ? l.line.quantity * factor : undefined;
-                        const suggestions = d.takeatInputName ? [] : suggestInputs(l.line.productName, inputNames, 3);
+                        const exact = inputNames.includes(d.takeatInputName);
+                        const suggestions = exact ? [] : suggestInputs(d.takeatInputName || l.line.productName, inputNames, 5);
                         return (
                           <tr key={l.itemKey + l.line.lineNumber} className="border-b last:border-0 align-top">
                             <td className="py-2 pr-2 max-w-[220px]">

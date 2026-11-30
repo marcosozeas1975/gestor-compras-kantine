@@ -272,3 +272,38 @@ export async function saveProductConversions(
     })), { onConflict: 'supplier_id,restaurant_id,product_id' });
   if (error) throw error;
 }
+
+/**
+ * Substitui o catálogo de insumos da loja pela lista importada: grava todos
+ * como ativos e desativa os que não vieram na lista (sem apagar nada).
+ */
+export async function replaceTakeatInputCatalog(
+  restaurantId: string,
+  inputs: Array<{ name: string; unit?: string; category?: string }>
+): Promise<{ active: number; deactivated: number }> {
+  if (inputs.length === 0) throw new Error('A lista de insumos está vazia.');
+  const c = client();
+  const syncedAt = new Date().toISOString();
+  const rows = inputs.map((i) => ({
+    restaurant_id: restaurantId,
+    name: i.name,
+    unit: i.unit || null,
+    category: i.category || null,
+    is_master: false,
+    active: true,
+    synced_at: syncedAt
+  }));
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await c.from('takeat_inputs').upsert(rows.slice(i, i + 500), { onConflict: 'restaurant_id,name' });
+    if (error) throw error;
+  }
+  const { data, error } = await c
+    .from('takeat_inputs')
+    .update({ active: false })
+    .eq('restaurant_id', restaurantId)
+    .eq('active', true)
+    .lt('synced_at', syncedAt)
+    .select('name');
+  if (error) throw error;
+  return { active: rows.length, deactivated: (data || []).length };
+}
