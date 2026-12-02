@@ -493,6 +493,10 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
   });
 
   const approve = () => {
+    if (detail && detail.lines.length === 0) {
+      toast.error('A Takeat ainda não tem os itens desta NF (só o resumo). Aguarde a NF completa para aprovar.');
+      return;
+    }
     if (!readiness.allReady) {
       toast.error(supplier ? 'Ainda há itens sem regra salva. Use “Salvar todas as regras”.' : 'Vincule ou cadastre o fornecedor antes de aprovar.');
       return;
@@ -617,6 +621,7 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                         <td className="py-2 pr-3">
                           <div className="font-medium text-slate-800">{n.supplierName}</div>
                           {!known && <div className="text-[10px] text-amber-700">Fornecedor sem CNPJ no gestor</div>}
+                          {n.complete === false && <div className="text-[10px] text-slate-500">Takeat ainda sem os itens (só o resumo da NF)</div>}
                         </td>
                         <td className="py-2 pr-3">{Number(n.number || 0) || n.number}</td>
                         <td className="py-2 pr-3 text-right whitespace-nowrap">{brl(n.totalAmount)}</td>
@@ -736,6 +741,16 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
               </section>
 
               {/* Itens */}
+              {detail.lines.length === 0 && (
+                <div className="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />
+                  <span>
+                    A Takeat ainda só tem o <strong>resumo</strong> desta NF (valor, emitente e chave), sem os itens. Isso é normal logo depois
+                    da emissão: os itens aparecem quando a Takeat baixa a NF completa da Sefaz. Volte a abrir mais tarde — quando a leitura de
+                    e-mails estiver ativa, o XML enviado pelo fornecedor também vai preencher os itens.
+                  </span>
+                </div>
+              )}
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-800">Itens e conversão para o estoque da Takeat</h3>

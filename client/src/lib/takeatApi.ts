@@ -44,6 +44,8 @@ export interface TakeatNfeListItem {
   situation?: string;
   /** ciencia | confirmacao | ... — "confirmacao" = já recebida na Takeat. */
   manifestationType?: string;
+  /** false = a Takeat só tem o resumo da NF (ainda sem itens). */
+  complete?: boolean;
 }
 
 /**
@@ -190,7 +192,8 @@ export async function fetchTakeatReceivedNfes(params: {
     supplierDocument: row.issuer?.document ? String(row.issuer.document) : undefined,
     totalAmount: Number(row.amounts?.total || 0),
     situation: row.status?.situation ? String(row.status.situation) : undefined,
-    manifestationType: row.manifestation?.type ? String(row.manifestation.type) : undefined
+    manifestationType: row.manifestation?.type ? String(row.manifestation.type) : undefined,
+    complete: row.status?.complete === undefined ? undefined : Boolean(row.status.complete)
   }));
 }
 
