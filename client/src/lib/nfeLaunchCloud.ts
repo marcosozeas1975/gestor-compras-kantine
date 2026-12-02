@@ -6,6 +6,7 @@
 import { getSupabaseClient } from './supabaseClient';
 import type { PaymentKind, SupplierFinanceDefaults, SupplierItemRule, SupplierProductConversion } from './nfeLaunch';
 import type { TakeatNfeDetailParsed } from './takeatApi';
+import type { LearnedRule } from './nfeLearning';
 
 function client() {
   const c = getSupabaseClient();
@@ -23,6 +24,7 @@ const toRule = (row: Record<string, any>): SupplierItemRule => ({
   productId: row.product_id || undefined,
   takeatInputName: row.takeat_input_name || undefined,
   takeatUnit: row.takeat_unit || undefined,
+  takeatInputId: row.takeat_input_id ? Number(row.takeat_input_id) : undefined,
   conversionFactor: Number(row.conversion_factor || 1),
   notes: row.notes || undefined,
   updatedByName: row.updated_by_name || undefined,
@@ -52,6 +54,7 @@ export async function upsertSupplierRule(
     product_id: rule.productId || null,
     takeat_input_name: rule.takeatInputName?.trim() || null,
     takeat_unit: rule.takeatUnit?.trim().toUpperCase() || null,
+    takeat_input_id: rule.takeatInputId || null,
     conversion_factor: rule.conversionFactor,
     notes: rule.notes || null,
     updated_by: user.id || null,
@@ -306,4 +309,86 @@ export async function replaceTakeatInputCatalog(
     .select('name');
   if (error) throw error;
   return { active: rows.length, deactivated: (data || []).length };
+}
+
+// ---------------------------------------------------------------------------
+// Regras aprendidas com o histórico de NFs confirmadas na Takeat
+
+
+export async function saveLearnedRules(restaurantId: string, rules: LearnedRule[]): Promise<void> {
+  const c = client();
+  const learnedAt = new Date().toISOString();
+  const rows = rules.map((r) => ({
+    restaurant_id: restaurantId,
+    supplier_document: r.supplierDocument,
+    supplier_item_code: r.supplierItemCode,
+    supplier_name: r.supplierName,
+    supplier_item_description: r.supplierItemDescription,
+    nfe_unit: r.nfeUnit || null,
+    takeat_input_id: r.takeatInputId,
+    conversion_factor: r.conversionFactor,
+    samples: r.samples,
+    conflicting: r.conflicting,
+    alternatives: r.alternatives,
+    last_invoice_key: r.lastInvoiceKey,
+    last_seen_at: r.lastSeenAt,
+    learned_at: learnedAt
+  }));
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await c.from('nfe_learned_rules')
+      .upsert(rows.slice(i, i + 500), { onConflict: 'restaurant_id,supplier_document,supplier_item_code' });
+    if (error) throw error;
+  }
+}
+
+export interface StoredLearnedRule {
+  supplierItemCode: string;
+  supplierItemDescription?: string;
+  nfeUnit?: string;
+  takeatInputId?: number;
+  conversionFactor?: number;
+  samples: number;
+  conflicting: boolean;
+  alternatives: Array<{ takeatInputId: number; conversionFactor: number; samples: number }>;
+}
+
+export async function loadLearnedRules(restaurantId: string, supplierDocument: string): Promise<StoredLearnedRule[]> {
+  const { data, error } = await client()
+    .from('nfe_learned_rules')
+    .select('*')
+    .eq('restaurant_id', restaurantId)
+    .eq('supplier_document', supplierDocument);
+  if (error) {
+    if (/does not exist|could not find the table/i.test(error.message || '')) return [];
+    throw error;
+  }
+  return (data || []).map((r: Record<string, any>) => ({
+    supplierItemCode: String(r.supplier_item_code),
+    supplierItemDescription: r.supplier_item_description || undefined,
+    nfeUnit: r.nfe_unit || undefined,
+    takeatInputId: r.takeat_input_id ? Number(r.takeat_input_id) : undefined,
+    conversionFactor: r.conversion_factor != null ? Number(r.conversion_factor) : undefined,
+    samples: Number(r.samples || 0),
+    conflicting: Boolean(r.conflicting),
+    alternatives: Array.isArray(r.alternatives) ? r.alternatives : []
+  }));
+}
+
+/** Catálogo de insumos com o ID da Takeat (para traduzir ID → nome). */
+export async function loadTakeatInputsById(restaurantId: string): Promise<Map<number, { name: string; unit?: string }>> {
+  const map = new Map<number, { name: string; unit?: string }>();
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await client()
+      .from('takeat_inputs')
+      .select('takeat_input_id, name, unit')
+      .eq('restaurant_id', restaurantId)
+      .not('takeat_input_id', 'is', null)
+      .order('takeat_input_id')
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    for (const r of data || []) map.set(Number(r.takeat_input_id), { name: String(r.name), unit: r.unit || undefined });
+    if (!data || data.length < pageSize) break;
+  }
+  return map;
 }

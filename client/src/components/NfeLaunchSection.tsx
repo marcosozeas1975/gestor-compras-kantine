@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import type { AppDatabase, Supplier } from '../types';
 import { matchSupplierForTakeatNfe, resolveOrCreateSupplierFromTakeatNfe } from '../lib/takeatIntegration';
 import { saveDatabase } from '../lib/storage';
+import { learnRules } from '../lib/nfeLearning';
 import * as XLSX from 'xlsx';
 import {
   fetchTakeatNfeDetail,
@@ -32,6 +33,10 @@ import {
   loadLaunchStatuses,
   loadProductConversions,
   replaceTakeatInputCatalog,
+  loadLearnedRules,
+  loadTakeatInputsById,
+  saveLearnedRules,
+  type StoredLearnedRule,
   loadSupplierRules,
   loadTakeatInputNames,
   saveFinanceDefaults,
@@ -46,7 +51,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertTriangle, CheckCircle2, ClipboardCopy, FileCheck2, RefreshCw, Save, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCopy, FileCheck2, RefreshCw, Save, Sparkles, Upload } from 'lucide-react';
 
 /** Por enquanto o fluxo atende só a Kantine Matriz. */
 const MATRIZ_RESTAURANT_ID = '40695';
@@ -63,6 +68,7 @@ interface RuleDraft {
   takeatInputName: string;
   takeatUnit: string;
   conversionFactor: string;
+  takeatInputId?: number;
 }
 
 const brl = (v?: number) =>
@@ -119,6 +125,56 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
   const [linkSupplierId, setLinkSupplierId] = useState('');
   const [suggestionNotes, setSuggestionNotes] = useState<Record<string, string>>({});
   const [importingCatalog, setImportingCatalog] = useState(false);
+  const [inputsById, setInputsById] = useState<Map<number, { name: string; unit?: string }>>(new Map());
+  const [learned, setLearned] = useState<StoredLearnedRule[]>([]);
+  const [learning, setLearning] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadTakeatInputsById(MATRIZ_RESTAURANT_ID).then(setInputsById).catch(() => undefined);
+  }, []);
+
+  /** Lê as NFs confirmadas dos últimos 90 dias e aprende insumo e fator de cada item. */
+  const learnFromHistory = async () => {
+    setLearning('Buscando NFs confirmadas…');
+    try {
+      const list = await fetchTakeatReceivedNfes({ restaurantId: MATRIZ_RESTAURANT_ID, startDate: daysAgoIso(90), pendente: false });
+      const confirmed = list.filter((n) => n.manifestationType === 'confirmacao');
+      const details: TakeatNfeDetailParsed[] = [];
+      let done = 0;
+      let failed = 0;
+      const queue = [...confirmed];
+      const worker = async () => {
+        while (queue.length) {
+          const n = queue.shift()!;
+          try {
+            details.push(await fetchTakeatNfeDetail({ restaurantId: MATRIZ_RESTAURANT_ID, nfeReceivedId: n.id }));
+          } catch {
+            failed += 1;
+          }
+          done += 1;
+          setLearning(`Lendo NFs confirmadas… ${done} de ${confirmed.length}`);
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      const rules = learnRules(details);
+      setLearning('Gravando regras aprendidas…');
+      await saveLearnedRules(MATRIZ_RESTAURANT_ID, rules);
+      const ids = await loadTakeatInputsById(MATRIZ_RESTAURANT_ID);
+      setInputsById(ids);
+      const missing = new Set(rules.map((r) => r.takeatInputId).filter((id) => !ids.has(id))).size;
+      const conflicts = rules.filter((r) => r.conflicting).length;
+      toast.success(
+        `${rules.length} regras aprendidas de ${details.length} NFs confirmadas` +
+        (conflicts ? ` (${conflicts} com insumos ou fatores diferentes entre NFs)` : '') +
+        (missing ? `. ${missing} insumos ainda sem nome no catálogo.` : '.') +
+        (failed ? ` ${failed} NFs não puderam ser lidas.` : '')
+      );
+    } catch (err) {
+      toast.error(`Não foi possível aprender com o histórico: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setLearning(null);
+    }
+  };
   const catalogFileRef = React.useRef<HTMLInputElement>(null);
 
   const importCatalogFile = async (file: File) => {
@@ -152,7 +208,8 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
   const productNameById = useMemo(() => new Map(db.products.map((p) => [p.id, p.name])), [db.products]);
 
   /** Rascunho de regra: a regra salva; sem ela, a conversão da cotação; sem nada, vazio. */
-  const draftsFor = (lines: LaunchLine[], conversions: SupplierProductConversion[]) => {
+  const draftsFor = (lines: LaunchLine[], conversions: SupplierProductConversion[], learnedRules: StoredLearnedRule[] = []) => {
+    const learnedByCode = new Map(learnedRules.map((r) => [r.supplierItemCode, r]));
     const next: Record<string, RuleDraft> = {};
     const notes: Record<string, string> = {};
     for (const l of lines) {
@@ -161,11 +218,27 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
           productId: l.rule.productId || '',
           takeatInputName: l.rule.takeatInputName || '',
           takeatUnit: l.rule.takeatUnit || '',
-          conversionFactor: String(l.rule.conversionFactor)
+          conversionFactor: String(l.rule.conversionFactor),
+          takeatInputId: l.rule.takeatInputId
         };
         continue;
       }
       const sug = suggestRuleFromConversions(l.line, conversions, productNameById);
+      const lr = learnedByCode.get(l.itemKey);
+      if (lr?.takeatInputId && lr.conversionFactor) {
+        const input = inputsById.get(lr.takeatInputId);
+        notes[l.itemKey] = `Aprendido de ${lr.samples} NF(s) confirmada(s)` +
+          (lr.conflicting ? ' — atenção: já caiu em insumos/fatores diferentes' : '') +
+          (input ? '' : ` — insumo #${lr.takeatInputId} sem nome no catálogo`);
+        next[l.itemKey] = {
+          productId: sug?.productId || '',
+          takeatInputName: input?.name || `#${lr.takeatInputId}`,
+          takeatUnit: input?.unit || sug?.takeatUnit || '',
+          conversionFactor: String(lr.conversionFactor),
+          takeatInputId: lr.takeatInputId
+        };
+        continue;
+      }
       if (sug) notes[l.itemKey] = sug.note;
       next[l.itemKey] = {
         productId: sug?.productId || '',
@@ -203,7 +276,7 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
         if (cancelled) return;
         setRules(r);
         setFinance(f);
-        const { next: fresh, notes } = draftsFor(applyRulesToLines(detail.lines, r), convs);
+        const { next: fresh, notes } = draftsFor(applyRulesToLines(detail.lines, r), convs, learned);
         setSuggestionNotes(notes);
         setDrafts((prev) => {
           const next = { ...prev };
@@ -298,6 +371,8 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
     try {
       const d = await fetchTakeatNfeDetail({ restaurantId: MATRIZ_RESTAURANT_ID, nfeReceivedId: nfe.id });
       const sup = resolveSupplier(d);
+      const learnedRules = await loadLearnedRules(MATRIZ_RESTAURANT_ID, (d.supplierDocument || '').replace(/\D/g, '')).catch(() => [] as StoredLearnedRule[]);
+      setLearned(learnedRules);
       const [r, f, convs] = sup
         ? await Promise.all([
           loadSupplierRules(sup.id, MATRIZ_RESTAURANT_ID),
@@ -308,7 +383,7 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
       setDetail(d);
       setRules(r);
       setFinance(f);
-      const { next, notes } = draftsFor(applyRulesToLines(d.lines, r), convs);
+      const { next, notes } = draftsFor(applyRulesToLines(d.lines, r), convs, learnedRules);
       setDrafts(next);
       setSuggestionNotes(notes);
       const st = statuses.get(nfe.accessKey);
@@ -353,6 +428,7 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
         nfeUnit: l.line.rawUnit || l.line.unit,
         productId: d.productId || undefined,
         takeatInputName: d.takeatInputName,
+        takeatInputId: d.takeatInputId ?? Array.from(inputsById.entries()).find(([, v]) => v.name === d.takeatInputName)?.[0],
         takeatUnit: d.takeatUnit,
         conversionFactor: factor
       }, user);
@@ -499,6 +575,11 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                 className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCatalogFile(f); }}
               />
+              <Button size="sm" variant="outline" className="h-9 text-xs gap-1.5" disabled={Boolean(learning)}
+                title="Lê as NFs já confirmadas na Takeat (90 dias) e aprende insumo e fator de cada item"
+                onClick={() => { void learnFromHistory(); }}>
+                <Sparkles className="w-3.5 h-3.5" /> {learning || 'Aprender com o histórico'}
+              </Button>
               <Button size="sm" variant="outline" className="h-9 text-xs gap-1.5" disabled={importingCatalog}
                 title="Envie a planilha de insumos exportada da Takeat (Kantine Matriz)"
                 onClick={() => catalogFileRef.current?.click()}>
@@ -721,7 +802,7 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                                 className="h-8 w-56 text-xs"
                                 placeholder="Nome exato do insumo"
                                 value={d.takeatInputName}
-                                onChange={(e) => updateDraft(l.itemKey, { takeatInputName: e.target.value })}
+                                onChange={(e) => updateDraft(l.itemKey, { takeatInputName: e.target.value, takeatInputId: undefined })}
                               />
                               {suggestions.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-1">
@@ -730,7 +811,7 @@ export function NfeLaunchSection({ db, onUpdateDb, currentUserId, currentUserNam
                                       key={s}
                                       type="button"
                                       className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 hover:bg-slate-100"
-                                      onClick={() => updateDraft(l.itemKey, { takeatInputName: s })}
+                                      onClick={() => updateDraft(l.itemKey, { takeatInputName: s, takeatInputId: undefined })}
                                     >
                                       {s}
                                     </button>

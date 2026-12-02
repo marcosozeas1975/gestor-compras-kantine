@@ -42,6 +42,36 @@ export interface TakeatNfeListItem {
   supplierDocument?: string;
   totalAmount: number;
   situation?: string;
+  /** ciencia | confirmacao | ... — "confirmacao" = já recebida na Takeat. */
+  manifestationType?: string;
+}
+
+/**
+ * Linha do registro C170 (SPED) que a Takeat gera ao confirmar a NF:
+ * qual insumo recebeu o item e quanto entrou no estoque.
+ */
+export interface TakeatStockLine {
+  itemNumber: string;
+  takeatInputId: number;
+  stockQuantity: number;
+  value?: number;
+}
+
+/** Lê os registros C170 do SPED gerado pela Takeat na confirmação da NF. */
+export function parseSpedStockLines(body?: string): TakeatStockLine[] {
+  if (!body) return [];
+  const toNum = (v?: string) => Number(String(v || '').replace(/\./g, '').replace(',', '.'));
+  const out: TakeatStockLine[] = [];
+  for (const raw of body.split(/\r?\n/)) {
+    const f = raw.split('|');
+    if (f[1] !== 'C170') continue;
+    const inputId = Number(f[3]);
+    const qty = toNum(f[5]);
+    if (!Number.isFinite(inputId) || inputId <= 0 || !(qty > 0)) continue;
+    const value = toNum(f[7]);
+    out.push({ itemNumber: String(f[2]), takeatInputId: inputId, stockQuantity: qty, value: Number.isFinite(value) ? value : undefined });
+  }
+  return out;
 }
 
 export interface TakeatNfeLineParsed {
@@ -76,6 +106,9 @@ export interface TakeatNfeDetailParsed {
   totalAmount: number;
   lines: TakeatNfeLineParsed[];
   billing?: TakeatNfeBilling;
+  manifestationType?: string;
+  /** Preenchido só em NFs já confirmadas na Takeat. */
+  stockLines?: TakeatStockLine[];
 }
 
 function normalizeUnit(raw?: string): UnitOfMeasure {
@@ -156,7 +189,8 @@ export async function fetchTakeatReceivedNfes(params: {
     supplierName: String(row.issuer?.name || 'Fornecedor não identificado'),
     supplierDocument: row.issuer?.document ? String(row.issuer.document) : undefined,
     totalAmount: Number(row.amounts?.total || 0),
-    situation: row.status?.situation ? String(row.status.situation) : undefined
+    situation: row.status?.situation ? String(row.status.situation) : undefined,
+    manifestationType: row.manifestation?.type ? String(row.manifestation.type) : undefined
   }));
 }
 
@@ -202,6 +236,8 @@ export async function fetchTakeatNfeDetail(params: {
     supplierDocument: detail.invoice?.issuer?.cnpj_emitente || detail.issuer?.document || undefined,
     totalAmount: Number(detail.invoice?.totals?.valor_total || detail.amounts?.total || 0),
     lines,
+    manifestationType: detail.manifestation?.type ? String(detail.manifestation.type) : undefined,
+    stockLines: parseSpedStockLines(detail.fiscal?.sped?.body),
     billing: {
       duplicatas: (detail.invoice?.billing?.duplicatas || []).map((dup: any) => ({
         numero: dup.numero ? String(dup.numero) : undefined,

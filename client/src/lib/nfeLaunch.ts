@@ -40,6 +40,7 @@ export interface SupplierItemRule {
   productId?: string;
   takeatInputName?: string;
   takeatUnit?: string;
+  takeatInputId?: number;
   conversionFactor: number;
   notes?: string;
   updatedByName?: string;
